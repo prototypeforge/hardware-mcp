@@ -1,0 +1,4 @@
+# Line endings are part of what is tested: session transcripts are replayed byte for byte and
+# descriptors are compared as text. Check everything out with LF, on Windows too.
+* text=auto eol=lf
+*.png binary

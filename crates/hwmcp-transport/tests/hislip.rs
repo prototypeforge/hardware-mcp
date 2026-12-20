@@ -156,6 +156,10 @@ async fn instrument_errors_and_non_hislip_peers_are_reported() {
     let (listener, port) = serve().await;
     tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.unwrap();
+        // Take the client's opening message first: closing a socket with unread data resets the
+        // connection on Windows, and the reply would be lost with it.
+        let mut opening = [0u8; 64];
+        let _ = stream.read(&mut opening).await.unwrap();
         stream
             .write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n")
             .await

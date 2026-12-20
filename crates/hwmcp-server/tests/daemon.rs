@@ -110,7 +110,8 @@ impl Client {
     fn connect_with(daemon: &Daemon, token: Option<&str>) -> Self {
         let mut client = Self {
             agent: agent(),
-            url: format!("{}/mcp", daemon.base),
+            // A daemon on every interface is reached through loopback: Windows will not connect to 0.0.0.0.
+            url: format!("{}/mcp", daemon.base.replace("0.0.0.0", "127.0.0.1")),
             session: String::new(),
             token: token.map(str::to_string),
             next_id: 1,
@@ -503,7 +504,6 @@ fn refuses_to_face_the_network_without_a_token() {
     );
     assert_eq!(get(&url, &[("Host", "bench-pc.lan")]).0, 401);
     let mut client = Client::connect_with(&daemon, Some(TOKEN));
-    client.url = format!("http://127.0.0.1:{}/mcp", daemon.port());
     client.ok("devices", json!({}));
 }
 
