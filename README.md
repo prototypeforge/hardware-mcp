@@ -1,4 +1,4 @@
-# ![hardware-mcp](docs/assets/logo.svg)
+![hardware-mcp](docs/assets/logo.svg)
 
 **Give AI models hands on the lab bench.**
 
