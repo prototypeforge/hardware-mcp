@@ -4,8 +4,10 @@
 An [MCP](https://modelcontextprotocol.io) server, written in Rust, that connects LLMs to test & measurement
 instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators, spectrum analyzers and more.
 
-> **Status: design stage (pre-alpha).** This repository currently contains the architecture and design.
-> Nothing below is implemented yet; commands and outputs show the intended behavior. See the [roadmap](#roadmap).
+> **Status: pre-alpha.** Milestone M0 works today: SCPI instruments over a TCP socket, a simulated
+> multimeter, and the `connect` / `disconnect` / `devices` / `measure` / `raw` tools. Everything else on this
+> page describes the design being built towards; see [what works today](#what-works-today) and the
+> [roadmap](#roadmap).
 
 ```text
 You:    What's the voltage on the 3V3 rail right now?
@@ -95,6 +97,9 @@ pasted into the conversation; the tool result carries statistics and a downsampl
 A driver is a **declarative descriptor**: a data file that maps an instrument's functions to typed,
 documented commands. No Rust needed for the common (SCPI) case.
 
+The example below shows the target format (M1). Today's format v0 covers the `[driver]`, `[[match]]` and
+`[[capability.measure]]` parts; see [`drivers/`](drivers) for working descriptors.
+
 ```toml
 # drivers/rigol/ds1000z.toml (excerpt)
 [driver]
@@ -160,29 +165,52 @@ limits  = { "source.voltage" = { max = "5.5V" }, "source.current" = { max = "500
 
 Limits are enforced by the server before a byte reaches the wire, independent of what the model asks for.
 
-## Quick start (target UX)
+## Quick start
+
+Not yet published to crates.io; build from source (Rust 1.88 or newer):
 
 ```sh
-cargo install hardware-mcp
+git clone https://github.com/prototypeforge/hardware-mcp
+cd hardware-mcp
+cargo build --release          # binary: target/release/hardware-mcp
 
-hardware-mcp discover                 # what is on my bench?
-hardware-mcp serve                    # MCP over stdio
-hardware-mcp serve --sim dmm,scope    # no hardware? use simulated instruments
+hardware-mcp drivers           # list the driver library
+hardware-mcp serve --sim dmm   # MCP over stdio, with a simulated multimeter pre-connected
 ```
 
 Claude Code:
 
 ```sh
-claude mcp add hardware -- hardware-mcp serve
+claude mcp add hardware -- /path/to/hardware-mcp serve --sim dmm
 ```
 
 Any other MCP client:
 
 ```json
-{ "mcpServers": { "hardware": { "command": "hardware-mcp", "args": ["serve"] } } }
+{ "mcpServers": { "hardware": { "command": "/path/to/hardware-mcp", "args": ["serve", "--sim", "dmm"] } } }
 ```
 
-## Repository layout (planned)
+Then ask the model to *measure the DC voltage*. To use a real instrument, ask it to connect to
+`tcp://<instrument-ip>:5025` (the port is vendor-specific; 5025 is common, Rigol uses 5555).
+
+| Option | Meaning |
+|---|---|
+| `--sim dmm` | Pre-connect a simulated instrument |
+| `--allow-raw deny\|queries\|all` | What the `raw` tool may send. Default `deny` |
+| `--drivers <dir>` | Load additional driver descriptors; they override built-in ones with the same id |
+
+### What works today
+
+| Area | State |
+|---|---|
+| Transports | Raw TCP socket (`tcp://host[:port]`), simulator (`sim://dmm`) |
+| Protocol | SCPI text messages, `*IDN?` identification, error queue handling |
+| Drivers | Descriptor format v0 (identity matching + `measure`). Shipped: simulated DMM, Keysight Truevolt 3446xA (written from documentation, **not yet verified on hardware**), generic SCPI fallback |
+| Tools | `connect`, `disconnect`, `devices`, `measure`, `raw` |
+| Safety | `raw` is denied by default; `--allow-raw queries` permits single queries only |
+| Not yet | USBTMC, serial, discovery, `invoke` / `search_commands`, waveform capture, per-command safety policy |
+
+## Repository layout
 
 ```text
 crates/
@@ -202,7 +230,7 @@ same sessions without touching drivers or transports.
 
 ## Roadmap
 
-- [ ] **M0 — Walking skeleton.** Workspace, core types, TCP SCPI transport, generic SCPI driver, simulator,
+- [x] **M0 — Walking skeleton.** Workspace, core types, TCP SCPI transport, generic SCPI driver, simulator,
       MCP server with `connect` / `devices` / `measure` / `raw`.
 - [ ] **M1 — Real bench.** USBTMC and serial, descriptor format v0, first DMM and scope drivers,
       `describe` / `search_commands` / `invoke`, waveform `capture` and `screenshot`.
@@ -227,4 +255,4 @@ unit-aware and policy-gated.
 
 ## License
 
-Intended: dual-licensed under MIT or Apache-2.0, at your option (license files to be added).
+Dual-licensed under either [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.

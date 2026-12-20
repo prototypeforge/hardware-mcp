@@ -1,0 +1,40 @@
+# The built-in simulated multimeter (sim://dmm).
+[driver]
+id       = "sim.dmm"
+name     = "Simulated multimeter"
+class    = ["multimeter"]
+protocol = "scpi"
+status   = "simulated"
+
+[[match]]
+idn = { manufacturer = "hardware-mcp", model = "SIM-DMM" }
+
+[[capability.measure]]
+quantity = "voltage_dc"
+unit     = "V"
+query    = "MEASure:VOLTage:DC?"
+doc      = "DC voltage."
+
+[[capability.measure]]
+quantity = "voltage_ac"
+unit     = "V"
+query    = "MEASure:VOLTage:AC?"
+doc      = "AC voltage (RMS)."
+
+[[capability.measure]]
+quantity = "current_dc"
+unit     = "A"
+query    = "MEASure:CURRent:DC?"
+doc      = "DC current."
+
+[[capability.measure]]
+quantity = "resistance"
+unit     = "Ohm"
+query    = "MEASure:RESistance?"
+doc      = "2-wire resistance."
+
+[[capability.measure]]
+quantity = "frequency"
+unit     = "Hz"
+query    = "MEASure:FREQuency?"
+doc      = "Frequency of the input signal."

@@ -1,0 +1,9 @@
+# Fallback for any instrument that answers *IDN? but has no dedicated driver.
+# It offers no class capabilities: only identification and (policy-gated) raw access.
+[driver]
+id       = "generic.scpi"
+name     = "Generic SCPI instrument"
+class    = ["generic"]
+protocol = "scpi"
+status   = "verified"
+fallback = true

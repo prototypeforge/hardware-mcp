@@ -1,0 +1,12 @@
+[package]
+name = "hwmcp-protocol"
+description = "Instrument protocol codecs (SCPI) for hardware-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+hwmcp-core.workspace = true
+hwmcp-transport.workspace = true

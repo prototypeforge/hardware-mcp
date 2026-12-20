@@ -1,0 +1,20 @@
+[package]
+name = "hwmcp-session"
+description = "Device sessions and safety policy for hardware-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+hwmcp-core.workspace = true
+hwmcp-transport.workspace = true
+hwmcp-protocol.workspace = true
+hwmcp-driver.workspace = true
+hwmcp-sim.workspace = true
+serde.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

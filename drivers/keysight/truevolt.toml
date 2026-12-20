@@ -1,0 +1,70 @@
+# Keysight Truevolt bench multimeters: 34460A, 34461A, 34465A, 34470A.
+#
+# status = "untested": written from the SCPI command set, not yet verified
+# against real hardware. If you own one, a recorded session is very welcome.
+#
+# The MEASure:...? queries configure the function with autorange and default
+# integration time, trigger once and return the reading.
+[driver]
+id       = "keysight.truevolt"
+name     = "Keysight Truevolt 3446xA / 34470A"
+class    = ["multimeter"]
+protocol = "scpi"
+status   = "untested"
+
+[[match]]
+idn = { manufacturer = "(Keysight|Agilent) Technologies", model = "344(60|61|65|70)A" }
+
+[[capability.measure]]
+quantity = "voltage_dc"
+unit     = "V"
+query    = "MEASure:VOLTage:DC?"
+doc      = "DC voltage, autorange."
+
+[[capability.measure]]
+quantity = "voltage_ac"
+unit     = "V"
+query    = "MEASure:VOLTage:AC?"
+doc      = "AC voltage (true RMS), autorange."
+
+[[capability.measure]]
+quantity = "current_dc"
+unit     = "A"
+query    = "MEASure:CURRent:DC?"
+doc      = "DC current, autorange."
+
+[[capability.measure]]
+quantity = "current_ac"
+unit     = "A"
+query    = "MEASure:CURRent:AC?"
+doc      = "AC current (true RMS), autorange."
+
+[[capability.measure]]
+quantity = "resistance"
+unit     = "Ohm"
+query    = "MEASure:RESistance?"
+doc      = "2-wire resistance, autorange."
+
+[[capability.measure]]
+quantity = "resistance_4w"
+unit     = "Ohm"
+query    = "MEASure:FRESistance?"
+doc      = "4-wire resistance, autorange."
+
+[[capability.measure]]
+quantity = "frequency"
+unit     = "Hz"
+query    = "MEASure:FREQuency?"
+doc      = "Frequency of the input signal."
+
+[[capability.measure]]
+quantity = "continuity"
+unit     = "Ohm"
+query    = "MEASure:CONTinuity?"
+doc      = "Continuity test; returns the measured resistance."
+
+[[capability.measure]]
+quantity = "diode"
+unit     = "V"
+query    = "MEASure:DIODe?"
+doc      = "Diode test; returns the forward voltage."
