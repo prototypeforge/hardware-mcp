@@ -624,8 +624,10 @@ mod tests {
         assert_eq!(report.0.len(), 3, "{}", report.text());
         assert_eq!(report.counts(), (2, 0), "{}", report.text());
         let text = report.text();
+        // The separator before the file name is the platform's own.
+        let a = dir.join("vendor").join("a.toml");
         assert!(
-            text.contains("ok       ") && text.contains("vendor/a.toml"),
+            text.contains("ok       ") && text.contains(&a.display().to_string()),
             "{text}"
         );
         assert!(
