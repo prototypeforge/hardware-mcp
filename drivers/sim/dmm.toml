@@ -6,6 +6,7 @@ class    = ["multimeter"]
 protocol = "scpi"
 status   = "simulated"
 idn_examples = ["hardware-mcp,SIM-DMM,SIM0001,0.1"]
+coverage = "full"
 
 [[match]]
 idn = { manufacturer = "hardware-mcp", model = "SIM-DMM" }
@@ -39,3 +40,61 @@ quantity = "frequency"
 unit     = "Hz"
 query    = "MEASure:FREQuency?"
 doc      = "Frequency of the input signal."
+
+[[command]]
+id     = "configure.voltage_dc"
+doc    = "Select DC voltage measurement with autorange, without taking a reading."
+action = "CONFigure:VOLTage:DC"
+
+[[command]]
+id     = "configure.voltage_ac"
+doc    = "Select AC voltage measurement with autorange, without taking a reading."
+action = "CONFigure:VOLTage:AC"
+
+[[command]]
+id     = "configure.current_dc"
+doc    = "Select DC current measurement with autorange, without taking a reading."
+action = "CONFigure:CURRent:DC"
+
+[[command]]
+id     = "configure.resistance"
+doc    = "Select 2-wire resistance measurement with autorange, without taking a reading."
+action = "CONFigure:RESistance"
+
+[[command]]
+id     = "sense.voltage_dc.range"
+doc    = "Fixed DC voltage range, in volts. Setting it turns autorange off."
+args   = [
+  { name = "value", type = "quantity", unit = "V", min = "100mV", max = "1kV" },
+]
+set    = "SENSe:VOLTage:DC:RANGe {value}"
+get    = "SENSe:VOLTage:DC:RANGe?"
+
+[[command]]
+id     = "sense.voltage_dc.autorange"
+doc    = "Autorange for DC voltage."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = "SENSe:VOLTage:DC:RANGe:AUTO {value}"
+get    = "SENSe:VOLTage:DC:RANGe:AUTO?"
+
+[[command]]
+id     = "sense.voltage_dc.nplc"
+doc    = "Integration time for DC voltage, in power line cycles. More cycles: less noise, slower readings. Must be one of the values the instrument offers."
+args   = [
+  { name = "value", type = "quantity", min = 0.001, max = 100 },
+]
+set    = "SENSe:VOLTage:DC:NPLC {value}"
+get    = "SENSe:VOLTage:DC:NPLC?"
+
+[[command]]
+id     = "read"
+doc    = "Take a reading with the present configuration (function, range, integration time), unlike `measure`, which resets them to defaults."
+get    = "READ?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "system.reset"
+doc    = "Restore the factory default setup. Overwrites the current setup."
+action = "*RST"

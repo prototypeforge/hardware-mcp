@@ -19,7 +19,13 @@ fn drivers_lists_the_library() {
     let output = run(&["drivers"]);
     assert!(output.status.success());
     let stdout = text(&output.stdout);
-    for id in ["generic.scpi", "keysight.truevolt", "sim.dmm"] {
+    for id in [
+        "generic.scpi",
+        "keysight.truevolt",
+        "rigol.ds1000z",
+        "sim.dmm",
+        "sim.scope",
+    ] {
         assert!(stdout.contains(id), "{id} missing from:\n{stdout}");
     }
 }
@@ -28,7 +34,9 @@ fn drivers_lists_the_library() {
 fn version_and_help_work() {
     assert!(text(&run(&["--version"]).stdout).starts_with("hardware-mcp "));
     let help = text(&run(&["serve", "--help"]).stdout);
-    assert!(help.contains("--sim") && help.contains("--allow-raw"), "{help}");
+    for flag in ["--sim", "--allow-raw", "--allow-actuate", "--data-dir"] {
+        assert!(help.contains(flag), "{flag} missing from:\n{help}");
+    }
 }
 
 #[test]

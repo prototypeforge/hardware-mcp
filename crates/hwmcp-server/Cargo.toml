@@ -11,6 +11,7 @@ repository.workspace = true
 hwmcp-core.workspace = true
 hwmcp-driver.workspace = true
 hwmcp-session.workspace = true
+base64.workspace = true
 clap.workspace = true
 rmcp.workspace = true
 schemars.workspace = true
@@ -23,3 +24,5 @@ name = "hardware-mcp"
 path = "src/main.rs"
 
 [dev-dependencies]
+base64.workspace = true
+serde_json.workspace = true

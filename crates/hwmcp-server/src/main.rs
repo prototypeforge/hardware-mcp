@@ -31,12 +31,19 @@ struct Cli {
 enum Command {
     /// Run the MCP server on stdio.
     Serve {
-        /// Pre-connect simulated instruments, for example `--sim dmm`.
+        /// Pre-connect simulated instruments, for example `--sim dmm,scope`.
         #[arg(long, value_delimiter = ',', value_name = "MODEL")]
         sim: Vec<String>,
         /// What the `raw` tool may send to instruments.
         #[arg(long, value_enum, default_value_t = RawArg::Deny, value_name = "MODE")]
         allow_raw: RawArg,
+        /// Allow commands that energize or switch hardware (output enable, source levels, relays).
+        #[arg(long)]
+        allow_actuate: bool,
+        /// Where waveform captures and screenshots are saved. Defaults to a `hardware-mcp` folder
+        /// in the system's temporary directory.
+        #[arg(long, value_name = "DIR")]
+        data_dir: Option<PathBuf>,
     },
     /// List the drivers in the library.
     Drivers,
@@ -84,19 +91,33 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
         }
-        Command::Serve { sim, allow_raw } => {
+        Command::Serve {
+            sim,
+            allow_raw,
+            allow_actuate,
+            data_dir,
+        } => {
             let raw = match allow_raw {
                 RawArg::Deny => RawPolicy::Deny,
                 RawArg::Queries => RawPolicy::Queries,
                 RawArg::All => RawPolicy::All,
             };
-            let manager = Arc::new(SessionManager::new(registry, Policy { raw }));
+            let manager = Arc::new(SessionManager::new(
+                registry,
+                Policy {
+                    raw,
+                    actuate: allow_actuate,
+                },
+            ));
             for model in &sim {
                 let info = manager.connect(&format!("sim://{model}"), None).await?;
                 eprintln!("hardware-mcp: simulated device {:?} ready", info.alias);
             }
             // stdout carries the protocol; anything human-readable goes to stderr.
-            let service = mcp::Server::new(manager).serve(rmcp::transport::stdio()).await?;
+            let data_dir = data_dir.unwrap_or_else(|| std::env::temp_dir().join("hardware-mcp"));
+            let service = mcp::Server::new(manager, data_dir)
+                .serve(rmcp::transport::stdio())
+                .await?;
             service.waiting().await?;
         }
     }

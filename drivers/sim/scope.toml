@@ -1,0 +1,203 @@
+# The built-in simulated oscilloscope (sim://scope). It speaks a subset of the
+# Rigol dialect: channel 1 carries a 1 kHz sine, channel 2 a 10 kHz 3.3 V square wave.
+[driver]
+id       = "sim.scope"
+name     = "Simulated oscilloscope"
+class    = ["oscilloscope"]
+protocol = "scpi"
+status   = "simulated"
+coverage = "full"
+idn_examples = ["hardware-mcp,SIM-SCOPE,SIM0002,0.1"]
+
+[[match]]
+idn = { manufacturer = "hardware-mcp", model = "SIM-SCOPE" }
+
+[topology]
+channel = { count = 2, scpi = "CHANnel{n}" }
+
+[[capability.measure]]
+quantity = "voltage_pp"
+unit     = "V"
+query    = ":MEASure:ITEM? VPP,{channel}"
+doc      = "Peak-to-peak voltage."
+
+[[capability.measure]]
+quantity = "voltage_max"
+unit     = "V"
+query    = ":MEASure:ITEM? VMAX,{channel}"
+doc      = "Maximum voltage."
+
+[[capability.measure]]
+quantity = "voltage_min"
+unit     = "V"
+query    = ":MEASure:ITEM? VMIN,{channel}"
+doc      = "Minimum voltage."
+
+[[capability.measure]]
+quantity = "voltage_avg"
+unit     = "V"
+query    = ":MEASure:ITEM? VAVG,{channel}"
+doc      = "Average voltage."
+
+[[capability.measure]]
+quantity = "voltage_rms"
+unit     = "V"
+query    = ":MEASure:ITEM? VRMS,{channel}"
+doc      = "RMS voltage."
+
+[[capability.measure]]
+quantity = "frequency"
+unit     = "Hz"
+query    = ":MEASure:ITEM? FREQuency,{channel}"
+doc      = "Signal frequency."
+
+[[capability.measure]]
+quantity = "period"
+unit     = "s"
+query    = ":MEASure:ITEM? PERiod,{channel}"
+doc      = "Signal period."
+
+[capability.waveform]
+setup    = [":WAVeform:SOURce {channel}", ":WAVeform:MODE NORMal", ":WAVeform:FORMat BYTE"]
+preamble = ":WAVeform:PREamble?"
+data     = ":WAVeform:DATA?"
+decoder  = "rigol"
+unit     = "V"
+
+[capability.screenshot]
+query = ":DISPlay:DATA? ON,OFF,PNG"
+
+[[command]]
+id     = "channel.display"
+doc    = "Show or hide an analog channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "bool" },
+]
+set    = ":{channel}:DISPlay {value}"
+get    = ":{channel}:DISPlay?"
+
+[[command]]
+id     = "channel.scale"
+doc    = "Vertical scale of a channel, in volts per division. The usable range depends on the probe ratio."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V", min = "1mV", max = "10kV", doc = "Volts per division." },
+]
+set    = ":{channel}:SCALe {value}"
+get    = ":{channel}:SCALe?"
+
+[[command]]
+id     = "channel.offset"
+doc    = "Vertical offset of a channel, in volts."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":{channel}:OFFSet {value}"
+get    = ":{channel}:OFFSet?"
+
+[[command]]
+id     = "channel.coupling"
+doc    = "Input coupling of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "enum", values = ["AC", "DC", "GND"] },
+]
+set    = ":{channel}:COUPling {value}"
+get    = ":{channel}:COUPling?"
+
+[[command]]
+id     = "channel.probe"
+doc    = "Probe attenuation ratio (1 for a 1X probe, 10 for a 10X probe). Must be one of the ratios the instrument offers."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", min = 0.01, max = 1000 },
+]
+set    = ":{channel}:PROBe {value}"
+get    = ":{channel}:PROBe?"
+
+[[command]]
+id     = "timebase.scale"
+doc    = "Horizontal scale, in seconds per division."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = "5ns", max = "50s", doc = "Seconds per division." },
+]
+set    = ":TIMebase:MAIN:SCALe {value}"
+get    = ":TIMebase:MAIN:SCALe?"
+
+[[command]]
+id     = "timebase.offset"
+doc    = "Horizontal position: time from the trigger point to the screen centre, in seconds."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":TIMebase:MAIN:OFFSet {value}"
+get    = ":TIMebase:MAIN:OFFSet?"
+
+[[command]]
+id     = "trigger.sweep"
+doc    = "Trigger sweep mode: auto (free-runs without a trigger), normal (waits for a trigger) or single."
+args   = [
+  { name = "value", type = "enum", values = ["AUTO", "NORMal", "SINGle"] },
+]
+set    = ":TRIGger:SWEep {value}"
+get    = ":TRIGger:SWEep?"
+
+[[command]]
+id     = "trigger.status"
+doc    = "Current trigger state: triggered, waiting, running, auto or stopped."
+get    = ":TRIGger:STATus?"
+returns = { type = "enum", values = ["TD", "WAIT", "RUN", "AUTO", "STOP"] }
+
+[[command]]
+id     = "trigger.edge.source"
+doc    = "Source of the edge trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2"] },
+]
+set    = ":TRIGger:EDGe:SOURce {value}"
+get    = ":TRIGger:EDGe:SOURce?"
+
+[[command]]
+id     = "trigger.edge.slope"
+doc    = "Edge the trigger fires on: rising, falling, or either (rfall)."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative", "RFALl"] },
+]
+set    = ":TRIGger:EDGe:SLOPe {value}"
+get    = ":TRIGger:EDGe:SLOPe?"
+
+[[command]]
+id     = "trigger.edge.level"
+doc    = "Edge trigger level, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:EDGe:LEVel {value}"
+get    = ":TRIGger:EDGe:LEVel?"
+
+[[command]]
+id     = "acquisition.run"
+doc    = "Start acquiring (same as pressing RUN)."
+action = ":RUN"
+
+[[command]]
+id     = "acquisition.stop"
+doc    = "Stop acquiring and freeze the display (same as pressing STOP)."
+action = ":STOP"
+
+[[command]]
+id     = "acquisition.single"
+doc    = "Arm a single acquisition: capture one trigger event, then stop."
+action = ":SINGle"
+
+[[command]]
+id     = "acquisition.autoscale"
+doc    = "Let the instrument choose vertical, horizontal and trigger settings for the present signals. Overwrites the current setup."
+action = ":AUToscale"
+
+[[command]]
+id     = "system.reset"
+doc    = "Restore the factory default setup. Overwrites the current setup."
+action = "*RST"

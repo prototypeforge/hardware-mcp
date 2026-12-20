@@ -5,26 +5,33 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
-use tokio::net::TcpStream;
+
+pub mod block;
+mod stream;
+#[cfg(feature = "usb")]
+pub mod usb;
+pub mod usbtmc;
+
+pub use stream::{SerialTransport, StreamTransport, TcpTransport};
 
 /// Default raw SCPI socket port (vendor-specific; 5025 is the common one).
 pub const DEFAULT_SCPI_PORT: u16 = 5025;
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-/// Upper bound for one text response, to survive a device that never sends a terminator.
-const MAX_MESSAGE: usize = 1 << 20;
+/// Default serial line speed when the address does not give one.
+pub const DEFAULT_BAUD: u32 = 9600;
 
 /// A message-oriented connection to one instrument.
 ///
-/// M0 covers newline-terminated text messages. Binary block transfers
-/// (waveforms, screenshots) will extend this trait in M1.
+/// Responses come in two shapes: text messages, and IEEE 488.2 definite-length
+/// binary blocks (waveforms, screenshots). The caller knows which one a query
+/// produces and picks the matching read.
 #[async_trait]
 pub trait Transport: Send {
     /// Send one message. The transport appends its terminator.
     async fn write_message(&mut self, message: &[u8]) -> Result<()>;
-    /// Receive one message, terminator stripped.
+    /// Receive one text message, terminator stripped.
     async fn read_message(&mut self, timeout: Duration) -> Result<Vec<u8>>;
+    /// Receive one binary block and return its payload.
+    async fn read_block(&mut self, timeout: Duration) -> Result<Vec<u8>>;
 }
 
 /// Where a device lives.
@@ -32,6 +39,14 @@ pub trait Transport: Send {
 pub enum Address {
     /// Raw SCPI over a TCP socket: `tcp://host[:port]`.
     Tcp { host: String, port: u16 },
+    /// USB Test & Measurement Class device: `usbtmc://vid:pid[/serial]`, ids in hex.
+    Usbtmc {
+        vendor: u16,
+        product: u16,
+        serial: Option<String>,
+    },
+    /// Serial port: `serial:///dev/ttyUSB0?baud=115200` or `serial://COM3`. 8 data bits, no parity, 1 stop bit.
+    Serial { path: String, baud: u32 },
     /// Built-in simulated instrument: `sim://dmm`.
     Sim { model: String },
 }
@@ -63,11 +78,48 @@ impl Address {
                     port,
                 })
             }
+            "usbtmc" => {
+                let (ids, serial) = match rest.split_once('/') {
+                    Some((ids, serial)) => (ids, Some(serial.to_string())),
+                    None => (rest, None),
+                };
+                let hex = |part: Option<&str>| part.and_then(|p| u16::from_str_radix(p, 16).ok());
+                let mut parts = ids.split(':');
+                match (hex(parts.next()), hex(parts.next()), parts.next()) {
+                    (Some(vendor), Some(product), None) => Ok(Self::Usbtmc {
+                        vendor,
+                        product,
+                        serial,
+                    }),
+                    _ => Err(bad(
+                        "expected usbtmc://vid:pid[/serial] with hexadecimal ids, e.g. usbtmc://1ab1:04ce",
+                    )),
+                }
+            }
+            "serial" => {
+                let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+                let mut baud = DEFAULT_BAUD;
+                for pair in query.split('&').filter(|p| !p.is_empty()) {
+                    match pair.split_once('=') {
+                        Some(("baud", value)) => {
+                            baud = value.parse().map_err(|_| bad("invalid baud rate"))?
+                        }
+                        _ => return Err(bad(&format!("unknown serial option {pair:?} (supported: baud)"))),
+                    }
+                }
+                if path.is_empty() {
+                    return Err(bad("missing serial port"));
+                }
+                Ok(Self::Serial {
+                    path: path.to_string(),
+                    baud,
+                })
+            }
             "sim" => Ok(Self::Sim {
                 model: rest.to_ascii_lowercase(),
             }),
             other => Err(bad(&format!(
-                "unsupported scheme {other:?} (supported: tcp, sim)"
+                "unsupported scheme {other:?} (supported: tcp, usbtmc, serial, sim)"
             ))),
         }
     }
@@ -78,76 +130,20 @@ impl std::fmt::Display for Address {
         match self {
             Self::Tcp { host, port } if host.contains(':') => write!(f, "tcp://[{host}]:{port}"),
             Self::Tcp { host, port } => write!(f, "tcp://{host}:{port}"),
+            Self::Usbtmc {
+                vendor,
+                product,
+                serial: None,
+            } => write!(f, "usbtmc://{vendor:04x}:{product:04x}"),
+            Self::Usbtmc {
+                vendor,
+                product,
+                serial: Some(serial),
+            } => {
+                write!(f, "usbtmc://{vendor:04x}:{product:04x}/{serial}")
+            }
+            Self::Serial { path, baud } => write!(f, "serial://{path}?baud={baud}"),
             Self::Sim { model } => write!(f, "sim://{model}"),
-        }
-    }
-}
-
-/// Newline-terminated messages over a TCP socket.
-pub struct TcpTransport {
-    reader: BufReader<OwnedReadHalf>,
-    writer: OwnedWriteHalf,
-}
-
-impl TcpTransport {
-    pub async fn connect(host: &str, port: u16) -> Result<Self> {
-        let stream = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect((host, port)))
-            .await
-            .map_err(|_| Error::Timeout(CONNECT_TIMEOUT.as_millis() as u64))?
-            .map_err(|e| Error::Transport(format!("cannot connect to {host}:{port}: {e}")))?;
-        // Instrument traffic is small request/response messages; do not batch them.
-        stream.set_nodelay(true).ok();
-        let (r, w) = stream.into_split();
-        Ok(Self {
-            reader: BufReader::new(r),
-            writer: w,
-        })
-    }
-}
-
-#[async_trait]
-impl Transport for TcpTransport {
-    async fn write_message(&mut self, message: &[u8]) -> Result<()> {
-        let mut buf = Vec::with_capacity(message.len() + 1);
-        buf.extend_from_slice(message);
-        buf.push(b'\n');
-        self.writer
-            .write_all(&buf)
-            .await
-            .map_err(|e| Error::Transport(format!("write failed: {e}")))
-    }
-
-    async fn read_message(&mut self, timeout: Duration) -> Result<Vec<u8>> {
-        let mut buf = Vec::new();
-        let read = async {
-            loop {
-                let chunk = self.reader.fill_buf().await?;
-                if chunk.is_empty() {
-                    return Err(std::io::ErrorKind::UnexpectedEof.into());
-                }
-                let (take, done) = match chunk.iter().position(|&b| b == b'\n') {
-                    Some(i) => (i + 1, true),
-                    None => (chunk.len(), false),
-                };
-                buf.extend_from_slice(&chunk[..take]);
-                self.reader.consume(take);
-                if done || buf.len() > MAX_MESSAGE {
-                    return Ok::<_, std::io::Error>(());
-                }
-            }
-        };
-        match tokio::time::timeout(timeout, read).await {
-            Err(_) => Err(Error::Timeout(timeout.as_millis() as u64)),
-            Ok(Err(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
-                Err(Error::Transport("connection closed by the instrument".into()))
-            }
-            Ok(Err(e)) => Err(Error::Transport(format!("read failed: {e}"))),
-            Ok(Ok(())) => {
-                while matches!(buf.last(), Some(b'\n' | b'\r')) {
-                    buf.pop();
-                }
-                Ok(buf)
-            }
         }
     }
 }
@@ -158,43 +154,82 @@ mod tests {
 
     #[test]
     fn parses_addresses() {
+        let parse = |s| Address::parse(s).unwrap();
         assert_eq!(
-            Address::parse("tcp://192.168.1.50:5555").unwrap(),
+            parse("tcp://192.168.1.50:5555"),
             Address::Tcp {
                 host: "192.168.1.50".into(),
                 port: 5555
             }
         );
         assert_eq!(
-            Address::parse("tcp://scope.local").unwrap(),
+            parse("tcp://scope.local"),
             Address::Tcp {
                 host: "scope.local".into(),
                 port: DEFAULT_SCPI_PORT
             }
         );
         assert_eq!(
-            Address::parse("tcp://[fe80::1]:5025").unwrap(),
+            parse("tcp://[fe80::1]:5025"),
             Address::Tcp {
                 host: "fe80::1".into(),
                 port: 5025
             }
         );
+        assert_eq!(parse("sim://DMM"), Address::Sim { model: "dmm".into() });
         assert_eq!(
-            Address::parse("sim://DMM").unwrap(),
-            Address::Sim { model: "dmm".into() }
+            parse("usbtmc://1AB1:04CE/DS1ZA1"),
+            Address::Usbtmc {
+                vendor: 0x1ab1,
+                product: 0x04ce,
+                serial: Some("DS1ZA1".into())
+            }
+        );
+        assert_eq!(
+            parse("serial:///dev/ttyUSB0"),
+            Address::Serial {
+                path: "/dev/ttyUSB0".into(),
+                baud: DEFAULT_BAUD
+            }
+        );
+        assert_eq!(
+            parse("serial://COM3?baud=115200"),
+            Address::Serial {
+                path: "COM3".into(),
+                baud: 115_200
+            }
         );
     }
 
     #[test]
     fn rejects_bad_addresses() {
-        for bad in ["192.168.1.50", "tcp://", "tcp://host:port", "usb://1ab1:04ce"] {
+        for bad in [
+            "192.168.1.50",
+            "tcp://",
+            "tcp://host:port",
+            "usb://1ab1:04ce",
+            "usbtmc://1ab1",
+            "usbtmc://xyz:04ce",
+            "usbtmc://1ab1:04ce:01",
+            "serial://?baud=9600",
+            "serial:///dev/ttyUSB0?baud=fast",
+            "serial:///dev/ttyUSB0?parity=even",
+        ] {
             assert!(Address::parse(bad).is_err(), "{bad} should be rejected");
         }
     }
 
     #[test]
     fn display_round_trips() {
-        for s in ["tcp://10.0.0.2:5025", "tcp://[fe80::1]:5025", "sim://dmm"] {
+        for s in [
+            "tcp://10.0.0.2:5025",
+            "tcp://[fe80::1]:5025",
+            "sim://dmm",
+            "usbtmc://1ab1:04ce",
+            "usbtmc://1ab1:04ce/DS1ZA170000000",
+            "serial:///dev/ttyUSB0?baud=115200",
+            "serial://COM3?baud=9600",
+        ] {
             assert_eq!(Address::parse(s).unwrap().to_string(), s);
         }
     }

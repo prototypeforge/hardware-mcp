@@ -7,10 +7,19 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+default = ["usb"]
+# Real USB access (USBTMC). Disable to build without the nusb dependency.
+usb = ["dep:nusb"]
+
 [dependencies]
 hwmcp-core.workspace = true
 async-trait.workspace = true
 tokio.workspace = true
+tokio-serial.workspace = true
+nusb = { workspace = true, optional = true }
 
 [dev-dependencies]
 tokio.workspace = true
+tokio-serial.workspace = true
+async-trait.workspace = true

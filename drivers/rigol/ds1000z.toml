@@ -1,0 +1,463 @@
+# Rigol DS1000Z / MSO1000Z series oscilloscopes (DS1054Z, DS1074Z, DS1104Z and
+# their -S, Plus and MSO variants).
+#
+# status = "untested": written from the programming guide, not yet verified
+# against real hardware. If you own one, a recorded session is very welcome.
+[driver]
+id       = "rigol.ds1000z"
+name     = "Rigol DS1000Z / MSO1000Z oscilloscope"
+class    = ["oscilloscope"]
+protocol = "scpi"
+status   = "untested"
+coverage = "partial"
+notes    = """
+Maps the analog channels, timebase, edge trigger, acquisition, automatic \
+measurements, waveform capture and screenshot. Not mapped yet: the other \
+trigger types' parameters, cursors, math, decoding, reference waveforms, the \
+logic analyzer and the built-in source of -S models; use raw for those. \
+Waveform capture reads the screen data (1200 points). The screenshot query \
+needs firmware that supports the PNG format argument. LAN port is 5555."""
+idn_examples = [
+  "RIGOL TECHNOLOGIES,DS1054Z,DS1ZA170000000,00.04.04.SP3",
+  "RIGOL TECHNOLOGIES,DS1104Z Plus,DS1ZC190000000,00.04.05",
+  "RIGOL TECHNOLOGIES,DS1074Z-S,DS1ZB160000000,00.04.03",
+  "RIGOL TECHNOLOGIES,MSO1104Z,DS1ZD180000000,00.04.04",
+]
+
+[[match]]
+idn = { manufacturer = "RIGOL TECHNOLOGIES", model = "(DS|MSO)1(05|07|10)4Z(-S)?( Plus)?" }
+
+[topology]
+channel = { count = 4, scpi = "CHANnel{n}" }
+
+[[capability.measure]]
+quantity = "voltage_pp"
+unit     = "V"
+query    = ":MEASure:ITEM? VPP,{channel}"
+doc      = "Peak-to-peak voltage."
+
+[[capability.measure]]
+quantity = "voltage_max"
+unit     = "V"
+query    = ":MEASure:ITEM? VMAX,{channel}"
+doc      = "Maximum voltage."
+
+[[capability.measure]]
+quantity = "voltage_min"
+unit     = "V"
+query    = ":MEASure:ITEM? VMIN,{channel}"
+doc      = "Minimum voltage."
+
+[[capability.measure]]
+quantity = "voltage_avg"
+unit     = "V"
+query    = ":MEASure:ITEM? VAVG,{channel}"
+doc      = "Average voltage."
+
+[[capability.measure]]
+quantity = "voltage_rms"
+unit     = "V"
+query    = ":MEASure:ITEM? VRMS,{channel}"
+doc      = "RMS voltage."
+
+[[capability.measure]]
+quantity = "frequency"
+unit     = "Hz"
+query    = ":MEASure:ITEM? FREQuency,{channel}"
+doc      = "Signal frequency."
+
+[[capability.measure]]
+quantity = "period"
+unit     = "s"
+query    = ":MEASure:ITEM? PERiod,{channel}"
+doc      = "Signal period."
+
+[[capability.measure]]
+quantity = "voltage_amplitude"
+unit     = "V"
+query    = ":MEASure:ITEM? VAMP,{channel}"
+doc      = "Amplitude: top minus base."
+
+[[capability.measure]]
+quantity = "voltage_top"
+unit     = "V"
+query    = ":MEASure:ITEM? VTOP,{channel}"
+doc      = "Voltage of the flat top."
+
+[[capability.measure]]
+quantity = "voltage_base"
+unit     = "V"
+query    = ":MEASure:ITEM? VBASe,{channel}"
+doc      = "Voltage of the flat base."
+
+[[capability.measure]]
+quantity = "rise_time"
+unit     = "s"
+query    = ":MEASure:ITEM? RTIMe,{channel}"
+doc      = "Rise time, 10 % to 90 %."
+
+[[capability.measure]]
+quantity = "fall_time"
+unit     = "s"
+query    = ":MEASure:ITEM? FTIMe,{channel}"
+doc      = "Fall time, 90 % to 10 %."
+
+[[capability.measure]]
+quantity = "pulse_width_positive"
+unit     = "s"
+query    = ":MEASure:ITEM? PWIDth,{channel}"
+doc      = "Positive pulse width."
+
+[[capability.measure]]
+quantity = "pulse_width_negative"
+unit     = "s"
+query    = ":MEASure:ITEM? NWIDth,{channel}"
+doc      = "Negative pulse width."
+
+[[capability.measure]]
+quantity = "duty_cycle_positive"
+unit     = "ratio"
+query    = ":MEASure:ITEM? PDUTy,{channel}"
+doc      = "Positive duty cycle as a fraction of the period."
+
+[[capability.measure]]
+quantity = "duty_cycle_negative"
+unit     = "ratio"
+query    = ":MEASure:ITEM? NDUTy,{channel}"
+doc      = "Negative duty cycle as a fraction of the period."
+
+[[capability.measure]]
+quantity = "overshoot"
+unit     = "ratio"
+query    = ":MEASure:ITEM? OVERshoot,{channel}"
+doc      = "Overshoot as a fraction of the amplitude."
+
+[[capability.measure]]
+quantity = "preshoot"
+unit     = "ratio"
+query    = ":MEASure:ITEM? PREShoot,{channel}"
+doc      = "Preshoot as a fraction of the amplitude."
+
+[capability.waveform]
+setup    = [":WAVeform:SOURce {channel}", ":WAVeform:MODE NORMal", ":WAVeform:FORMat BYTE"]
+preamble = ":WAVeform:PREamble?"
+data     = ":WAVeform:DATA?"
+decoder  = "rigol"
+unit     = "V"
+
+[capability.screenshot]
+query = ":DISPlay:DATA? ON,OFF,PNG"
+
+[[command]]
+id     = "channel.display"
+doc    = "Show or hide an analog channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "bool" },
+]
+set    = ":{channel}:DISPlay {value}"
+get    = ":{channel}:DISPlay?"
+
+[[command]]
+id     = "channel.scale"
+doc    = "Vertical scale of a channel, in volts per division. The usable range depends on the probe ratio."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V", min = "1mV", max = "10kV", doc = "Volts per division." },
+]
+set    = ":{channel}:SCALe {value}"
+get    = ":{channel}:SCALe?"
+
+[[command]]
+id     = "channel.offset"
+doc    = "Vertical offset of a channel, in volts."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":{channel}:OFFSet {value}"
+get    = ":{channel}:OFFSet?"
+
+[[command]]
+id     = "channel.coupling"
+doc    = "Input coupling of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "enum", values = ["AC", "DC", "GND"] },
+]
+set    = ":{channel}:COUPling {value}"
+get    = ":{channel}:COUPling?"
+
+[[command]]
+id     = "channel.probe"
+doc    = "Probe attenuation ratio (1 for a 1X probe, 10 for a 10X probe). Must be one of the ratios the instrument offers."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", min = 0.01, max = 1000 },
+]
+set    = ":{channel}:PROBe {value}"
+get    = ":{channel}:PROBe?"
+
+[[command]]
+id     = "channel.bandwidth_limit"
+doc    = "20 MHz bandwidth limit of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "enum", values = ["20M", "OFF"] },
+]
+set    = ":{channel}:BWLimit {value}"
+get    = ":{channel}:BWLimit?"
+
+[[command]]
+id     = "channel.invert"
+doc    = "Invert the displayed waveform of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "bool" },
+]
+set    = ":{channel}:INVert {value}"
+get    = ":{channel}:INVert?"
+
+[[command]]
+id     = "channel.unit"
+doc    = "Unit shown for a channel's amplitude."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "enum", values = ["VOLTage", "WATT", "AMPere", "UNKNown"] },
+]
+set    = ":{channel}:UNITs {value}"
+get    = ":{channel}:UNITs?"
+
+[[command]]
+id     = "timebase.scale"
+doc    = "Horizontal scale, in seconds per division."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = "5ns", max = "50s", doc = "Seconds per division." },
+]
+set    = ":TIMebase:MAIN:SCALe {value}"
+get    = ":TIMebase:MAIN:SCALe?"
+
+[[command]]
+id     = "timebase.offset"
+doc    = "Horizontal position: time from the trigger point to the screen centre, in seconds."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":TIMebase:MAIN:OFFSet {value}"
+get    = ":TIMebase:MAIN:OFFSet?"
+
+[[command]]
+id     = "timebase.mode"
+doc    = "Horizontal mode: normal YT, XY or roll."
+args   = [
+  { name = "value", type = "enum", values = ["MAIN", "XY", "ROLL"] },
+]
+set    = ":TIMebase:MODE {value}"
+get    = ":TIMebase:MODE?"
+
+[[command]]
+id     = "trigger.mode"
+doc    = "Trigger type. Only the parameters of the edge trigger are mapped so far."
+args   = [
+  { name = "value", type = "enum", values = ["EDGE", "PULSe", "RUNT", "WIND", "NEDG", "SLOPe", "VIDeo", "PATTern", "DELay", "TIMeout", "DURation", "SHOLd", "RS232", "IIC", "SPI"] },
+]
+set    = ":TRIGger:MODE {value}"
+get    = ":TRIGger:MODE?"
+
+[[command]]
+id     = "trigger.coupling"
+doc    = "Trigger coupling."
+args   = [
+  { name = "value", type = "enum", values = ["AC", "DC", "LFReject", "HFReject"] },
+]
+set    = ":TRIGger:COUPling {value}"
+get    = ":TRIGger:COUPling?"
+
+[[command]]
+id     = "trigger.holdoff"
+doc    = "Trigger holdoff time, in seconds."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = "16ns", max = "10s" },
+]
+set    = ":TRIGger:HOLDoff {value}"
+get    = ":TRIGger:HOLDoff?"
+
+[[command]]
+id     = "trigger.noise_reject"
+doc    = "Trigger noise rejection."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":TRIGger:NREJect {value}"
+get    = ":TRIGger:NREJect?"
+
+[[command]]
+id     = "trigger.sweep"
+doc    = "Trigger sweep mode: auto (free-runs without a trigger), normal (waits for a trigger) or single."
+args   = [
+  { name = "value", type = "enum", values = ["AUTO", "NORMal", "SINGle"] },
+]
+set    = ":TRIGger:SWEep {value}"
+get    = ":TRIGger:SWEep?"
+
+[[command]]
+id     = "trigger.status"
+doc    = "Current trigger state: triggered, waiting, running, auto or stopped."
+get    = ":TRIGger:STATus?"
+returns = { type = "enum", values = ["TD", "WAIT", "RUN", "AUTO", "STOP"] }
+
+[[command]]
+id     = "trigger.edge.source"
+doc    = "Source of the edge trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "AC"] },
+]
+set    = ":TRIGger:EDGe:SOURce {value}"
+get    = ":TRIGger:EDGe:SOURce?"
+
+[[command]]
+id     = "trigger.edge.slope"
+doc    = "Edge the trigger fires on: rising, falling, or either (rfall)."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative", "RFALl"] },
+]
+set    = ":TRIGger:EDGe:SLOPe {value}"
+get    = ":TRIGger:EDGe:SLOPe?"
+
+[[command]]
+id     = "trigger.edge.level"
+doc    = "Edge trigger level, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:EDGe:LEVel {value}"
+get    = ":TRIGger:EDGe:LEVel?"
+
+[[command]]
+id     = "trigger.force"
+doc    = "Force a trigger now, regardless of the trigger condition."
+action = ":TFORce"
+
+[[command]]
+id     = "acquire.type"
+doc    = "Acquisition mode: normal, averaging, peak detect or high resolution."
+args   = [
+  { name = "value", type = "enum", values = ["NORMal", "AVERages", "PEAK", "HRESolution"] },
+]
+set    = ":ACQuire:TYPE {value}"
+get    = ":ACQuire:TYPE?"
+
+[[command]]
+id     = "acquire.averages"
+doc    = "Number of averages (a power of two) used in averaging mode."
+args   = [
+  { name = "value", type = "int", min = 2, max = 1024 },
+]
+set    = ":ACQuire:AVERages {value}"
+get    = ":ACQuire:AVERages?"
+
+[[command]]
+id     = "acquire.memory_depth"
+doc    = "Memory depth in points, or auto. Valid depths depend on how many channels are enabled."
+args   = [
+  { name = "value", type = "enum", values = ["AUTO", "12000", "120000", "1200000", "12000000", "24000000", "6000", "60000", "600000", "6000000", "3000", "30000", "300000", "3000000"] },
+]
+set    = ":ACQuire:MDEPth {value}"
+get    = ":ACQuire:MDEPth?"
+
+[[command]]
+id     = "acquire.sample_rate"
+doc    = "Current sample rate, in samples per second."
+get    = ":ACQuire:SRATe?"
+returns = { type = "quantity", unit = "Sa/s" }
+
+[[command]]
+id     = "measure.clear_all"
+doc    = "Remove all automatic measurements from the screen."
+action = ":MEASure:CLEar ALL"
+
+[[command]]
+id     = "measure.statistics_display"
+doc    = "Show or hide the measurement statistics table."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":MEASure:STATistic:DISPlay {value}"
+get    = ":MEASure:STATistic:DISPlay?"
+
+[[command]]
+id     = "display.clear"
+doc    = "Clear the waveforms on screen."
+action = ":DISPlay:CLEar"
+
+[[command]]
+id     = "display.type"
+doc    = "Draw waveforms as connected vectors or as dots."
+args   = [
+  { name = "value", type = "enum", values = ["VECTors", "DOTS"] },
+]
+set    = ":DISPlay:TYPE {value}"
+get    = ":DISPlay:TYPE?"
+
+[[command]]
+id     = "display.persistence"
+doc    = "How long old waveforms stay on screen."
+args   = [
+  { name = "value", type = "enum", values = ["MIN", "0.1", "0.2", "0.5", "1", "5", "10", "INFinite"] },
+]
+set    = ":DISPlay:GRADing:TIME {value}"
+get    = ":DISPlay:GRADing:TIME?"
+
+[[command]]
+id     = "display.grid"
+doc    = "Graticule style."
+args   = [
+  { name = "value", type = "enum", values = ["FULL", "HALF", "NONE"] },
+]
+set    = ":DISPlay:GRID {value}"
+get    = ":DISPlay:GRID?"
+
+[[command]]
+id     = "waveform.mode"
+doc    = "Which data a waveform read returns: the screen (normal), the full memory (raw, only while stopped) or whichever applies (maximum)."
+args   = [
+  { name = "value", type = "enum", values = ["NORMal", "MAXimum", "RAW"] },
+]
+set    = ":WAVeform:MODE {value}"
+get    = ":WAVeform:MODE?"
+
+[[command]]
+id     = "system.beeper"
+doc    = "Enable or disable the beeper."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":SYSTem:BEEPer {value}"
+get    = ":SYSTem:BEEPer?"
+
+[[command]]
+id     = "acquisition.run"
+doc    = "Start acquiring (same as pressing RUN)."
+action = ":RUN"
+
+[[command]]
+id     = "acquisition.stop"
+doc    = "Stop acquiring and freeze the display (same as pressing STOP)."
+action = ":STOP"
+
+[[command]]
+id     = "acquisition.single"
+doc    = "Arm a single acquisition: capture one trigger event, then stop."
+action = ":SINGle"
+
+[[command]]
+id     = "acquisition.autoscale"
+doc    = "Let the instrument choose vertical, horizontal and trigger settings for the present signals. Overwrites the current setup."
+action = ":AUToscale"
+settle_ms = 4000
+
+[[command]]
+id     = "system.reset"
+doc    = "Restore the factory default setup. Overwrites the current setup."
+action = "*RST"
+settle_ms = 2000

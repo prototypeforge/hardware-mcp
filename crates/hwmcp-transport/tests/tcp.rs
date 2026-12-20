@@ -116,3 +116,65 @@ async fn gives_up_on_an_endless_message() {
         message.len()
     );
 }
+
+#[tokio::test]
+async fn reads_binary_blocks_and_stays_in_sync() {
+    let (mut transport, mut peer) = pair().await;
+    // A block full of terminator bytes, its trailing newline, then a text reply.
+    peer.write_all(b"#16\n\r\n\n\r\n\n+1.5\n#12ok\n").await.unwrap();
+    assert_eq!(transport.read_block(LONG).await.unwrap(), b"\n\r\n\n\r\n");
+    assert_eq!(transport.read_message(LONG).await.unwrap(), b"+1.5");
+    assert_eq!(transport.read_block(LONG).await.unwrap(), b"ok");
+}
+
+#[tokio::test]
+async fn block_terminator_may_arrive_late_or_never() {
+    let (mut transport, mut peer) = pair().await;
+    peer.write_all(b"#13abc").await.unwrap();
+    assert_eq!(transport.read_block(LONG).await.unwrap(), b"abc");
+    // The terminator and the next reply arrive only now.
+    peer.write_all(b"\r\nnext\n").await.unwrap();
+    assert_eq!(transport.read_message(LONG).await.unwrap(), b"next");
+    // An instrument that sends no terminator after a block still works.
+    peer.write_all(b"#11xafter\n").await.unwrap();
+    assert_eq!(transport.read_block(LONG).await.unwrap(), b"x");
+    assert_eq!(transport.read_message(LONG).await.unwrap(), b"after");
+}
+
+#[tokio::test]
+async fn large_block_arriving_in_pieces() {
+    let (mut transport, mut peer) = pair().await;
+    let payload: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    let expected = payload.clone();
+    tokio::spawn(async move {
+        peer.write_all(format!("#9{:09}", payload.len()).as_bytes())
+            .await
+            .unwrap();
+        for chunk in payload.chunks(7919) {
+            peer.write_all(chunk).await.unwrap();
+        }
+        peer.write_all(b"\n").await.unwrap();
+        tokio::time::sleep(LONG).await;
+    });
+    assert_eq!(transport.read_block(LONG).await.unwrap(), expected);
+}
+
+#[tokio::test]
+async fn text_where_a_block_was_expected() {
+    let (mut transport, mut peer) = pair().await;
+    peer.write_all(b"-222,\"Data out of range\"\n+2\n").await.unwrap();
+    let error = transport.read_block(LONG).await.unwrap_err();
+    assert!(matches!(error, Error::Protocol(_)), "{error}");
+    // The stream is still aligned with the next response.
+    assert_eq!(transport.read_message(LONG).await.unwrap(), b"+2");
+}
+
+#[tokio::test]
+async fn block_read_times_out_when_data_stops() {
+    let (mut transport, mut peer) = pair().await;
+    peer.write_all(b"#210abc").await.unwrap();
+    assert!(matches!(
+        transport.read_block(SHORT).await,
+        Err(Error::Timeout(_))
+    ));
+}

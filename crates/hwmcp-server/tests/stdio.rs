@@ -91,7 +91,21 @@ fn lists_the_tool_surface() {
         .map(|t| t["name"].as_str().unwrap())
         .collect();
     names.sort_unstable();
-    assert_eq!(names, ["connect", "devices", "disconnect", "measure", "raw"]);
+    assert_eq!(
+        names,
+        [
+            "capture",
+            "connect",
+            "describe",
+            "devices",
+            "disconnect",
+            "invoke",
+            "measure",
+            "raw",
+            "screenshot",
+            "search_commands"
+        ]
+    );
 }
 
 #[test]
@@ -165,7 +179,8 @@ fn tools_describe_their_arguments_and_safety() {
         }
         // Clients use these hints for their approval rules.
         let read_only = tool["annotations"]["readOnlyHint"].as_bool().unwrap();
-        assert_eq!(read_only, name == "devices", "{name}");
+        let expected = ["devices", "describe", "search_commands", "screenshot"].contains(&name);
+        assert_eq!(read_only, expected, "{name}");
         if name == "raw" {
             assert_eq!(tool["annotations"]["destructiveHint"], true);
         }
@@ -218,4 +233,165 @@ fn instrument_text_cannot_break_the_protocol_stream() {
     assert_eq!(rejected["isError"], true);
     let idn = client.call("raw", json!({ "device": "sim-dmm", "command": "*IDN?" }));
     assert_eq!(idn["isError"], false);
+}
+
+/// A scratch directory that is removed when the test ends.
+struct DataDir(std::path::PathBuf);
+
+impl DataDir {
+    fn new(name: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("hwmcp-stdio-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        Self(path)
+    }
+
+    fn arg(&self) -> &str {
+        self.0.to_str().unwrap()
+    }
+}
+
+impl Drop for DataDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn explore_and_configure_an_oscilloscope() {
+    let mut client = Client::start(&["serve", "--sim", "scope"]);
+
+    let overview = client.call("describe", json!({ "device": "sim-scope" }));
+    let overview = &overview["structuredContent"];
+    assert_eq!(overview["channels"], 2);
+    assert_eq!(overview["capabilities"]["waveform_capture"], true);
+    assert_eq!(overview["device"]["identity"]["model"], "SIM-SCOPE");
+
+    let found = client.call(
+        "search_commands",
+        json!({ "device": "sim-scope", "query": "volts per division" }),
+    );
+    let command = &found["structuredContent"]["commands"][0];
+    assert_eq!(command["id"], "channel.scale");
+    assert_eq!(command["set_args"], json!(["channel", "value"]));
+
+    let set = client.call(
+        "invoke",
+        json!({ "device": "sim-scope", "command": "channel.scale", "args": { "channel": 1, "value": "200mV" } }),
+    );
+    assert_eq!(set["structuredContent"]["operation"], "set");
+    let get = client.call(
+        "invoke",
+        json!({ "device": "sim-scope", "command": "channel.scale", "args": { "channel": 1 } }),
+    );
+    assert_eq!(
+        get["structuredContent"]["value"],
+        json!({ "value": 0.2, "unit": "V" })
+    );
+
+    // `args` may be omitted for commands without arguments.
+    let stop = client.call(
+        "invoke",
+        json!({ "device": "sim-scope", "command": "acquisition.stop" }),
+    );
+    assert_eq!(stop["structuredContent"]["operation"], "action");
+
+    let frequency = client.call(
+        "measure",
+        json!({ "device": "sim-scope", "quantity": "frequency", "channel": 1 }),
+    );
+    assert_eq!(frequency["structuredContent"]["value"], 1000.0);
+
+    let nothing = client.call(
+        "search_commands",
+        json!({ "device": "sim-scope", "query": "espresso" }),
+    );
+    assert_eq!(nothing["structuredContent"]["count"], 0);
+    assert!(nothing["structuredContent"]["hint"]
+        .as_str()
+        .unwrap()
+        .contains("no command matches"));
+
+    let invalid = client.call(
+        "invoke",
+        json!({ "device": "sim-scope", "command": "channel.scale", "args": { "channel": 7, "value": 1 } }),
+    );
+    assert_eq!(invalid["isError"], true);
+    assert!(invalid["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("channel number from 1 to 2"));
+}
+
+#[test]
+fn capture_returns_a_summary_and_saves_the_data() {
+    let data = DataDir::new("capture");
+    let mut client = Client::start(&["serve", "--sim", "scope", "--data-dir", data.arg()]);
+    let result = client.call(
+        "capture",
+        json!({ "device": "sim-scope", "channel": 1, "preview_points": 12 }),
+    );
+    let capture = &result["structuredContent"];
+
+    assert_eq!(capture["stats"]["points"], 1200);
+    assert_eq!(capture["stats"]["peak_to_peak"], 2.0);
+    assert_eq!(capture["stats"]["mean"], 0.0);
+    assert_eq!(capture["stats"]["frequency_estimate_hz"], 1000.0);
+    assert_eq!(capture["unit"], "V");
+    let preview = capture["preview"]["values"].as_array().unwrap();
+    assert_eq!(preview.len(), 12);
+    assert_eq!(capture["preview"]["time_s"].as_array().unwrap().len(), 12);
+
+    // The reply stays small; the full data is in the file.
+    assert!(
+        result.to_string().len() < 3000,
+        "{} bytes",
+        result.to_string().len()
+    );
+    let file = std::fs::read_to_string(capture["file"].as_str().unwrap()).unwrap();
+    assert_eq!(file.lines().count(), 1201);
+    assert!(file.starts_with("time_s,value_V\n"));
+    assert!(capture["file"]
+        .as_str()
+        .unwrap()
+        .starts_with(data.0.canonicalize().unwrap().to_str().unwrap()));
+}
+
+#[test]
+fn screenshot_returns_an_image_and_saves_it() {
+    use base64::Engine;
+    let data = DataDir::new("screenshot");
+    let mut client = Client::start(&["serve", "--sim", "scope", "--data-dir", data.arg()]);
+    let result = client.call("screenshot", json!({ "device": "sim-scope" }));
+    let content = result["content"].as_array().unwrap();
+
+    let summary: Value = serde_json::from_str(content[0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(summary["mime_type"], "image/png");
+    assert_eq!(content[1]["type"], "image");
+    assert_eq!(content[1]["mimeType"], "image/png");
+    let inline = base64::engine::general_purpose::STANDARD
+        .decode(content[1]["data"].as_str().unwrap())
+        .unwrap();
+    let saved = std::fs::read(summary["file"].as_str().unwrap()).unwrap();
+    assert_eq!(inline, saved);
+    assert!(saved.starts_with(b"\x89PNG\r\n\x1a\n"));
+    assert_eq!(summary["bytes"], saved.len());
+
+    // A multimeter has no screen to grab.
+    let unsupported = client.call("connect", json!({ "address": "sim://dmm" }));
+    assert_eq!(unsupported["structuredContent"]["can_screenshot"], false);
+    assert_eq!(
+        client.call("screenshot", json!({ "device": "sim-dmm" }))["isError"],
+        true
+    );
+}
+
+#[test]
+fn several_simulated_instruments_at_once() {
+    let mut client = Client::start(&["serve", "--sim", "dmm,scope"]);
+    let devices = client.call("devices", json!({}));
+    let devices = devices["structuredContent"]["devices"].as_array().unwrap();
+    let aliases: Vec<&str> = devices.iter().map(|d| d["alias"].as_str().unwrap()).collect();
+    assert_eq!(aliases, ["sim-dmm", "sim-scope"]);
+    assert_eq!(devices[1]["channels"], 2);
+    assert!(devices[0].get("channels").is_none());
 }

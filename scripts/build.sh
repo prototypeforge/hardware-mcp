@@ -17,4 +17,4 @@ elif [[ $# -gt 0 ]]; then
 fi
 
 cargo build "${args[@]}"
-echo "built target/$profile/hardware-mcp"
+echo "built ${CARGO_TARGET_DIR:-target}/$profile/hardware-mcp"

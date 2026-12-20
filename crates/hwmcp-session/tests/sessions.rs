@@ -7,7 +7,7 @@ use hwmcp_session::{Policy, RawPolicy, SessionManager};
 use tokio::net::TcpListener;
 
 fn manager(raw: RawPolicy) -> SessionManager {
-    SessionManager::new(Registry::builtin().unwrap(), Policy { raw })
+    SessionManager::new(Registry::builtin().unwrap(), Policy { raw, actuate: false })
 }
 
 #[tokio::test]

@@ -33,6 +33,10 @@ impl Transport for Mock {
             .or_else(|| self.forever.clone())
             .ok_or(Error::Timeout(timeout.as_millis() as u64))
     }
+
+    async fn read_block(&mut self, timeout: Duration) -> Result<Vec<u8>> {
+        hwmcp_transport::block::parse(&self.read_message(timeout).await?)
+    }
 }
 
 fn client(replies: &[&[u8]]) -> (ScpiClient, Arc<Mutex<Vec<String>>>) {
@@ -109,4 +113,15 @@ async fn draining_stops_on_an_instrument_that_always_reports_errors() {
     let errors = scpi.drain_errors().await.unwrap();
     assert_eq!(errors.len(), 32);
     assert_eq!(sent.lock().unwrap().len(), 32);
+}
+
+#[tokio::test]
+async fn query_block_returns_the_payload() {
+    let (mut scpi, sent) = client(&[b"#15\x00\x01\n\xff#\n"]);
+    let payload = scpi
+        .query_block(":WAV:DATA?", Duration::from_secs(1))
+        .await
+        .unwrap();
+    assert_eq!(payload, [0, 1, b'\n', 0xff, b'#']);
+    assert_eq!(*sent.lock().unwrap(), [":WAV:DATA?"]);
 }

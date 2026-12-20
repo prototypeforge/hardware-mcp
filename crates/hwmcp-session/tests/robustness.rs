@@ -13,8 +13,14 @@ use tokio::net::TcpListener;
 const DMM_IDN: &str = "hardware-mcp,SIM-DMM,SIM0001,0.1";
 
 fn manager() -> SessionManager {
-    SessionManager::new(Registry::builtin().unwrap(), Policy { raw: RawPolicy::All })
-        .with_timeout(Duration::from_millis(200))
+    SessionManager::new(
+        Registry::builtin().unwrap(),
+        Policy {
+            raw: RawPolicy::All,
+            actuate: false,
+        },
+    )
+    .with_timeout(Duration::from_millis(200))
 }
 
 async fn connect_scripted(manager: &SessionManager, instrument: Scripted) {

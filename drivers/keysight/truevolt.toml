@@ -11,6 +11,11 @@ name     = "Keysight Truevolt 3446xA / 34470A"
 class    = ["multimeter"]
 protocol = "scpi"
 status   = "untested"
+coverage = "partial"
+notes    = """
+Maps the measurement functions, DC voltage configuration, ranges, triggering \\
+and display text. Not mapped yet: statistics, limits, math, data logging, \\
+digitizing and secondary measurements; use raw for those."""
 idn_examples = [
   "Keysight Technologies,34465A,MY57501234,A.03.01-03.15-03.01-00.52-04-03",
   "Keysight Technologies,34470A,MY57701234,A.03.01-03.15-03.01-00.52-04-03",
@@ -73,3 +78,149 @@ quantity = "diode"
 unit     = "V"
 query    = "MEASure:DIODe?"
 doc      = "Diode test; returns the forward voltage."
+
+[[command]]
+id     = "configure.voltage_dc"
+doc    = "Select DC voltage measurement with autorange, without taking a reading."
+action = "CONFigure:VOLTage:DC"
+
+[[command]]
+id     = "configure.voltage_ac"
+doc    = "Select AC voltage measurement with autorange, without taking a reading."
+action = "CONFigure:VOLTage:AC"
+
+[[command]]
+id     = "configure.current_dc"
+doc    = "Select DC current measurement with autorange, without taking a reading."
+action = "CONFigure:CURRent:DC"
+
+[[command]]
+id     = "configure.resistance"
+doc    = "Select 2-wire resistance measurement with autorange, without taking a reading."
+action = "CONFigure:RESistance"
+
+[[command]]
+id     = "sense.voltage_dc.range"
+doc    = "Fixed DC voltage range, in volts. Setting it turns autorange off."
+args   = [
+  { name = "value", type = "quantity", unit = "V", min = "100mV", max = "1kV" },
+]
+set    = "SENSe:VOLTage:DC:RANGe {value}"
+get    = "SENSe:VOLTage:DC:RANGe?"
+
+[[command]]
+id     = "sense.voltage_dc.autorange"
+doc    = "Autorange for DC voltage."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = "SENSe:VOLTage:DC:RANGe:AUTO {value}"
+get    = "SENSe:VOLTage:DC:RANGe:AUTO?"
+
+[[command]]
+id     = "sense.voltage_dc.nplc"
+doc    = "Integration time for DC voltage, in power line cycles. More cycles: less noise, slower readings. Must be one of the values the instrument offers."
+args   = [
+  { name = "value", type = "quantity", min = 0.001, max = 100 },
+]
+set    = "SENSe:VOLTage:DC:NPLC {value}"
+get    = "SENSe:VOLTage:DC:NPLC?"
+
+[[command]]
+id     = "read"
+doc    = "Take a reading with the present configuration (function, range, integration time), unlike `measure`, which resets them to defaults."
+get    = "READ?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "sense.function"
+doc    = "The active measurement function, as the instrument names it."
+get    = "SENSe:FUNCtion?"
+returns = { type = "string" }
+
+[[command]]
+id     = "sense.voltage_dc.input_impedance_auto"
+doc    = "Automatic input impedance for DC voltage: on selects high impedance (over 10 GOhm) on the low ranges, off keeps 10 MOhm on all ranges."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = "SENSe:VOLTage:DC:IMPedance:AUTO {value}"
+get    = "SENSe:VOLTage:DC:IMPedance:AUTO?"
+
+[[command]]
+id     = "sense.voltage_ac.range"
+doc    = "Fixed AC voltage range, in volts. Setting it turns autorange off."
+args   = [
+  { name = "value", type = "quantity", unit = "V", min = "100mV", max = "750V" },
+]
+set    = "SENSe:VOLTage:AC:RANGe {value}"
+get    = "SENSe:VOLTage:AC:RANGe?"
+
+[[command]]
+id     = "sense.current_dc.range"
+doc    = "Fixed DC current range, in amperes. Setting it turns autorange off."
+args   = [
+  { name = "value", type = "quantity", unit = "A", min = "100uA", max = "10A" },
+]
+set    = "SENSe:CURRent:DC:RANGe {value}"
+get    = "SENSe:CURRent:DC:RANGe?"
+
+[[command]]
+id     = "sense.resistance.range"
+doc    = "Fixed 2-wire resistance range, in ohms. Setting it turns autorange off."
+args   = [
+  { name = "value", type = "quantity", unit = "Ohm", min = "100Ohm", max = "1GOhm" },
+]
+set    = "SENSe:RESistance:RANGe {value}"
+get    = "SENSe:RESistance:RANGe?"
+
+[[command]]
+id     = "trigger.source"
+doc    = "What starts a measurement: immediately, the external trigger input, or a bus trigger."
+args   = [
+  { name = "value", type = "enum", values = ["IMMediate", "EXTernal", "BUS"] },
+]
+set    = "TRIGger:SOURce {value}"
+get    = "TRIGger:SOURce?"
+
+[[command]]
+id     = "trigger.count"
+doc    = "Number of triggers accepted before returning to idle."
+args   = [
+  { name = "value", type = "int", min = 1, max = 1000000 },
+]
+set    = "TRIGger:COUNt {value}"
+get    = "TRIGger:COUNt?"
+
+[[command]]
+id     = "sample.count"
+doc    = "Number of readings taken per trigger."
+args   = [
+  { name = "value", type = "int", min = 1, max = 1000000 },
+]
+set    = "SAMPle:COUNt {value}"
+get    = "SAMPle:COUNt?"
+
+[[command]]
+id     = "display.text"
+doc    = "Show a message on the instrument's display."
+args   = [
+  { name = "value", type = "string" },
+]
+set    = "DISPlay:TEXT {value}"
+get    = "DISPlay:TEXT?"
+
+[[command]]
+id     = "display.text_clear"
+doc    = "Remove the message from the display."
+action = "DISPlay:TEXT:CLEar"
+
+[[command]]
+id     = "system.beep"
+doc    = "Sound a single beep."
+action = "SYSTem:BEEPer"
+
+[[command]]
+id     = "system.reset"
+doc    = "Restore the factory default setup. Overwrites the current setup."
+action = "*RST"

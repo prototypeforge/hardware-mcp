@@ -43,6 +43,12 @@ impl ScpiClient {
             .map_err(|_| Error::Protocol("response is not valid text".into()))
     }
 
+    /// Send a query whose response is a binary block; return the block's payload.
+    pub async fn query_block(&mut self, command: &str, timeout: Duration) -> Result<Vec<u8>> {
+        self.write(command).await?;
+        self.transport.read_block(timeout).await
+    }
+
     pub async fn query_f64(&mut self, command: &str) -> Result<f64> {
         let response = self.query(command).await?;
         parse_f64(&response)
