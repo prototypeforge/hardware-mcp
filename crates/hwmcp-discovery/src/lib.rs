@@ -115,34 +115,58 @@ pub fn from_services(services: &[mdns::Service]) -> Vec<Found> {
         .collect()
 }
 
-/// USB devices with a Test & Measurement Class interface.
+/// USB ids of devices that are not Test & Measurement Class but have their own adapter:
+/// (vendor, product, address scheme, what it is).
+const KNOWN_USB: &[(u16, u16, &str, &str)] = &[
+    (0x1d50, 0x6002, "ubertooth", "Ubertooth One"),
+    (0x1d50, 0x6000, "ubertooth", "Ubertooth Zero"),
+];
+
+/// The address one USB device is reached at, and a description when its own is missing.
+/// `None`: not an instrument this program can talk to.
+pub fn usb_address(
+    vendor: u16,
+    product: u16,
+    test_and_measurement: bool,
+    serial: Option<&str>,
+) -> Option<(String, &'static str)> {
+    let serial = serial.filter(|s| !s.is_empty());
+    if let Some((_, _, scheme, what)) = KNOWN_USB.iter().find(|k| (k.0, k.1) == (vendor, product)) {
+        // Only letters and digits survive in such an address; anything else selects "the only one".
+        let serial = serial.filter(|s| s.chars().all(|c| c.is_ascii_alphanumeric()));
+        return Some((format!("{scheme}://{}", serial.unwrap_or("")), what));
+    }
+    test_and_measurement.then(|| {
+        let address = format!("usbtmc://{vendor:04x}:{product:04x}");
+        let address = match serial {
+            Some(serial) => format!("{address}/{serial}"),
+            None => address,
+        };
+        (address, "USB test and measurement device")
+    })
+}
+
+/// USB devices with a Test & Measurement Class interface, and the few others with an adapter.
 #[cfg(feature = "usb")]
 async fn usb_devices() -> Result<Vec<Found>, String> {
     let devices = nusb::list_devices()
         .await
         .map_err(|e| format!("USB search failed: {e}"))?;
     Ok(devices
-        .filter(|d| d.interfaces().any(|i| i.class() == 0xFE && i.subclass() == 0x03))
-        .map(|d| {
-            let mut address = format!("usbtmc://{:04x}:{:04x}", d.vendor_id(), d.product_id());
-            if let Some(serial) = d.serial_number().filter(|s| !s.is_empty()) {
-                address = format!("{address}/{serial}");
-            }
+        .filter_map(|d| {
+            let tmc = d.interfaces().any(|i| i.class() == 0xFE && i.subclass() == 0x03);
+            let (address, what) = usb_address(d.vendor_id(), d.product_id(), tmc, d.serial_number())?;
             let name = [d.manufacturer_string(), d.product_string()]
                 .into_iter()
                 .flatten()
                 .collect::<Vec<_>>()
                 .join(" ");
-            Found {
+            Some(Found {
                 source: Source::Usb,
                 address: Some(address),
-                description: if name.is_empty() {
-                    "USB test and measurement device".into()
-                } else {
-                    name
-                },
+                description: if name.is_empty() { what.into() } else { name },
                 note: String::new(),
-            }
+            })
         })
         .collect())
 }

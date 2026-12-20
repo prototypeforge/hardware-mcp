@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use hwmcp_core::{DeviceClass, Error, Identity, Result, SParameter, Sweep, Waveform};
+use hwmcp_core::{DeviceClass, Error, Identity, PowerTrace, Result, SParameter, Spectrum, Sweep, Waveform};
 use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -61,6 +61,14 @@ const BUILTIN: &[(&str, &str)] = &[
         "nanovna/v2.toml",
         include_str!("../../../drivers/nanovna/v2.toml"),
     ),
+    (
+        "sim/ubertooth.toml",
+        include_str!("../../../drivers/sim/ubertooth.toml"),
+    ),
+    (
+        "greatscott/ubertooth_one.toml",
+        include_str!("../../../drivers/greatscott/ubertooth_one.toml"),
+    ),
 ];
 
 /// How much a driver can be trusted.
@@ -96,6 +104,8 @@ pub enum Protocol {
     Shell,
     /// The binary register protocol of the NanoVNA V2 family, through its text façade.
     NanovnaV2,
+    /// The USB vendor requests of the Ubertooth, through its receive-only text façade.
+    Ubertooth,
 }
 
 impl Protocol {
@@ -106,6 +116,7 @@ impl Protocol {
             Self::Modbus => "modbus",
             Self::Shell => "shell",
             Self::NanovnaV2 => "nanovna_v2",
+            Self::Ubertooth => "ubertooth",
         }
     }
 }
@@ -215,6 +226,115 @@ struct RawCapabilities {
     waveform: Option<RawWaveform>,
     screenshot: Option<Screenshot>,
     sweep: Option<RawSweep>,
+    spectrum: Option<RawSpectrum>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawSpectrum {
+    /// Query that scans once; takes `{start}`, `{stop}` (hertz) and `{passes}`.
+    query: String,
+    decoder: SpectrumDecoder,
+    /// The traces the query returns, in order: `["peak", "average"]`.
+    traces: Vec<String>,
+    min_frequency: f64,
+    max_frequency: f64,
+    /// Width of one frequency bin, in hertz.
+    resolution: f64,
+    default_passes: u32,
+    max_passes: u32,
+    #[serde(default = "sweep_timeout")]
+    timeout_ms: u64,
+    /// Set to false for receivers whose levels are indications, not calibrated power.
+    #[serde(default = "yes")]
+    calibrated: bool,
+}
+
+/// How the text of a spectrum scan becomes numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpectrumDecoder {
+    /// One line per frequency: the frequency in hertz, then one level in dBm per trace.
+    FrequencyLevels,
+}
+
+/// Spectrum scan capability: power against frequency.
+#[derive(Debug)]
+pub struct SpectrumCapability {
+    query: Template,
+    pub decoder: SpectrumDecoder,
+    pub traces: Vec<String>,
+    pub min_frequency: f64,
+    pub max_frequency: f64,
+    pub resolution: f64,
+    pub default_passes: u32,
+    pub max_passes: u32,
+    pub timeout: std::time::Duration,
+    pub calibrated: bool,
+}
+
+impl SpectrumCapability {
+    /// The query for one scan, after checking it against the instrument's range.
+    pub fn query(&self, start: f64, stop: f64, passes: Option<u32>) -> Result<String> {
+        let passes = passes.unwrap_or(self.default_passes);
+        let (low, high) = (self.min_frequency, self.max_frequency);
+        if !(start.is_finite() && stop.is_finite()) || start < low || stop > high || start >= stop {
+            return Err(Error::Unsupported(format!(
+                "a spectrum scan needs {low} Hz <= start < stop <= {high} Hz, got {start} to {stop}"
+            )));
+        }
+        if !(1..=self.max_passes).contains(&passes) {
+            return Err(Error::Unsupported(format!(
+                "a spectrum scan takes 1 to {} passes, got {passes}",
+                self.max_passes
+            )));
+        }
+        Ok(self.query.fill(&[
+            ("start".to_string(), format!("{}", start.round())),
+            ("stop".to_string(), format!("{}", stop.round())),
+            ("passes".to_string(), passes.to_string()),
+        ]))
+    }
+
+    pub fn decode(&self, text: &str) -> Result<Spectrum> {
+        let SpectrumDecoder::FrequencyLevels = self.decoder;
+        let mut spectrum = Spectrum {
+            frequencies: Vec::new(),
+            traces: self
+                .traces
+                .iter()
+                .map(|name| PowerTrace {
+                    name: name.clone(),
+                    dbm: Vec::new(),
+                })
+                .collect(),
+        };
+        for line in text.lines().filter(|l| !l.trim().is_empty()) {
+            let fields: Vec<f64> = line
+                .split_whitespace()
+                .map(|f| f.parse().unwrap_or(f64::NAN))
+                .collect();
+            if fields.len() != 1 + self.traces.len() || fields.iter().any(|f| !f.is_finite()) {
+                return Err(Error::Protocol(format!(
+                    "expected a frequency and {} level(s) per line, got {line:?}",
+                    self.traces.len()
+                )));
+            }
+            if spectrum.frequencies.last().is_some_and(|last| fields[0] <= *last) {
+                return Err(Error::Protocol(format!(
+                    "the frequencies of a spectrum must ascend, got {line:?} out of order"
+                )));
+            }
+            spectrum.frequencies.push(fields[0]);
+            for (trace, level) in spectrum.traces.iter_mut().zip(&fields[1..]) {
+                trace.dbm.push(*level);
+            }
+        }
+        if spectrum.frequencies.is_empty() {
+            return Err(Error::Protocol("the scan returned no data".into()));
+        }
+        Ok(spectrum)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -457,6 +577,7 @@ pub struct Driver {
     pub waveform: Option<WaveformCapture>,
     pub screenshot: Option<Screenshot>,
     pub sweep: Option<SweepCapability>,
+    pub spectrum: Option<SpectrumCapability>,
     pub commands: Vec<Command>,
     pub idn_examples: Vec<String>,
     /// How to identify the instrument when it has no `*IDN?`.
@@ -609,7 +730,7 @@ impl Driver {
             (Some(_), Protocol::Scpi) => {
                 return Err(err("[identify] is for non-SCPI drivers; SCPI uses *IDN?".into()))
             }
-            (None, Protocol::Modbus | Protocol::Shell | Protocol::NanovnaV2) => {
+            (None, Protocol::Modbus | Protocol::Shell | Protocol::NanovnaV2 | Protocol::Ubertooth) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
                 ))
@@ -690,6 +811,53 @@ impl Driver {
             }
         };
 
+        let spectrum = match raw.capability.spectrum {
+            None => None,
+            Some(s) => {
+                let query = Template::parse(&s.query).map_err(located)?;
+                let wanted: std::collections::BTreeSet<String> =
+                    ["start", "stop", "passes"].map(String::from).into();
+                if !query.is_query() || *query.placeholders() != wanted {
+                    return Err(err(
+                        "capability.spectrum.query must be a query using {start}, {stop} and {passes}".into(),
+                    ));
+                }
+                let valid_name = |n: &String| {
+                    !n.is_empty()
+                        && n.chars()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                };
+                if s.traces.is_empty() || !s.traces.iter().all(valid_name) {
+                    return Err(err(
+                        "capability.spectrum.traces must list names like \"peak\", \"average\"".into(),
+                    ));
+                }
+                let frequencies_ok = s.min_frequency > 0.0
+                    && s.min_frequency < s.max_frequency
+                    && s.resolution > 0.0
+                    && s.resolution <= s.max_frequency - s.min_frequency;
+                let passes_ok = s.max_passes >= 1 && (1..=s.max_passes).contains(&s.default_passes);
+                if !frequencies_ok || !passes_ok || s.timeout_ms == 0 {
+                    return Err(err(
+                        "capability.spectrum: the frequency, resolution or pass limits are inconsistent"
+                            .into(),
+                    ));
+                }
+                Some(SpectrumCapability {
+                    query,
+                    decoder: s.decoder,
+                    traces: s.traces,
+                    min_frequency: s.min_frequency,
+                    max_frequency: s.max_frequency,
+                    resolution: s.resolution,
+                    default_passes: s.default_passes,
+                    max_passes: s.max_passes,
+                    timeout: std::time::Duration::from_millis(s.timeout_ms),
+                    calibrated: s.calibrated,
+                })
+            }
+        };
+
         let mut commands: Vec<Command> = Vec::new();
         for raw_command in raw.command {
             let command = Command::from_raw(raw_command, channels.as_ref()).map_err(located)?;
@@ -713,6 +881,7 @@ impl Driver {
             waveform,
             screenshot: raw.capability.screenshot,
             sweep,
+            spectrum,
             commands,
             idn_examples: raw.driver.idn_examples,
             identify: raw.identify,
@@ -782,6 +951,11 @@ impl Driver {
         if let Some(sweep) = &self.sweep {
             if let Ok(query) = sweep.query(sweep.min_frequency, sweep.max_frequency, None) {
                 out.push(("sweep".to_string(), query));
+            }
+        }
+        if let Some(spectrum) = &self.spectrum {
+            if let Ok(query) = spectrum.query(spectrum.min_frequency, spectrum.max_frequency, None) {
+                out.push(("spectrum".to_string(), query));
             }
         }
         for command in &self.commands {
@@ -983,6 +1157,15 @@ impl Driver {
                     "max_frequency_hz": s.max_frequency,
                     "max_points": s.max_points,
                     "default_points": s.default_points,
+                    "calibrated": s.calibrated,
+                })),
+                "spectrum": self.spectrum.as_ref().map(|s| json!({
+                    "traces": s.traces,
+                    "min_frequency_hz": s.min_frequency,
+                    "max_frequency_hz": s.max_frequency,
+                    "resolution_hz": s.resolution,
+                    "default_passes": s.default_passes,
+                    "max_passes": s.max_passes,
                     "calibrated": s.calibrated,
                 })),
             },

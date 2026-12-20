@@ -1,0 +1,85 @@
+# hardware-mcp session transcript v1
+# address: sim://ubertooth
+# driver: sim.ubertooth
+# identity: hardware-mcp,board 83,53494d0000000001deadbeef0000002a,sim-2020-12-R1
+@ {"args":{},"command":"system.api_version","op":"invoke"}
+> API?
+< 1.07
+= {"ok":"1.07"}
+@ {"args":{},"command":"system.compile_info","op":"invoke"}
+> COMPILE?
+< ubertooth sim-2020-12-R1 (hardware-mcp) simulated
+= {"ok":"ubertooth sim-2020-12-R1 (hardware-mcp) simulated"}
+@ {"args":{},"command":"system.part_number","op":"invoke"}
+> PARTNUM?
+< 25001118
+= {"ok":"25001118"}
+@ {"args":{},"command":"system.ping","op":"invoke"}
+> PING?
+< 1
+= {"ok":"1"}
+@ {"args":{"mode":"BT_LOW_ENERGY"},"command":"radio.modulation","op":"invoke"}
+> MODulation BT_LOW_ENERGY
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"radio.modulation","op":"invoke"}
+> MODulation?
+< BT_LOW_ENERGY
+= {"ok":"BT_LOW_ENERGY"}
+@ {"args":{"mhz":2402},"command":"radio.channel","op":"invoke"}
+> CHANnel 2402
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"radio.channel","op":"invoke"}
+> CHANnel?
+< 2402
+= {"ok":"2402"}
+@ {"args":{"level":-20},"command":"radio.squelch","op":"invoke"}
+> SQUELCH -20
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"radio.squelch","op":"invoke"}
+> SQUELCH?
+< -20
+= {"ok":"-20"}
+@ {"args":{"state":true},"command":"led.user","op":"invoke"}
+> LED:USR ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"led.user","op":"invoke"}
+> LED:USR?
+< 1
+= {"ok":"1"}
+@ {"op":"spectrum","passes":6,"start":2400000000.0,"stop":2483000000.0}
+> SPECAN? 2400000000 2483000000 6
+<~ MjQwMDAwMDAwMCAtOTUgLTk1LjAKMjQwMTAwMDAwMCAtOTQgLTk0LjAKMjQwMjAwMDAwMCAtNzAgLTg1LjMKMjQwMzAwMDAwMCAtOTUgLTk1LjAKMjQwNDAwMDAwMCAtOTQgLTk0LjAKMjQwNTAwMDAwMCAtOTMgLTkzLjAKMjQwNjAwMDAwMCAtOTUgLTk1LjAKMjQwNzAwMDAwMCAtOTQgLTk0LjAKMjQwODAwMDAwMCAtOTMgLTkzLjAKMjQwOTAwMDAwMCAtOTUgLTk1LjAKMjQxMDAwMDAwMCAtOTQgLTk0LjAKMjQxMTAwMDAwMCAtOTMgLTkzLjAKMjQxMjAwMDAwMCAtOTUgLTk1LjAKMjQxMzAwMDAwMCAtOTQgLTk0LjAKMjQxNDAwMDAwMCAtOTMgLTkzLjAKMjQxNTAwMDAwMCAtOTUgLTk1LjAKMjQxNjAwMDAwMCAtOTQgLTk0LjAKMjQxNzAwMDAwMCAtOTMgLTkzLjAKMjQxODAwMDAwMCAtOTUgLTk1LjAKMjQxOTAwMDAwMCAtOTQgLTk0LjAKMjQyMDAwMDAwMCAtOTMgLTkzLjAKMjQyMTAwMDAwMCAtOTUgLTk1LjAKMjQyMjAwMDAwMCAtOTQgLTk0LjAKMjQyMzAwMDAwMCAtOTMgLTkzLjAKMjQyNDAwMDAwMCAtOTUgLTk1LjAKMjQyNTAwMDAwMCAtOTQgLTk0LjAKMjQyNjAwMDAwMCAtNzAgLTg1LjMKMjQyNzAwMDAwMCAtNjAgLTYwLjAKMjQyODAwMDAwMCAtNjAgLTYwLjAKMjQyOTAwMDAwMCAtNjAgLTYwLjAKMjQzMDAwMDAwMCAtNTkgLTU5LjAKMjQzMTAwMDAwMCAtNTkgLTU5LjAKMjQzMjAwMDAwMCAtNTkgLTU5LjAKMjQzMzAwMDAwMCAtNTkgLTU5LjAKMjQzNDAwMDAwMCAtNTggLTU4LjAKMjQzNTAwMDAwMCAtNTggLTU4LjAKMjQzNjAwMDAwMCAtNTggLTU4LjAKMjQzNzAwMDAwMCAtNTggLTU4LjAKMjQzODAwMDAwMCAtNTggLTU4LjAKMjQzOTAwMDAwMCAtNTggLTU4LjAKMjQ0MDAwMDAwMCAtNTggLTU4LjAKMjQ0MTAwMDAwMCAtNTkgLTU5LjAKMjQ0MjAwMDAwMCAtNTkgLTU5LjAKMjQ0MzAwMDAwMCAtNTkgLTU5LjAKMjQ0NDAwMDAwMCAtNTkgLTU5LjAKMjQ0NTAwMDAwMCAtNjAgLTYwLjAKMjQ0NjAwMDAwMCAtNjAgLTYwLjAKMjQ0NzAwMDAwMCAtNjAgLTYwLjAKMjQ0ODAwMDAwMCAtOTUgLTk1LjAKMjQ0OTAwMDAwMCAtOTQgLTk0LjAKMjQ1MDAwMDAwMCAtOTMgLTkzLjAKMjQ1MTAwMDAwMCAtOTUgLTk1LjAKMjQ1MjAwMDAwMCAtOTQgLTk0LjAKMjQ1MzAwMDAwMCAtOTMgLTkzLjAKMjQ1NDAwMDAwMCAtOTUgLTk1LjAKMjQ1NTAwMDAwMCAtOTQgLTk0LjAKMjQ1NjAwMDAwMCAtOTMgLTkzLjAKMjQ1NzAwMDAwMCAtOTUgLTk1LjAKMjQ1ODAwMDAwMCAtOTQgLTk0LjAKMjQ1OTAwMDAwMCAtOTMgLTkzLjAKMjQ2MDAwMDAwMCAtOTUgLTk1LjAKMjQ2MTAwMDAwMCAtOTQgLTk0LjAKMjQ2MjAwMDAwMCAtOTMgLTkzLjAKMjQ2MzAwMDAwMCAtOTUgLTk1LjAKMjQ2NDAwMDAwMCAtOTQgLTk0LjAKMjQ2NTAwMDAwMCAtOTMgLTkzLjAKMjQ2NjAwMDAwMCAtOTUgLTk1LjAKMjQ2NzAwMDAwMCAtOTQgLTk0LjAKMjQ2ODAwMDAwMCAtOTMgLTkzLjAKMjQ2OTAwMDAwMCAtOTUgLTk1LjAKMjQ3MDAwMDAwMCAtOTQgLTk0LjAKMjQ3MTAwMDAwMCAtOTMgLTkzLjAKMjQ3MjAwMDAwMCAtOTUgLTk1LjAKMjQ3MzAwMDAwMCAtOTQgLTk0LjAKMjQ3NDAwMDAwMCAtOTMgLTkzLjAKMjQ3NTAwMDAwMCAtOTUgLTk1LjAKMjQ3NjAwMDAwMCAtOTQgLTk0LjAKMjQ3NzAwMDAwMCAtOTMgLTkzLjAKMjQ3ODAwMDAwMCAtOTUgLTk1LjAKMjQ3OTAwMDAwMCAtOTQgLTk0LjAKMjQ4MDAwMDAwMCAtNzAgLTg1LjMKMjQ4MTAwMDAwMCAtOTUgLTk1LjAKMjQ4MjAwMDAwMCAtOTQgLTk0LjAKMjQ4MzAwMDAwMCAtOTMgLTkzLjA=
+= {"ok":{"bins":84,"traces":["peak","average"]}}
+@ {"args":{},"command":"radio.channel","op":"invoke"}
+> CHANnel?
+< 2441
+= {"ok":"2441"}
+@ {"args":{},"command":"radio.amplifier_enabled","op":"invoke"}
+> PAEN?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"radio.amplifier_level","op":"invoke"}
+> PALEVEL?
+< 7
+= {"ok":"7"}
+@ {"args":{},"command":"power.rail_1v8","op":"invoke"}
+> V18?
+< 1
+= {"ok":"1"}
+@ {"args":{},"command":"radio.high_gain","op":"invoke"}
+> HGM?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"radio.stop","op":"invoke"}
+> STOP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}

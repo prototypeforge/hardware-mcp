@@ -106,3 +106,41 @@ async fn a_full_search_completes_on_any_machine() {
         );
     }
 }
+
+#[test]
+fn usb_devices_get_the_address_of_the_adapter_that_can_talk_to_them() {
+    use hwmcp_discovery::usb_address;
+    // An Ubertooth has no test-and-measurement interface; it is known by its ids.
+    assert_eq!(
+        usb_address(0x1d50, 0x6002, false, Some("0123abcd")),
+        Some(("ubertooth://0123abcd".to_string(), "Ubertooth One"))
+    );
+    assert_eq!(
+        usb_address(0x1d50, 0x6000, false, None),
+        Some(("ubertooth://".to_string(), "Ubertooth Zero"))
+    );
+    // A serial number that would not survive in an address is left out, not mangled.
+    assert_eq!(
+        usb_address(0x1d50, 0x6002, false, Some("a/b")).unwrap().0,
+        "ubertooth://"
+    );
+    assert_eq!(
+        usb_address(0x1ab1, 0x04ce, true, Some("DS1ZA1")).unwrap().0,
+        "usbtmc://1ab1:04ce/DS1ZA1"
+    );
+    assert_eq!(
+        usb_address(0x1ab1, 0x04ce, true, Some("")).unwrap().0,
+        "usbtmc://1ab1:04ce"
+    );
+    // A keyboard, and the same vendor's other products, are not instruments.
+    assert_eq!(usb_address(0x046d, 0xc31c, false, None), None);
+    assert_eq!(usb_address(0x1d50, 0x6089, false, None), None);
+    // Every address offered must be one `connect` accepts.
+    for (address, _) in [
+        usb_address(0x1d50, 0x6002, false, Some("0123abcd")).unwrap(),
+        usb_address(0x1d50, 0x6002, false, None).unwrap(),
+        usb_address(0x1ab1, 0x04ce, true, Some("DS1ZA1")).unwrap(),
+    ] {
+        hwmcp_transport::Address::parse(&address).unwrap_or_else(|e| panic!("{address}: {e}"));
+    }
+}

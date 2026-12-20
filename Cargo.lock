@@ -503,6 +503,7 @@ dependencies = [
 name = "hwmcp-discovery"
 version = "0.1.0-alpha.4"
 dependencies = [
+ "hwmcp-transport",
  "nusb",
  "serde",
  "tokio",

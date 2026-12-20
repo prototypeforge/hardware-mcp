@@ -73,12 +73,13 @@ requests=(
   '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"sweep","arguments":{"device":"sim-vna","start_hz":80e6,"stop_hz":120e6,"points":41}}}'
   '{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"connect","arguments":{"address":"plugin://bridge"}}}'
   '{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"measure","arguments":{"device":"bridge-1","quantity":"voltage_dc"}}}'
-  '{"jsonrpc":"2.0","id":16,"method":"resources/list","params":{}}'
+  '{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"spectrum","arguments":{"device":"spectrum analyzer","passes":6}}}'
+  '{"jsonrpc":"2.0","id":17,"method":"resources/list","params":{}}'
 )
 
 # The server handles requests concurrently, so pace them: later ones depend on
 # earlier ones. Keep stdin open briefly after the last so the server can answer.
-output=$( { for request in "${requests[@]}"; do printf '%s\n' "$request"; sleep 0.15; done; sleep 1; } | "$bin" --drivers "$data_dir/drivers" serve --sim dmm,scope,psu,vna --config "$data_dir/config.toml" --data-dir "$data_dir/data" --record "$data_dir/sessions" 2>/dev/null )
+output=$( { for request in "${requests[@]}"; do printf '%s\n' "$request"; sleep 0.15; done; sleep 1; } | "$bin" --drivers "$data_dir/drivers" serve --sim dmm,scope,psu,vna,ubertooth --config "$data_dir/config.toml" --data-dir "$data_dir/data" --record "$data_dir/sessions" 2>/dev/null )
 
 fail() {
   echo "smoke test FAILED: $1" >&2
@@ -113,11 +114,16 @@ expect "the sweep was not saved as a resource"       '"uri":"hwmcp://data/[0-9]+
 expect "the bridge plugin did not connect"           '"address":"plugin://bridge"'
 expect "no reading came through the bridge plugin"   '"quantity":"voltage_dc","unit":"V","value":1\.25'
 
-[[ $(wc -l <<<"$output") -eq 16 ]] || fail "expected exactly 16 responses on stdout"
+expect "no spectrum scan came back"                  '"id":16,.*"bins":84'
+expect "the scan did not find the strongest signal"  '"found":\[\{"dbm":-58\.0,"hz":2437000000\.0\}'
+expect "uncalibrated levels were not flagged"        '"id":16,.*"calibrated":false,"caution":"UNCALIBRATED'
+expect "the scan was not saved as a resource"        '"uri":"hwmcp://data/[0-9]+-[0-9]+-board-83-spectrum\.csv"'
+
+[[ $(wc -l <<<"$output") -eq 17 ]] || fail "expected exactly 17 responses on stdout"
 
 # The session just recorded, and the transcripts kept with the drivers, must replay.
 replayed=$("$bin" --drivers "$data_dir/drivers" replay "$data_dir/sessions" drivers 2>/dev/null) || { output=$replayed; fail "recorded sessions did not replay"; }
-[[ $(grep -c '^ok ' <<<"$replayed") -ge 9 ]] || { output=$replayed; fail "expected at least 9 transcripts to replay"; }
+[[ $(grep -c '^ok ' <<<"$replayed") -ge 11 ]] || { output=$replayed; fail "expected at least 11 transcripts to replay"; }
 
 # Driver tooling: the shipped descriptors pass the lint, and coverage sees the stored sessions.
 linted=$("$bin" driver lint --strict drivers "$data_dir/drivers") || { output=$linted; fail "the driver library does not pass its lint"; }
@@ -126,6 +132,9 @@ grep -Eq '^sim\.psu +simulated' <<<"$covered" || { output=$covered; fail "covera
 
 touchstone=$(find "$data_dir" -name '*-sim-vna-sweep.s2p')
 [[ -n "$touchstone" && $(grep -vc '^[!#]' "$touchstone") -eq 41 ]] || fail "the sweep was not saved as a 41-point Touchstone file"
+
+scan=$(find "$data_dir" -name '*-board-83-spectrum.csv')
+[[ -n "$scan" && $(wc -l <"$scan") -eq 85 ]] || fail "the spectrum scan was not saved as an 84-bin CSV"
 
 csv=$(find "$data_dir" -name '*-sim-scope-ch1.csv')
 [[ -n "$csv" && $(wc -l <"$csv") -eq 1201 ]] || fail "the captured waveform was not saved as a 1200-sample CSV"
@@ -190,4 +199,4 @@ output=$(web -o /dev/null -w '%{http_code}' -H 'Origin: http://elsewhere.example
 [[ "$output" == 403 ]] || fail "a request from another web origin was not refused"
 kill "$daemon_pid"
 
-echo "smoke test passed: $("$bin" --version) read a voltage, captured a waveform, drove a Modbus supply, swept a network analyzer, used a bridge plugin, enforced the policy, replayed the recorded sessions, linted the drivers, used a saved device by name and shared the bench between two HTTP clients"
+echo "smoke test passed: $("$bin" --version) read a voltage, captured a waveform, drove a Modbus supply, swept a network analyzer, scanned a spectrum, used a bridge plugin, enforced the policy, replayed the recorded sessions, linted the drivers, used a saved device by name and shared the bench between two HTTP clients"

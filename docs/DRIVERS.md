@@ -229,6 +229,28 @@ at most 255, orders them by the point index each record carries, divides the rec
 reference wave, and hands the screen back to the device. Declare `calibrated = false` in
 `[capability.sweep]`: these devices do not apply their stored calibration to USB data.
 
+### Ubertooth
+
+`protocol = "ubertooth"` is for the Ubertooth One (and Zero). Connect with `ubertooth://`. Templates use
+the adapter's dialect:
+
+| Template | Meaning |
+|---|---|
+| `BOARD?`, `FW?`, `COMPILE?`, `API?`, `SERIAL?`, `PARTNUM?` | what the device is and runs |
+| `CHANnel?` / `CHANnel {mhz}` | centre frequency in megahertz, 2268 to 2794 |
+| `MODulation?` / `MODulation {mode}` | `BT_BASIC_RATE`, `BT_LOW_ENERGY`, `80211_FHSS`, `NONE` |
+| `LED:USR?`, `LED:RX?`, `LED:TX?` / `LED:USR {state}` … | the lights |
+| `HGM?` / `HGM {state}` | receive high-gain mode |
+| `SQUELCH?` / `SQUELCH {level}` | squelch threshold, -128 to 127 |
+| `PAEN?`, `PALEVEL?`, `V18?` | amplifier enable, amplifier level, 1.8 V rail: read only |
+| `PING?`, `STOP` | check the device answers; return the radio to idle |
+| `SPECAN? {start} {stop} {passes}` | scan between two frequencies in hertz; a line `frequency peak_dbm average_dbm` per megahertz |
+
+There is no template for anything that transmits, rewrites radio registers, resets the device or touches
+its firmware, and a message outside this table is answered with an error without anything being sent.
+`STOP`, and with it every scan, resets the channel to 2441 MHz and switches the lights and high-gain
+mode off: that is the firmware's idle routine, not the adapter's choice.
+
 ### Serial shells
 
 `protocol = "shell"`, plus how the shell talks. Connect with `shell:///dev/ttyACM0`.
@@ -260,6 +282,27 @@ max_frequency  = 2.7e9
 max_points     = 101
 default_points = 101
 ```
+
+### Spectrum scans
+
+A spectrum analyzer, or a receiver that can step through a band, declares one query that scans and
+prints, per frequency bin, the frequency and one level in dBm for each trace:
+
+```toml
+[capability.spectrum]
+query          = "SPECAN? {start} {stop} {passes}"
+decoder        = "frequency_levels"
+traces         = ["peak", "average"]
+min_frequency  = 2.4e9
+max_frequency  = 2.483e9
+resolution     = 1e6        # width of one bin, in hertz
+default_passes = 10
+max_passes     = 200
+calibrated     = false      # levels are indications, not measured power
+```
+
+The `spectrum` tool saves the bins as CSV and summarizes them. The first trace is the one peaks are
+searched in. With `calibrated = false` every result carries a caution for the model.
 
 ### When none of this fits: a bridge plugin
 

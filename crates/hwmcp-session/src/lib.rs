@@ -13,16 +13,17 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 
-use hwmcp_core::{DeviceClass, Error, Identity, Reading, Result, Sweep, Waveform};
+use hwmcp_core::{DeviceClass, Error, Identity, Reading, Result, Spectrum, Sweep, Waveform};
 use hwmcp_driver::{Driver, Operation, Plan, Protocol, Registry, Status};
 use hwmcp_protocol::modbus::{Framing, ModbusClient, ModbusFacade};
 use hwmcp_protocol::nanovna2::V2Facade;
 use hwmcp_protocol::scpi::{self, ScpiClient};
 use hwmcp_protocol::shell::{ShellFacade, ShellSettings};
+use hwmcp_protocol::ubertooth::UbertoothFacade;
 use hwmcp_sim::SimTransport;
 use hwmcp_transport::{
     open_serial, open_tcp, Address, BoxStream, HislipTransport, SerialTransport, TcpTransport, Transport,
-    Vxi11Transport,
+    VendorUsb, Vxi11Transport,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -82,6 +83,8 @@ pub struct DeviceInfo {
     pub can_screenshot: bool,
     /// Whether `sweep` works on this device (network analyzers).
     pub can_sweep: bool,
+    /// Whether `spectrum` works on this device (spectrum analyzers, scanning receivers).
+    pub can_scan_spectrum: bool,
     pub policy: PolicySummary,
 }
 
@@ -124,6 +127,12 @@ enum Request {
         points: Option<u32>,
         reply: oneshot::Sender<Result<Sweep>>,
     },
+    Spectrum {
+        start: f64,
+        stop: f64,
+        passes: Option<u32>,
+        reply: oneshot::Sender<Result<Spectrum>>,
+    },
     Raw {
         command: String,
         reply: oneshot::Sender<Result<Option<String>>>,
@@ -147,6 +156,9 @@ impl Request {
             Self::Sweep {
                 start, stop, points, ..
             } => json!({ "op": "sweep", "start": start, "stop": stop, "points": points }),
+            Self::Spectrum {
+                start, stop, passes, ..
+            } => json!({ "op": "spectrum", "start": start, "stop": stop, "passes": passes }),
             Self::Raw { command, .. } => json!({ "op": "raw", "command": command }),
         }
     }
@@ -378,6 +390,20 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::Ubertooth { serial } => {
+                let (transport, found) = self
+                    .open_ubertooth(open_ubertooth_usb(serial.clone()).await?, &address)
+                    .await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "ubertooth" => {
+                let (transport, found) = self
+                    .open_ubertooth(hwmcp_sim::ubertooth::connect(), &address)
+                    .await?;
+                known = Some(found);
+                transport
+            }
             Address::Sim { model } if model == "vna2" => {
                 let (transport, found) = self.open_v2(hwmcp_sim::vna2::connect(), &address).await?;
                 known = Some(found);
@@ -449,6 +475,24 @@ impl SessionManager {
         }
         Err(last
             .unwrap_or_else(|| Error::Driver(format!("{address} has a shell, but no driver recognizes it"))))
+    }
+
+    /// Take over an Ubertooth on USB and find the driver that recognizes it.
+    async fn open_ubertooth(
+        &self,
+        usb: Box<dyn VendorUsb>,
+        address: &Address,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = UbertoothFacade::connect(usb, self.timeout).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Ubertooth) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver(format!(
+            "{address} answers like an Ubertooth, but no driver recognizes it"
+        )))
     }
 
     /// Wrap a serial line to a NanoVNA V2 family analyzer and find the driver that recognizes it.
@@ -581,6 +625,7 @@ impl SessionManager {
             can_capture_waveform: driver.waveform.is_some(),
             can_screenshot: driver.screenshot.is_some(),
             can_sweep: driver.sweep.is_some(),
+            can_scan_spectrum: driver.spectrum.is_some(),
             policy: PolicySummary {
                 raw: policy.raw,
                 actuate: policy.actuate,
@@ -920,6 +965,40 @@ impl SessionManager {
         self.observe(alias, "sweep", request, summary, work).await
     }
 
+    /// Scan a frequency range and return power against frequency. `passes` (how many scans are
+    /// combined) defaults to what the driver suggests.
+    pub async fn spectrum(
+        &self,
+        alias: &str,
+        start: f64,
+        stop: f64,
+        passes: Option<u32>,
+    ) -> Result<Spectrum> {
+        let work = async {
+            let driver = self.driver(alias).await?;
+            // Fail on an unsupported device or range before queueing work.
+            spectrum_capability(&driver)?.query(start, stop, passes)?;
+            self.request(alias, |reply| Request::Spectrum {
+                start,
+                stop,
+                passes,
+                reply,
+            })
+            .await
+        };
+        let request = json!({ "start_hz": start, "stop_hz": stop, "passes": passes });
+        let summary = |s: &Spectrum| match s.stats().first() {
+            Some(first) => format!(
+                "{} bins, strongest {} dBm at {} Hz",
+                s.frequencies.len(),
+                first.max_dbm,
+                first.max_dbm_at_hz
+            ),
+            None => format!("{} bins", s.frequencies.len()),
+        };
+        self.observe(alias, "spectrum", request, summary, work).await
+    }
+
     /// Grab the instrument's display as an image file (usually PNG or BMP).
     pub async fn screenshot(&self, alias: &str) -> Result<Vec<u8>> {
         let work = async {
@@ -1096,6 +1175,13 @@ pub async fn replay(registry: Registry, transcript: &Transcript) -> Result<Repla
                     .sweep("replay", frequency("start"), frequency("stop"), points)
                     .await;
             }
+            Some("spectrum") => {
+                let frequency = |key: &str| op[key].as_f64().unwrap_or(f64::NAN);
+                let passes = op["passes"].as_u64().map(|p| p as u32);
+                let _ = manager
+                    .spectrum("replay", frequency("start"), frequency("stop"), passes)
+                    .await;
+            }
             Some("raw") => {
                 let _ = manager.raw("replay", &text(op, "command")).await;
             }
@@ -1175,6 +1261,15 @@ fn is_shell(address: &Address) -> bool {
     }
 }
 
+fn spectrum_capability(driver: &Driver) -> Result<&hwmcp_driver::SpectrumCapability> {
+    driver.spectrum.as_ref().ok_or_else(|| {
+        Error::Unsupported(format!(
+            "driver {:?} cannot scan a spectrum; that is for spectrum analyzers and scanning receivers",
+            driver.id
+        ))
+    })
+}
+
 fn sweep_capability(driver: &Driver) -> Result<&hwmcp_driver::SweepCapability> {
     driver.sweep.as_ref().ok_or_else(|| {
         Error::Unsupported(format!(
@@ -1186,6 +1281,13 @@ fn sweep_capability(driver: &Driver) -> Result<&hwmcp_driver::SweepCapability> {
 
 /// Ask an instrument the questions a driver's [identify] section lists.
 /// `Ok(None)` means it answered, but not as a device this driver is for.
+async fn open_ubertooth_usb(serial: Option<String>) -> Result<Box<dyn VendorUsb>> {
+    let id = hwmcp_protocol::ubertooth::usb_id(serial);
+    Ok(Box::new(
+        hwmcp_transport::usb::open_vendor(&id, "Ubertooth").await?,
+    ))
+}
+
 async fn identify_as(client: &mut ScpiClient, driver: &Driver) -> Result<Option<Identity>> {
     let Some(identify) = &driver.identify else {
         return Ok(None);
@@ -1327,6 +1429,20 @@ async fn run_actor(
                 let result = screenshot(&mut client, &driver, block_timeout).await;
                 finish(&recorder, reply, result, |image| json!({ "bytes": image.len() }));
             }
+            Request::Spectrum {
+                start,
+                stop,
+                passes,
+                reply,
+            } => {
+                let result = spectrum(&mut client, &driver, start, stop, passes).await;
+                finish(&recorder, reply, result, |s| {
+                    json!({
+                        "bins": s.frequencies.len(),
+                        "traces": s.traces.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
+                    })
+                });
+            }
             Request::Sweep {
                 start,
                 stop,
@@ -1395,6 +1511,20 @@ async fn screenshot(client: &mut ScpiClient, driver: &Driver, timeout: Duration)
         .ok_or_else(|| Error::Unsupported("no screenshot capability".into()))?;
     let image = client.query_block(&capability.query, timeout).await;
     explain_timeout(client, image).await
+}
+
+async fn spectrum(
+    client: &mut ScpiClient,
+    driver: &Driver,
+    start: f64,
+    stop: f64,
+    passes: Option<u32>,
+) -> Result<Spectrum> {
+    let capability = spectrum_capability(driver)?;
+    let query = capability.query(start, stop, passes)?;
+    let text = client.query_within(&query, capability.timeout).await;
+    let text = explain_timeout(client, text).await?;
+    capability.decode(&text)
 }
 
 async fn sweep(

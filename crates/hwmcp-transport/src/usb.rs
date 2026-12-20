@@ -11,7 +11,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
 use nusb::descriptors::TransferType;
-use nusb::transfer::{Buffer, Bulk, Direction, In, Out};
+use nusb::transfer::{Buffer, Bulk, ControlIn, ControlOut, ControlType, Direction, In, Out, Recipient};
 use nusb::{Endpoint, Interface};
 
 use crate::usbtmc::{BulkPipe, UsbtmcTransport, INTERFACE_CLASS, INTERFACE_SUBCLASS};
@@ -109,5 +109,128 @@ impl BulkPipe for NusbPipe {
                 Err(Error::Timeout(timeout.as_millis() as u64))
             }
         }
+    }
+}
+
+/// A device driven with vendor control requests and one bulk IN endpoint.
+pub struct NusbVendor {
+    interface: Interface,
+    input: Endpoint<Bulk, In>,
+    release: u16,
+    packet: usize,
+}
+
+/// Open a vendor-specific device. See [`crate::vendor_usb`].
+pub async fn open_vendor(id: &crate::VendorUsbId, what: &str) -> Result<NusbVendor> {
+    let wanted = id.serial.as_deref();
+    let info = nusb::list_devices()
+        .await
+        .map_err(|e| usb_error("enumeration", e))?
+        .find(|d| {
+            id.ids.contains(&(d.vendor_id(), d.product_id()))
+                && wanted.is_none_or(|s| {
+                    d.serial_number()
+                        .is_some_and(|found| found.eq_ignore_ascii_case(s))
+                })
+        })
+        .ok_or_else(|| {
+            Error::NotFound(match wanted {
+                Some(serial) => format!("{what} with USB serial number {serial} (is it plugged in?)"),
+                None => format!("{what} on USB (is it plugged in?)"),
+            })
+        })?;
+    let release = info.device_version();
+    let device = info.open().await.map_err(|e| {
+        Error::Transport(format!(
+            "cannot open the {what}: {e}. On Linux this usually needs a udev rule granting access; \
+             on Windows the device needs the WinUSB driver"
+        ))
+    })?;
+    let interface = device
+        .detach_and_claim_interface(id.interface)
+        .await
+        .map_err(|e| usb_error("interface claim", e))?;
+    let input = interface
+        .endpoint::<Bulk, In>(id.bulk_in)
+        .map_err(|e| usb_error("endpoint", e))?;
+    Ok(NusbVendor {
+        interface,
+        input,
+        release,
+        packet: id.packet,
+    })
+}
+
+fn control_error(e: nusb::transfer::TransferError) -> Error {
+    match e {
+        nusb::transfer::TransferError::Stall => Error::Protocol("the device refused the request".into()),
+        nusb::transfer::TransferError::Cancelled => Error::Timeout(0),
+        other => usb_error("control request", other),
+    }
+}
+
+#[async_trait]
+impl crate::VendorUsb for NusbVendor {
+    async fn control_in(
+        &mut self,
+        request: u8,
+        value: u16,
+        index: u16,
+        length: u16,
+        timeout: Duration,
+    ) -> Result<Vec<u8>> {
+        let setup = ControlIn {
+            control_type: ControlType::Vendor,
+            recipient: Recipient::Device,
+            request,
+            value,
+            index,
+            length,
+        };
+        self.interface
+            .control_in(setup, timeout)
+            .await
+            .map_err(|e| match control_error(e) {
+                Error::Timeout(_) => Error::Timeout(timeout.as_millis() as u64),
+                other => other,
+            })
+    }
+
+    async fn control_out(&mut self, request: u8, value: u16, index: u16, timeout: Duration) -> Result<()> {
+        let setup = ControlOut {
+            control_type: ControlType::Vendor,
+            recipient: Recipient::Device,
+            request,
+            value,
+            index,
+            data: &[],
+        };
+        self.interface
+            .control_out(setup, timeout)
+            .await
+            .map_err(|e| match control_error(e) {
+                Error::Timeout(_) => Error::Timeout(timeout.as_millis() as u64),
+                other => other,
+            })
+    }
+
+    async fn bulk_in(&mut self, timeout: Duration) -> Result<Vec<u8>> {
+        let buffer = self.input.allocate(self.packet);
+        self.input.submit(buffer);
+        match tokio::time::timeout(timeout, self.input.next_complete()).await {
+            Ok(done) => {
+                done.status.map_err(|e| usb_error("read", e))?;
+                Ok(done.buffer.to_vec())
+            }
+            Err(_) => {
+                self.input.cancel_all();
+                let _ = self.input.next_complete().await;
+                Err(Error::Timeout(timeout.as_millis() as u64))
+            }
+        }
+    }
+
+    fn release(&self) -> u16 {
+        self.release
     }
 }

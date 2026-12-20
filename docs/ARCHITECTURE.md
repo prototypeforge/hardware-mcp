@@ -110,6 +110,12 @@ templates:
 - **Serial shells** (NanoVNA and similar): a template whose first word ends in `?` is a query, sent
   without the `?`, whose output up to the next prompt is the reply. Anything a non-query command prints
   is treated as its error message, since such shells are silent on success.
+- **Ubertooth One**: USB vendor control requests plus 64-byte packets from one bulk endpoint. The adapter
+  sits on a small `VendorUsb` trait (control in, control out, bulk in), so the same code runs on the real
+  bus and on the simulated device. It is deliberately receive-only: the list of request numbers it can
+  send is a constant, checked in tests, and holds none of the firmware's transmit, jamming, register-write,
+  reset or firmware requests. `SPECAN? start stop passes` starts the firmware's scan, gathers whole
+  passes, always stops the radio again, and returns one line per megahertz with the peak and mean level.
 - **NanoVNA V2 binary protocol** (NanoVNA V2 family, LiteVNA): one-byte opcodes that read and write
   registers, and a FIFO of 32-byte records with the raw reference and received waves per frequency.
   The adapter turns `SWEEP? start stop points` into the whole exchange and returns the same text a
@@ -174,7 +180,7 @@ the spirit of the IVI instrument classes:
 | `spectrum_analyzer` | center/span, RBW/VBW, markers, trace capture |
 | `electronic_load` | mode (CC/CV/CR/CP), level, input state |
 
-The portable tools (`measure`, `capture`, `sweep`, `screenshot`) are implemented once per class against these
+The portable tools (`measure`, `capture`, `sweep`, `spectrum`, `screenshot`) are implemented once per class against these
 capabilities. A device may belong to several classes (a scope with a built-in generator).
 
 ### Descriptor versus code

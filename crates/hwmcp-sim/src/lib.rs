@@ -17,6 +17,7 @@ mod lan;
 mod png;
 pub mod psu;
 mod scope;
+pub mod ubertooth;
 pub mod vna;
 pub mod vna2;
 
@@ -25,7 +26,7 @@ pub use lan::{serve_hislip, serve_vxi11};
 pub use scope::SimScope;
 
 /// Models available as `sim://<model>`.
-pub const MODELS: &[&str] = &["dmm", "scope", "psu", "vna", "vna2"];
+pub const MODELS: &[&str] = &["dmm", "scope", "psu", "vna", "vna2", "ubertooth"];
 
 /// A simulated instrument: consumes one program message, may produce a
 /// response (text, or a binary block for waveform and screenshot queries).
@@ -35,7 +36,7 @@ pub trait Instrument: Send {
 
 /// Create a simulated SCPI instrument by model name. The power supply
 /// (Modbus) and the network analyzer (serial shell) are not message based:
-/// see [`psu::connect`], [`vna::connect`] and [`vna2::connect`].
+/// see [`psu::connect`], [`vna::connect`], [`vna2::connect`] and [`ubertooth::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {
     match model {
         "dmm" => Ok(Box::new(SimDmm::default())),

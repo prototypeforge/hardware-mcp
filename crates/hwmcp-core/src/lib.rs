@@ -431,6 +431,239 @@ impl Sweep {
     }
 }
 
+/// A power spectrum from a spectrum analyzer or a receiver that scans: power per frequency.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Spectrum {
+    /// Frequency of each bin, in hertz, ascending.
+    pub frequencies: Vec<f64>,
+    /// One trace per way of combining the passes (`peak`, `average`, ...), each as long as `frequencies`.
+    pub traces: Vec<PowerTrace>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PowerTrace {
+    pub name: String,
+    /// Power at each frequency, in dBm.
+    pub dbm: Vec<f64>,
+}
+
+/// Summary of one trace, small enough to hand to a model.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PowerTraceStats {
+    pub name: String,
+    pub max_dbm: f64,
+    pub max_dbm_at_hz: f64,
+    pub min_dbm: f64,
+    /// The level half the bins are below: a robust stand-in for the noise floor.
+    pub median_dbm: f64,
+}
+
+/// A local maximum in a trace.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SpectrumPeak {
+    pub hz: f64,
+    pub dbm: f64,
+}
+
+impl Spectrum {
+    pub fn stats(&self) -> Vec<PowerTraceStats> {
+        self.traces
+            .iter()
+            .filter(|t| !t.dbm.is_empty() && t.dbm.len() == self.frequencies.len())
+            .map(|trace| {
+                let mut max = 0;
+                for (i, level) in trace.dbm.iter().enumerate() {
+                    if *level > trace.dbm[max] {
+                        max = i;
+                    }
+                }
+                // A flat top is reported at its middle, as `peaks` does.
+                let run = trace.dbm[max..]
+                    .iter()
+                    .take_while(|l| **l == trace.dbm[max])
+                    .count();
+                let mut sorted = trace.dbm.clone();
+                sorted.sort_by(f64::total_cmp);
+                PowerTraceStats {
+                    name: trace.name.clone(),
+                    max_dbm: trace.dbm[max],
+                    max_dbm_at_hz: self.frequencies[max + (run - 1) / 2],
+                    min_dbm: sorted[0],
+                    median_dbm: sorted[sorted.len() / 2],
+                }
+            })
+            .collect()
+    }
+
+    /// The strongest local maxima of the first trace, strongest first. A run of equal bins
+    /// counts once, at its middle, when it is higher than the bins on both sides and stands
+    /// `above_median_db` over the median; so a flat noise floor yields nothing, and a wide
+    /// flat-topped signal yields one peak instead of one per bin.
+    pub fn peaks(&self, limit: usize, above_median_db: f64) -> Vec<SpectrumPeak> {
+        let Some(trace) = self
+            .traces
+            .first()
+            .filter(|t| t.dbm.len() == self.frequencies.len())
+        else {
+            return Vec::new();
+        };
+        let Some(floor) = self.stats().first().map(|s| s.median_dbm) else {
+            return Vec::new();
+        };
+        let level = |i: usize| trace.dbm[i];
+        let mut peaks = Vec::new();
+        let mut start = 0;
+        while start < trace.dbm.len() {
+            let mut end = start;
+            while end + 1 < trace.dbm.len() && level(end + 1) == level(start) {
+                end += 1;
+            }
+            let left = start == 0 || level(start) > level(start - 1);
+            let right = end + 1 == trace.dbm.len() || level(end) > level(end + 1);
+            // A run covering the whole trace is a floor, not a peak.
+            let whole = start == 0 && end + 1 == trace.dbm.len();
+            if left && right && !whole && level(start) >= floor + above_median_db {
+                peaks.push(SpectrumPeak {
+                    hz: self.frequencies[start + (end - start) / 2],
+                    dbm: level(start),
+                });
+            }
+            start = end + 1;
+        }
+        peaks.sort_by(|a, b| b.dbm.total_cmp(&a.dbm));
+        peaks.truncate(limit);
+        peaks
+    }
+
+    /// The spectrum as CSV: a header, then one row per frequency.
+    pub fn csv(&self) -> String {
+        let mut out = String::from("frequency_hz");
+        for trace in &self.traces {
+            out.push_str(&format!(",{}_dbm", trace.name));
+        }
+        out.push('\n');
+        for (i, frequency) in self.frequencies.iter().enumerate() {
+            out.push_str(&frequency.to_string());
+            for trace in &self.traces {
+                out.push_str(&format!(",{}", trace.dbm.get(i).copied().unwrap_or(f64::NAN)));
+            }
+            out.push('\n');
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod spectrum_tests {
+    use super::*;
+
+    fn spectrum() -> Spectrum {
+        Spectrum {
+            frequencies: (0..9).map(|i| 2.402e9 + f64::from(i) * 1e6).collect(),
+            traces: vec![
+                PowerTrace {
+                    name: "peak".into(),
+                    dbm: vec![-90.0, -88.0, -40.0, -87.0, -91.0, -60.0, -60.0, -89.0, -90.0],
+                },
+                PowerTrace {
+                    name: "average".into(),
+                    dbm: vec![-95.0, -93.0, -55.0, -92.0, -96.0, -70.0, -71.0, -94.0, -95.0],
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn stats_give_the_extremes_and_a_floor() {
+        let stats = spectrum().stats();
+        assert_eq!(stats.len(), 2);
+        assert_eq!(
+            (stats[0].name.as_str(), stats[0].max_dbm, stats[0].max_dbm_at_hz),
+            ("peak", -40.0, 2.404e9)
+        );
+        assert_eq!((stats[0].min_dbm, stats[0].median_dbm), (-91.0, -88.0));
+        assert_eq!(stats[1].max_dbm, -55.0);
+        // A trace of the wrong length is left out instead of being misread.
+        let mut odd = spectrum();
+        odd.traces[1].dbm.pop();
+        assert_eq!(odd.stats().len(), 1);
+    }
+
+    #[test]
+    fn a_flat_topped_signal_is_one_peak_at_its_middle() {
+        let levels = [
+            -90.0, -90.0, -60.0, -60.0, -60.0, -60.0, -60.0, -90.0, -70.0, -70.0, -50.0, -90.0, -90.0,
+        ];
+        let wide = Spectrum {
+            frequencies: (0..levels.len()).map(|i| 2.4e9 + i as f64 * 1e6).collect(),
+            traces: vec![PowerTrace {
+                name: "peak".into(),
+                dbm: levels.to_vec(),
+            }],
+        };
+        let peaks = wide.peaks(5, 6.0);
+        let mut flat_top = wide.clone();
+        flat_top.traces[0].dbm[10] = -80.0;
+        assert_eq!(flat_top.stats()[0].max_dbm_at_hz, 2.404e9);
+        // The plateau once, at its centre; the step up to -50 is a slope, not a second peak.
+        assert_eq!(
+            peaks,
+            [
+                SpectrumPeak {
+                    hz: 2.41e9,
+                    dbm: -50.0
+                },
+                SpectrumPeak {
+                    hz: 2.404e9,
+                    dbm: -60.0
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn peaks_are_local_maxima_above_the_floor_strongest_first() {
+        let peaks = spectrum().peaks(5, 10.0);
+        // The plateau at -60 counts once; noise bumps near the floor do not count.
+        assert_eq!(
+            peaks,
+            [
+                SpectrumPeak {
+                    hz: 2.404e9,
+                    dbm: -40.0
+                },
+                SpectrumPeak {
+                    hz: 2.407e9,
+                    dbm: -60.0
+                }
+            ]
+        );
+        assert_eq!(spectrum().peaks(1, 10.0).len(), 1);
+        let flat = Spectrum {
+            frequencies: vec![1.0, 2.0, 3.0],
+            traces: vec![PowerTrace {
+                name: "peak".into(),
+                dbm: vec![-90.0; 3],
+            }],
+        };
+        assert!(flat.peaks(5, 6.0).is_empty());
+        let none = Spectrum {
+            frequencies: Vec::new(),
+            traces: Vec::new(),
+        };
+        assert!(none.peaks(5, 6.0).is_empty() && none.stats().is_empty());
+    }
+
+    #[test]
+    fn csv_has_a_header_and_one_row_per_frequency() {
+        let csv = spectrum().csv();
+        let lines: Vec<&str> = csv.lines().collect();
+        assert_eq!(lines.len(), 10);
+        assert_eq!(lines[0], "frequency_hz,peak_dbm,average_dbm");
+        assert_eq!(lines[3], "2404000000,-40,-55");
+    }
+}
+
 #[cfg(test)]
 mod sweep_tests {
     use super::*;
