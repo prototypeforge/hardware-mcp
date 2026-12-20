@@ -278,7 +278,12 @@ async fn simulators_implement_everything_their_drivers_declare() {
             .find(|d| d.id == info.driver)
             .unwrap()
             .clone();
-        assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id);
+        if *model == "bp5" {
+            // Exercise the real status descriptor against a simulated binary endpoint.
+            assert_eq!(driver.id, "buspirate.5");
+        } else {
+            assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id);
+        }
 
         for (id, args, operation) in invocations(&driver) {
             manager

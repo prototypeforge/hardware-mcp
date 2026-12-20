@@ -55,6 +55,10 @@ const BUILTIN: &[(&str, &str)] = &[
     ("sim/dmm.toml", include_str!("../../../drivers/sim/dmm.toml")),
     ("sim/psu.toml", include_str!("../../../drivers/sim/psu.toml")),
     ("sim/scope.toml", include_str!("../../../drivers/sim/scope.toml")),
+    (
+        "buspirate/5.toml",
+        include_str!("../../../drivers/buspirate/5.toml"),
+    ),
     ("sim/vna.toml", include_str!("../../../drivers/sim/vna.toml")),
     ("sim/vna2.toml", include_str!("../../../drivers/sim/vna2.toml")),
     (
@@ -96,6 +100,7 @@ pub enum Protocol {
     Shell,
     /// The binary register protocol of the NanoVNA V2 family, through its text façade.
     NanovnaV2,
+    Bpio2,
 }
 
 impl Protocol {
@@ -105,6 +110,7 @@ impl Protocol {
             Self::Scpi => "scpi",
             Self::Modbus => "modbus",
             Self::Shell => "shell",
+            Self::Bpio2 => "bpio2",
             Self::NanovnaV2 => "nanovna_v2",
         }
     }
@@ -609,7 +615,7 @@ impl Driver {
             (Some(_), Protocol::Scpi) => {
                 return Err(err("[identify] is for non-SCPI drivers; SCPI uses *IDN?".into()))
             }
-            (None, Protocol::Modbus | Protocol::Shell | Protocol::NanovnaV2) => {
+            (None, Protocol::Modbus | Protocol::Shell | Protocol::NanovnaV2 | Protocol::Bpio2) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
                 ))

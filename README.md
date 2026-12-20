@@ -319,6 +319,7 @@ you will [not need the address again](#name-your-devices):
 | `modbus:///dev/ttyUSB0?baud=115200&unit=1` | Modbus RTU on a serial port. `unit` is the device's Modbus address (default 1) |
 | `modbus-tcp://192.168.1.70?unit=1` | Modbus TCP, port 502 unless given |
 | `shell:///dev/ttyACM0` | A text shell on a serial port (classic NanoVNA: -H, -H4) |
+| `bpio2://COM7`, `bpio2:///dev/ttyACM1`, `sim://bp5` | [Bus Pirate 5](docs/DRIVERS.md#bus-pirate-5-bpio2), status only on the binary USB port or a simulated endpoint |
 | `nanovna2:///dev/ttyACM0` | NanoVNA V2 family or LiteVNA, binary protocol on a serial port |
 | `plugin://oven` | A bridge program defined in the config file |
 | `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2` | Built-in simulators: multimeter, oscilloscope, Modbus power supply, shell network analyzer, NanoVNA V2 protocol network analyzer |

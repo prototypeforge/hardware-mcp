@@ -1,0 +1,45 @@
+[driver]
+id = "buspirate.5"
+name = "Bus Pirate 5 (BPIO2 status only)"
+class = ["generic"]
+protocol = "bpio2"
+status = "untested"
+coverage = "partial"
+notes = """
+Based on the Dangerous Prototypes BPIO2 schema and firmware. Use the binary
+USB port with BPIO2 already selected. Status only. No raw access, configuration,
+power control or bus transfers. sim://bp5 is synthetic. No hardware verification.
+"""
+idn_examples = ["Dangerous Prototypes,Bus Pirate 5 REV10,,SIMULATED"]
+
+[identify]
+manufacturer = "Dangerous Prototypes"
+model = "MODEL?"
+firmware = "FW?"
+
+[[match]]
+idn = { manufacturer = "Dangerous Prototypes", model = "Bus Pirate 5 REV[0-9]+" }
+
+[[command]]
+id = "status.device"
+doc = "Device identification, current mode, pins and power in one JSON snapshot."
+safety = "read"
+get = "DEVICE?"
+
+[[command]]
+id = "status.protocol"
+doc = "Reported BPIO2 protocol version."
+safety = "read"
+get = "PROTOCOL?"
+
+[[command]]
+id = "status.pins"
+doc = "Pin labels, direction and value masks, pull-ups and ADC readings in mV."
+safety = "read"
+get = "PINS?"
+
+[[command]]
+id = "status.power"
+doc = "Reported PSU state, setpoints and measurements in mV and mA."
+safety = "read"
+get = "POWER?"

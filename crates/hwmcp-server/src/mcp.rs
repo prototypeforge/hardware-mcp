@@ -256,8 +256,9 @@ struct ConnectArgs {
     /// `modbus:///dev/ttyUSB0?baud=115200&unit=1` and `modbus-tcp://host?unit=1` for Modbus
     /// devices such as bench power supplies. `shell:///dev/ttyACM0` for devices with a text
     /// shell, such as a classic NanoVNA. `nanovna2:///dev/ttyACM0` for a NanoVNA V2 or LiteVNA.
+    /// Bus Pirate 5 status only: `bpio2://COM7` or `bpio2:///dev/ttyACM1` on its binary port.
     /// `plugin://name` for a bridge program the operator configured.
-    /// `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna` or `sim://vna2` for the built-in simulated
+    /// `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2` or `sim://bp5` for the built-in simulated
     /// instruments.
     address: String,
     /// Optional short name for the device, e.g. "bench-dmm". Defaults to one derived from the model.

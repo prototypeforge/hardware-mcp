@@ -158,13 +158,14 @@ fn driver_lint_passes_the_library_and_fails_a_bad_descriptor() {
     let stdout = text(&library.stdout);
     assert!(library.status.success(), "{stdout}{}", text(&library.stderr));
     assert!(stdout.contains("ok       riden.rd6006"), "{stdout}");
+    assert!(stdout.contains("ok       buspirate.5"), "{stdout}");
     assert!(stdout.contains("0 error(s), 0 warning(s)"), "{stdout}");
 
     // The descriptor files in the repository, checked from disk.
     let files = run(&["driver", "lint", "--strict", &repository("drivers")]);
     assert!(files.status.success(), "{}", text(&files.stdout));
     assert!(
-        text(&files.stdout).contains("14 descriptor(s) checked"),
+        text(&files.stdout).contains("15 descriptor(s) checked"),
         "{}",
         text(&files.stdout)
     );

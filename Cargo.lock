@@ -607,6 +607,9 @@ name = "hwmcp-sim"
 version = "0.1.0-alpha.3"
 dependencies = [
  "async-trait",
+ "bpio2",
+ "cobs",
+ "flatbuffers",
  "hwmcp-core",
  "hwmcp-protocol",
  "hwmcp-transport",

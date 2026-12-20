@@ -23,7 +23,15 @@ impl Client {
 
     /// Start with the given client capabilities, e.g. `{"elicitation": {}}`.
     fn start_with(args: &[&str], capabilities: Value) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"))
+        Self::launch(args, capabilities, false)
+    }
+
+    fn launch(args: &[&str], capabilities: Value, isolated: bool) -> Self {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"));
+        if isolated {
+            cmd.env("PATH", "");
+        }
+        let mut child = cmd
             .args(args)
             // Tests never read or write the real bench of whoever runs them; `--bench` overrides this.
             .env(
@@ -1202,4 +1210,34 @@ fn a_broken_bench_file_stops_the_server_with_a_reason() {
         said.contains("bench.toml") && said.contains("must be 1-64 characters"),
         "{said}"
     );
+}
+
+#[test]
+fn bp5_builtin_works_without_external_programs() {
+    let mut c = Client::launch(&["serve", "--allow-raw", "all"], json!({}), true);
+    let connected = c.call("connect", json!({"address":"sim://bp5","alias":"bp"}));
+    assert_eq!(
+        connected["structuredContent"]["driver"], "buspirate.5",
+        "{connected}"
+    );
+    let descriptor = c.call("describe", json!({"device":"bp"}));
+    assert!(descriptor.to_string().contains("bpio2"), "{descriptor}");
+    let commands = c.call("search_commands", json!({"device":"bp","query":"status"}));
+    assert!(commands.to_string().contains("status.device"), "{commands}");
+    let denied = c.call("raw", json!({"device":"bp","command":"DEVICE?"}));
+    assert_eq!(denied["isError"], true);
+    for _ in 0..10 {
+        let reply = c.call(
+            "invoke",
+            json!({"device":"bp","command":"status.device","args":{}}),
+        );
+        let status: Value =
+            serde_json::from_str(reply["structuredContent"]["value"].as_str().expect("status text")).unwrap();
+        assert_eq!(status["firmware"], "SIMULATED");
+        assert_eq!(status["protocol"], "2.0");
+        assert_eq!(status["power"]["enabled"], false);
+        assert!(status["pins"]["labels"].is_null());
+    }
+    let disconnected = c.call("disconnect", json!({"device":"bp"}));
+    assert_ne!(disconnected["isError"], true, "{disconnected}");
 }

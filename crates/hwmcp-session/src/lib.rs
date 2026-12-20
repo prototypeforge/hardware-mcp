@@ -217,6 +217,7 @@ pub struct SessionManager {
     settle: bool,
     /// Bridge programs the operator configured, by the name used in `plugin://name`.
     plugins: BTreeMap<String, Vec<String>>,
+    bpio_connect: Mutex<()>,
     sessions: Mutex<HashMap<String, Session>>,
     events: events::Bus,
 }
@@ -231,6 +232,7 @@ impl SessionManager {
             sequence: AtomicU32::new(1),
             settle: true,
             plugins: BTreeMap::new(),
+            bpio_connect: Mutex::default(),
             sessions: Mutex::default(),
             events: events::Bus::default(),
         }
@@ -301,6 +303,14 @@ impl SessionManager {
         if let Some(alias) = alias {
             validate_alias(alias)?;
         }
+        // Keep duplicate detection and registration atomic across the handshake.
+        let _guard = if matches!(&address, Address::Bpio2 { .. })
+            || matches!(&address, Address::Sim { model } if model == "bp5")
+        {
+            Some(self.bpio_connect.lock().await)
+        } else {
+            None
+        };
         if let Some(existing) = self
             .sessions
             .lock()
@@ -371,6 +381,17 @@ impl SessionManager {
                 transport
             }
             Address::Shell { .. } => unreachable!("handled by the guard above"),
+            Address::Bpio2 { path } => {
+                let stream = open_serial(path, hwmcp_transport::DEFAULT_USB_BAUD)?;
+                let (transport, found) = self.open_bpio(Box::new(stream)).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "bp5" => {
+                let (transport, found) = self.open_bpio(hwmcp_sim::bpio::connect()).await?;
+                known = Some(found);
+                transport
+            }
             Address::NanovnaV2 { path, baud } => {
                 let (transport, found) = self
                     .open_v2(Box::new(open_serial(path, *baud)?), &address)
@@ -449,6 +470,17 @@ impl SessionManager {
         }
         Err(last
             .unwrap_or_else(|| Error::Driver(format!("{address} has a shell, but no driver recognizes it"))))
+    }
+
+    async fn open_bpio(&self, stream: BoxStream) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::bpio::Facade::connect(stream, self.timeout).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Bpio2) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver("no matching Bus Pirate 5 descriptor".into()))
     }
 
     /// Wrap a serial line to a NanoVNA V2 family analyzer and find the driver that recognizes it.
@@ -557,7 +589,10 @@ impl SessionManager {
                 (driver, identity)
             }
         };
-        let policy = self.policy.for_device(address, &identity, &driver)?;
+        let mut policy = self.policy.for_device(address, &identity, &driver)?;
+        if driver.protocol == Protocol::Bpio2 {
+            policy.raw = RawPolicy::Deny;
+        }
 
         let mut sessions = self.sessions.lock().await;
         let alias = match alias {
