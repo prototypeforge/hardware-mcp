@@ -59,6 +59,12 @@
   li.error .tag, li.error .out { color: var(--bad); }
   li.denied .tag, li.denied .out { color: var(--warn); }
   li.note .what b { color: var(--accent); }
+  .connect { max-width: 1400px; margin: 0 auto; padding: 0 24px 24px; }
+  .connect details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .connect summary { cursor: pointer; }
+  .connect summary h2 { display: inline; margin: 0; }
+  .connect select { font: 14px var(--sans); margin: 0 0 0 8px; padding: 4px 8px; max-width: 100%; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  .connect pre { font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; margin: 14px 0 0; padding: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
   footer { color: var(--dim); font-size: 12px; text-align: center; padding: 0 24px 28px; }
 </style>
 </head>
@@ -81,6 +87,15 @@
     <div class="empty" id="quiet">Nothing has happened yet. Activity appears here as clients use the instruments.</div>
   </section>
 </main>
+<section class="connect" aria-labelledby="h-connect">
+  <details id="connect">
+    <summary><h2 id="h-connect">Connect an AI client</h2></summary>
+    <p class="meta" id="connect-facts"></p>
+    <label class="meta" for="client">Client</label>
+    <select id="client"></select>
+    <pre id="steps"></pre>
+  </details>
+</section>
 <footer>This page only watches. Instruments are driven through MCP, under the operator's safety policy.</footer>
 <script>
 "use strict";
@@ -100,6 +115,43 @@ function el(tag, cls, text) {
   return node;
 }
 const clock = ms => new Date(ms).toLocaleTimeString([], { hour12: false });
+
+// Setup instructions are loaded when the panel is first opened.
+let clients = null;
+function showClient() {
+  const chosen = clients.find(c => c.id === document.getElementById("client").value);
+  document.getElementById("steps").textContent = chosen ? chosen.text : "";
+}
+document.getElementById("connect").addEventListener("toggle", async event => {
+  if (!event.target.open || clients) return;
+  const steps = document.getElementById("steps");
+  try {
+    const reply = await fetch(url("/api/clients"));
+    if (!reply.ok) throw new Error(String(reply.status));
+    const data = await reply.json();
+    clients = data.clients;
+    const select = document.getElementById("client");
+    let group = null;
+    for (const c of clients) {
+      if (!group || group.label !== c.vendor) {
+        group = document.createElement("optgroup");
+        group.label = c.vendor;
+        select.append(group);
+      }
+      const option = el("option", "", c.reach === "cloud" ? `${c.name} (cloud)` : c.name);
+      option.value = c.id;
+      group.append(option);
+    }
+    select.addEventListener("change", showClient);
+    document.getElementById("connect-facts").textContent =
+      `This daemon's MCP address is ${data.mcp_url}. ` +
+      (data.token_required ? "It requires its token: where a step shows TOKEN, use it. " : "") +
+      `Instructions follow each vendor's documentation as read on ${data.checked}; the same text comes from "hardware-mcp setup <client>".`;
+    showClient();
+  } catch (error) {
+    steps.textContent = `Could not load the instructions (${error.message}). Run "hardware-mcp setup" in a terminal instead.`;
+  }
+});
 
 function renderDevices() {
   const root = document.getElementById("devices");

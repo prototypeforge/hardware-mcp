@@ -38,11 +38,24 @@ use crate::mcp;
 
 const PAGE: &str = include_str!("../assets/live.html");
 
+/// Headers that proxies and tunnels add: their presence means the request did not start on this machine.
+const FORWARDED: [&str; 6] = [
+    "forwarded",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-real-ip",
+    "cf-connecting-ip",
+];
+
 struct Shared {
     manager: Arc<SessionManager>,
     token: Option<String>,
-    /// Listening on a loopback address only: then requests must also be addressed to one.
+    /// Listening on a loopback address only: then, unless a token is set, requests must also be
+    /// addressed to one.
     loopback: bool,
+    /// The MCP address clients on this machine use, for the setup instructions.
+    mcp_url: String,
     started: Instant,
 }
 
@@ -72,7 +85,20 @@ pub async fn run(
         .await
         .map_err(|e| format!("cannot listen on {listen}: {e}"))?;
     let address = listener.local_addr()?;
-    let app = router(manager, data_dir, bench, token.clone(), loopback);
+    // A daemon on every interface is reached from this machine through loopback.
+    let reachable = if address.ip().is_unspecified() {
+        SocketAddr::new(std::net::Ipv4Addr::LOCALHOST.into(), address.port())
+    } else {
+        address
+    };
+    let app = router(
+        manager,
+        data_dir,
+        bench,
+        token.clone(),
+        loopback,
+        format!("http://{reachable}/mcp"),
+    );
     // Tests and supervisors read this line to learn the port.
     eprintln!("hardware-mcp: listening on http://{address}");
     eprintln!("hardware-mcp: MCP endpoint http://{address}/mcp, live view http://{address}/");
@@ -109,18 +135,20 @@ fn router(
     bench: Arc<tokio::sync::Mutex<crate::bench::Bench>>,
     token: Option<String>,
     loopback: bool,
+    mcp_url: String,
 ) -> Router {
+    let has_token = token.is_some();
     let shared = Arc::new(Shared {
         manager: Arc::clone(&manager),
         token,
         loopback,
+        mcp_url,
         started: Instant::now(),
     });
-    // The guard below checks the Host header for every route; on other
-    // interfaces the token is what keeps strangers out, and the host name is
-    // whatever the operator's network calls this machine.
+    // The guard below checks the Host header for every route. With a token, the token is what
+    // keeps strangers out, and the host name is whatever the network or a tunnel calls this machine.
     let mut config = StreamableHttpServerConfig::default();
-    if !loopback {
+    if !loopback || has_token {
         config = config.disable_allowed_hosts();
     }
     // One prototype, cloned per client session, so saved files are numbered together.
@@ -134,6 +162,7 @@ fn router(
         .route("/", get(page))
         .route("/api/state", get(state))
         .route("/api/events", get(events))
+        .route("/api/clients", get(clients))
         .nest_service("/mcp", mcp)
         .layer(middleware::from_fn_with_state(Arc::clone(&shared), guard))
         .route("/healthz", get(|| async { "ok\n" }))
@@ -145,12 +174,23 @@ fn router(
 async fn guard(State(shared): State<Arc<Shared>>, request: Request, next: Next) -> Response {
     let headers = request.headers();
     let host = headers.get(HOST).and_then(|h| h.to_str().ok()).unwrap_or("");
-    if shared.loopback && !is_loopback_host(host) {
-        // A page on another site that resolves its own name to 127.0.0.1 (DNS rebinding).
-        return refuse(
-            StatusCode::FORBIDDEN,
-            "this server only answers to localhost, 127.0.0.1 or [::1]",
-        );
+    if shared.token.is_none() {
+        // Without a token, being on this machine is the only credential there is.
+        if shared.loopback && !is_loopback_host(host) {
+            // A page on another site that resolves its own name to 127.0.0.1 (DNS rebinding),
+            // or a tunnel passing the outside world in.
+            return refuse(
+                StatusCode::FORBIDDEN,
+                "without a token this server only answers to localhost, 127.0.0.1 or [::1]; to reach it through a tunnel or proxy, start it with --token",
+            );
+        }
+        // A tunnel that rewrites the Host header would otherwise let anyone on the internet in.
+        if FORWARDED.iter().any(|name| headers.contains_key(*name)) {
+            return refuse(
+                StatusCode::FORBIDDEN,
+                "this request came through a proxy or tunnel; start the server with --token before exposing it",
+            );
+        }
     }
     if let Some(origin) = headers.get(ORIGIN) {
         // Browsers send Origin on cross-site requests; MCP clients send none.
@@ -225,6 +265,17 @@ async fn state(State(shared): State<Arc<Shared>>) -> Json<Value> {
         "drivers": shared.manager.registry().drivers().len(),
         "plugins": shared.manager.plugins(),
         "devices": shared.manager.devices().await,
+    }))
+}
+
+/// How to connect each AI client to this daemon: the same instructions `hardware-mcp setup` prints.
+async fn clients(State(shared): State<Arc<Shared>>) -> Json<Value> {
+    let setup = crate::clients::Setup::here(Some(shared.mcp_url.clone()));
+    Json(json!({
+        "mcp_url": shared.mcp_url,
+        "token_required": shared.token.is_some(),
+        "checked": crate::clients::CHECKED,
+        "clients": crate::clients::cards(&setup),
     }))
 }
 

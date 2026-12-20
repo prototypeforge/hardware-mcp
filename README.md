@@ -298,11 +298,37 @@ Claude Code:
 claude mcp add hardware -- /path/to/hardware-mcp serve --sim dmm,scope
 ```
 
-Any other MCP client:
+Most other MCP clients:
 
 ```json
 { "mcpServers": { "hardware": { "command": "/path/to/hardware-mcp", "args": ["serve", "--sim", "dmm,scope"] } } }
 ```
+
+### Connect your AI client
+
+`hardware-mcp setup` prints the steps for your client, with the real path of your binary filled in:
+
+```sh
+hardware-mcp setup                  # the clients it knows
+hardware-mcp setup claude-desktop   # steps for one of them
+hardware-mcp setup tunnel           # for clients that run in the cloud
+```
+
+| Vendor | On your machine | In the cloud (needs a tunnel) |
+|---|---|---|
+| Anthropic | Claude Code, Claude Desktop | claude.ai |
+| OpenAI | Codex CLI, Codex IDE extension, ChatGPT desktop app | ChatGPT on the web |
+| xAI | Grok Build | grok.com |
+| Google | Gemini CLI, Antigravity | Gemini app |
+| Microsoft / GitHub | VS Code with Copilot, Copilot CLI | Copilot Studio |
+| Mistral, Perplexity | | Le Chat, Perplexity |
+| Editors and terminals | Cursor, Windsurf / Devin Desktop, Cline, Continue, Zed, JetBrains, Kiro, Amazon Q CLI, Warp | |
+| Local and open models | LM Studio, Goose, opencode, Open WebUI, Jan | |
+
+The full guide is [docs/CLIENTS.md](docs/CLIENTS.md); the daemon's live view shows the same steps under
+"Connect an AI client". Each entry follows the vendor's own documentation and says when it was read; none
+has been tried against a real client by this project yet. A client in a vendor's cloud cannot see your
+machine: it needs a public address, and the daemon lets a tunnel in only when it has a token.
 
 Then ask the model to *measure the DC voltage*, or to *show what is on channel 1 of the scope*.
 
@@ -446,6 +472,7 @@ The live view only watches. It has no controls, and nothing a browser can reach 
 | `/` | the live view, one self-contained page (no internet needed) |
 | `/api/state` | connected devices and server facts, JSON |
 | `/api/events` | recent and live events as server-sent events; resumes after `Last-Event-ID` |
+| `/api/clients` | setup instructions for each AI client, filled in for this daemon |
 | `/healthz` | `ok`, for supervisors; never needs a token |
 
 Who is let in:
@@ -453,6 +480,8 @@ Who is let in:
 - By default the daemon listens on the loopback interface only. Requests must be addressed to
   `localhost`, `127.0.0.1` or `[::1]`, and requests carrying another site's `Origin` are refused, so a
   web page open in your browser cannot reach the instruments.
+- A tunnel or proxy (for a client in the cloud) is let in only when a token is set. Without one, a
+  request under another host name, or one carrying a proxy's forwarding headers, is refused.
 - To listen on another interface you must set a token of at least 16 characters (`--token` or the
   `HARDWARE_MCP_TOKEN` variable); the daemon refuses to start without one. Clients send
   `Authorization: Bearer <token>`; the live view takes `?token=<token>`.

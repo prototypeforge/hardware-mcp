@@ -365,8 +365,10 @@ which matters because most instruments accept only one controller connection at 
 - **Read-only on purpose.** A browser is a weaker trust boundary than an MCP client the operator
   configured, so nothing reachable from the page changes an instrument. Controls would need the same
   policy path as MCP plus protection against cross-site requests for state-changing calls.
-- **Who is let in.** A guard in front of every route but `/healthz` checks, in order: on a loopback
-  bind, that the `Host` header names the loopback interface (defeats DNS rebinding); that an `Origin`
+- **Who is let in.** A guard in front of every route but `/healthz` checks, in order: without a
+  token, on a loopback bind, that the `Host` header names the loopback interface (defeats DNS rebinding),
+  and that the request carries none of the headers proxies and tunnels add (a tunnel that rewrites `Host`
+  would otherwise open the bench to the internet); that an `Origin`
   header, if present, is the daemon's own (defeats cross-site requests; MCP clients send none); and the
   token, when one is set, compared in constant time. Binding to a non-loopback address without a token
   is refused at startup. Transport encryption is left to a proxy or tunnel.
