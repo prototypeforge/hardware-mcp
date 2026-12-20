@@ -32,7 +32,7 @@ name="hardware-mcp-$version-$target"
 stage="dist/$name"
 rm -rf "$stage" "dist/$name.tar.gz" "dist/$name.tar.gz.sha256"
 mkdir -p "$stage"
-cp "target/$target/release/hardware-mcp" README.md LICENSE-MIT LICENSE-APACHE "$stage/"
+cp "target/$target/release/hardware-mcp" README.md LICENSE "$stage/"
 tar -C dist -czf "dist/$name.tar.gz" "$name"
 rm -rf "$stage"
 

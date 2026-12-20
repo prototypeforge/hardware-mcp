@@ -4,16 +4,16 @@
 
 [![CI](https://github.com/prototypeforge/hardware-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/prototypeforge/hardware-mcp/actions/workflows/ci.yml)
 [![Release builds](https://github.com/prototypeforge/hardware-mcp/actions/workflows/release.yml/badge.svg)](https://github.com/prototypeforge/hardware-mcp/actions/workflows/release.yml)
-[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](#what-works-today)
+[![Status: alpha](https://img.shields.io/badge/status-alpha-yellow)](#what-works-today)
 [![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-93450a?logo=rust)](https://www.rust-lang.org)
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Platforms: Linux, Raspberry Pi, macOS](https://img.shields.io/badge/platforms-Linux%20%7C%20Raspberry%20Pi%20%7C%20macOS-informational)](#quick-start)
 [![MCP](https://img.shields.io/badge/protocol-MCP-6f42c1)](https://modelcontextprotocol.io)
 
 An [MCP](https://modelcontextprotocol.io) server, written in Rust, that connects LLMs to test & measurement
 instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators, spectrum analyzers and more.
 
-> **Status: pre-alpha.** Milestones M0 to M4 are implemented and tested against simulated instruments:
+> **Status: alpha.** Milestones M0 to M4 are implemented and tested against simulated instruments:
 > LAN (raw socket, HiSLIP, VXI-11), USB and serial transports, Modbus and serial-shell instruments,
 > discovery, a typed command model, measurements, waveform capture, frequency sweeps, screenshots, an
 > operator safety policy with confirmations, session record / replay, driver lint and coverage tools, and
@@ -543,4 +543,4 @@ unit-aware and policy-gated.
 
 ## License
 
-Dual-licensed under either [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+Released under the [MIT License](LICENSE).
