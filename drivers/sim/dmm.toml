@@ -5,6 +5,7 @@ name     = "Simulated multimeter"
 class    = ["multimeter"]
 protocol = "scpi"
 status   = "simulated"
+idn_examples = ["hardware-mcp,SIM-DMM,SIM0001,0.1"]
 
 [[match]]
 idn = { manufacturer = "hardware-mcp", model = "SIM-DMM" }
