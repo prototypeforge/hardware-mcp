@@ -16,6 +16,10 @@ Frequency and point limits are the conservative common ground of the two
 firmwares (50 kHz to 2.7 GHz, 21 to 101 points). The hardware's useful range is
 narrower on some boards, and NanoVNA-D on an H4 can do more points.
 The sweep tool applies the calibration stored in the device.
+This driver is for the classic NanoVNA (-H, -H4 and similar) only. The NanoVNA V2
+(S-A-A-2) and the LiteVNA show no "ch> " prompt: they speak a binary register
+protocol and return uncalibrated data, which this driver does not handle.
+If the device's connection is set to "serial" in its menu, the USB port is silent.
 Not mapped: calibration, traces, markers, display, save and recall, and the
 binary transfer of NanoVNA-D. Use raw for those.
 """

@@ -14,6 +14,8 @@ hwmcp-protocol.workspace = true
 hwmcp-session.workspace = true
 hwmcp-discovery.workspace = true
 async-trait.workspace = true
+axum.workspace = true
+futures-util.workspace = true
 base64.workspace = true
 clap.workspace = true
 rmcp.workspace = true
@@ -28,5 +30,6 @@ name = "hardware-mcp"
 path = "src/main.rs"
 
 [dev-dependencies]
+ureq = { version = "3", default-features = false }
 base64.workspace = true
 serde_json.workspace = true

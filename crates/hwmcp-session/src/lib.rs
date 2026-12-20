@@ -5,10 +5,11 @@
 //! Frontends (MCP, CLI, later a GUI) only talk to [`SessionManager`].
 
 use std::collections::{BTreeMap, HashMap};
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 
@@ -26,10 +27,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use tokio::sync::{mpsc, oneshot, Mutex};
 
+pub mod events;
 mod plugin;
 mod policy;
 pub mod transcript;
 
+pub use events::{Event, EventKind};
 pub use policy::{ActuatePolicy, Bound, Decision, DevicePolicy, DeviceRule, Limit, Policy, RawPolicy};
 use transcript::{Entry, Recorder, Recording, Replay, Transcript};
 
@@ -214,6 +217,7 @@ pub struct SessionManager {
     /// Bridge programs the operator configured, by the name used in `plugin://name`.
     plugins: BTreeMap<String, Vec<String>>,
     sessions: Mutex<HashMap<String, Session>>,
+    events: events::Bus,
 }
 
 impl SessionManager {
@@ -227,6 +231,7 @@ impl SessionManager {
             settle: true,
             plugins: BTreeMap::new(),
             sessions: Mutex::default(),
+            events: events::Bus::default(),
         }
     }
 
@@ -570,17 +575,63 @@ impl SessionManager {
                 requests,
             },
         );
+        self.events.publish(
+            &info.alias,
+            EventKind::Connected {
+                info: Box::new(info.clone()),
+            },
+        );
         Ok(info)
     }
 
     /// Close a session. Dropping the request channel stops the actor and closes the transport.
     pub async fn disconnect(&self, alias: &str) -> Result<DeviceInfo> {
-        self.sessions
+        let info = self
+            .sessions
             .lock()
             .await
             .remove(alias)
             .map(|s| s.info)
-            .ok_or_else(|| not_connected(alias))
+            .ok_or_else(|| not_connected(alias))?;
+        self.events.publish(alias, EventKind::Disconnected);
+        Ok(info)
+    }
+
+    /// Recent events, oldest first, and a receiver for everything after them.
+    /// A receiver that falls behind is told how many events it lost.
+    pub fn subscribe(&self) -> (Vec<Event>, tokio::sync::broadcast::Receiver<Event>) {
+        self.events.subscribe()
+    }
+
+    /// Run one operation and publish what came of it.
+    async fn observe<T>(
+        &self,
+        alias: &str,
+        op: &'static str,
+        request: Value,
+        summary: impl FnOnce(&T) -> String,
+        work: impl Future<Output = Result<T>>,
+    ) -> Result<T> {
+        let started = Instant::now();
+        let result = work.await;
+        // Asking about a device that is not there is not something that happened to a device.
+        if !matches!(result, Err(Error::NotFound(_))) {
+            self.events.publish(
+                alias,
+                EventKind::Operation {
+                    op,
+                    request,
+                    ok: result.is_ok(),
+                    denied: matches!(result, Err(Error::PolicyDenied(_))),
+                    summary: events::shorten(&match &result {
+                        Ok(value) => summary(value),
+                        Err(e) => e.to_string(),
+                    }),
+                    duration_ms: started.elapsed().as_millis() as u64,
+                },
+            );
+        }
+        result
     }
 
     pub async fn devices(&self) -> Vec<DeviceInfo> {
@@ -607,17 +658,25 @@ impl SessionManager {
         quantity: &str,
         channel: Option<u32>,
     ) -> Result<Reading> {
-        let driver = self.driver(alias).await?;
-        let (measure, query) = driver.measure_query(quantity, channel)?;
-        let (quantity, unit) = (measure.quantity.clone(), measure.unit.clone());
-        self.request(alias, |reply| Request::Measure {
-            query,
-            quantity,
-            unit,
-            channel,
-            reply,
-        })
-        .await
+        let work = async {
+            let driver = self.driver(alias).await?;
+            let (measure, query) = driver.measure_query(quantity, channel)?;
+            let (quantity, unit) = (measure.quantity.clone(), measure.unit.clone());
+            self.request(alias, |reply| Request::Measure {
+                query,
+                quantity,
+                unit,
+                channel,
+                reply,
+            })
+            .await
+        };
+        let request = json!({ "quantity": quantity, "channel": channel });
+        let summary = |r: &Reading| match r.value {
+            Some(value) => format!("{value} {}", r.unit),
+            None => "overload".to_string(),
+        };
+        self.observe(alias, "measure", request, summary, work).await
     }
 
     /// Overview of a device: identity, capabilities and command groups.
@@ -649,23 +708,31 @@ impl SessionManager {
         args: &Map<String, Value>,
         confirmer: Option<&dyn Confirmer>,
     ) -> Result<Invocation> {
-        let (driver, policy, info) = self.session(alias).await?;
-        let plan = driver.plan(command, args)?;
-        settle_decision(policy.check(&plan)?, confirmer, &info).await?;
-        let (operation, sent) = (plan.operation, plan.message.clone());
-        let args = args.clone();
-        let response = self
-            .request(alias, |reply| Request::Invoke { plan, args, reply })
-            .await?;
-        let value = response
-            .map(|text| driver.parse_response(command, &text))
-            .transpose()?;
-        Ok(Invocation {
-            command: command.to_string(),
-            operation,
-            sent,
-            value,
-        })
+        let work = async {
+            let (driver, policy, info) = self.session(alias).await?;
+            let plan = driver.plan(command, args)?;
+            settle_decision(policy.check(&plan)?, confirmer, &info).await?;
+            let (operation, sent) = (plan.operation, plan.message.clone());
+            let args = args.clone();
+            let response = self
+                .request(alias, |reply| Request::Invoke { plan, args, reply })
+                .await?;
+            let value = response
+                .map(|text| driver.parse_response(command, &text))
+                .transpose()?;
+            Ok(Invocation {
+                command: command.to_string(),
+                operation,
+                sent,
+                value,
+            })
+        };
+        let request = json!({ "command": command, "args": args });
+        let summary = |i: &Invocation| match &i.value {
+            Some(value) => value.to_string(),
+            None => format!("sent {}", i.sent),
+        };
+        self.observe(alias, "invoke", request, summary, work).await
     }
 
     /// Read every setting the driver can both read and write.
@@ -759,37 +826,54 @@ impl SessionManager {
 
     /// Acquire the waveform currently on a channel.
     pub async fn capture(&self, alias: &str, channel: u32) -> Result<Waveform> {
-        // Fail on an unsupported device or channel before queueing work.
-        self.driver(alias).await?.waveform_setup(channel)?;
-        self.request(alias, |reply| Request::Capture { channel, reply })
+        let work = async {
+            // Fail on an unsupported device or channel before queueing work.
+            self.driver(alias).await?.waveform_setup(channel)?;
+            self.request(alias, |reply| Request::Capture { channel, reply })
+                .await
+        };
+        let summary = |w: &Waveform| format!("{} samples", w.samples.len());
+        self.observe(alias, "capture", json!({ "channel": channel }), summary, work)
             .await
     }
 
     /// Run one frequency sweep on a network analyzer. `points` defaults to
     /// what the driver suggests.
     pub async fn sweep(&self, alias: &str, start: f64, stop: f64, points: Option<u32>) -> Result<Sweep> {
-        let driver = self.driver(alias).await?;
-        // Fail on an unsupported device or range before queueing work.
-        sweep_capability(&driver)?.query(start, stop, points)?;
-        self.request(alias, |reply| Request::Sweep {
-            start,
-            stop,
-            points,
-            reply,
-        })
-        .await
+        let work = async {
+            let driver = self.driver(alias).await?;
+            // Fail on an unsupported device or range before queueing work.
+            sweep_capability(&driver)?.query(start, stop, points)?;
+            self.request(alias, |reply| Request::Sweep {
+                start,
+                stop,
+                points,
+                reply,
+            })
+            .await
+        };
+        let request = json!({ "start_hz": start, "stop_hz": stop, "points": points });
+        let summary = |s: &Sweep| {
+            let names: Vec<_> = s.parameters.iter().map(|p| p.name.as_str()).collect();
+            format!("{} points of {}", s.frequencies.len(), names.join(", "))
+        };
+        self.observe(alias, "sweep", request, summary, work).await
     }
 
     /// Grab the instrument's display as an image file (usually PNG or BMP).
     pub async fn screenshot(&self, alias: &str) -> Result<Vec<u8>> {
-        let driver = self.driver(alias).await?;
-        if driver.screenshot.is_none() {
-            return Err(Error::Unsupported(format!(
-                "driver {:?} cannot take screenshots",
-                driver.id
-            )));
-        }
-        self.request(alias, |reply| Request::Screenshot { reply }).await
+        let work = async {
+            let driver = self.driver(alias).await?;
+            if driver.screenshot.is_none() {
+                return Err(Error::Unsupported(format!(
+                    "driver {:?} cannot take screenshots",
+                    driver.id
+                )));
+            }
+            self.request(alias, |reply| Request::Screenshot { reply }).await
+        };
+        let summary = |image: &Vec<u8>| format!("{} bytes", image.len());
+        self.observe(alias, "screenshot", json!({}), summary, work).await
     }
 
     async fn session(&self, alias: &str) -> Result<(Arc<Driver>, DevicePolicy, DeviceInfo)> {
@@ -821,10 +905,15 @@ impl SessionManager {
         command: &str,
         confirmer: Option<&dyn Confirmer>,
     ) -> Result<Option<String>> {
-        let (_, policy, info) = self.session(alias).await?;
-        settle_decision(policy.check_raw(command)?, confirmer, &info).await?;
-        let command = command.to_string();
-        self.request(alias, |reply| Request::Raw { command, reply }).await
+        let work = async {
+            let (_, policy, info) = self.session(alias).await?;
+            settle_decision(policy.check_raw(command)?, confirmer, &info).await?;
+            let command = command.to_string();
+            self.request(alias, |reply| Request::Raw { command, reply }).await
+        };
+        let summary = |reply: &Option<String>| reply.clone().unwrap_or_else(|| "sent".to_string());
+        self.observe(alias, "raw", json!({ "command": command }), summary, work)
+            .await
     }
 
     async fn request<T>(

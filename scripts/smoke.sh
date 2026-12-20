@@ -128,4 +128,49 @@ touchstone=$(find "$data_dir" -name '*-sim-vna-sweep.s2p')
 csv=$(find "$data_dir" -name '*-sim-scope-ch1.csv')
 [[ -n "$csv" && $(wc -l <"$csv") -eq 1201 ]] || fail "the captured waveform was not saved as a 1200-sample CSV"
 
-echo "smoke test passed: $("$bin" --version) read a voltage, captured a waveform, drove a Modbus supply, swept a network analyzer, used a bridge plugin, enforced the policy, replayed the recorded sessions and linted the drivers"
+# The daemon: two MCP clients over HTTP share one bench, and the live view's API reports it.
+daemon_log="$data_dir/daemon.log"
+"$bin" daemon --listen 127.0.0.1:0 --sim dmm --data-dir "$data_dir/data" 2>"$daemon_log" &
+daemon_pid=$!
+trap 'kill "$daemon_pid" 2>/dev/null || true; rm -rf "$data_dir"' EXIT
+base=""
+for _ in $(seq 50); do
+  base=$(sed -n 's/^hardware-mcp: listening on //p' "$daemon_log")
+  [[ -n "$base" ]] && break
+  sleep 0.1
+done
+[[ -n "$base" ]] || { output=$(cat "$daemon_log"); fail "the daemon did not start"; }
+
+web() { curl --silent --show-error --noproxy '*' --max-time 10 "$@"; }
+rpc() { # session id (may be empty), JSON-RPC message
+  web -D "$data_dir/headers" -X POST "$base/mcp" -H 'Content-Type: application/json' \
+    -H 'Accept: application/json, text/event-stream' ${1:+-H "Mcp-Session-Id: $1"} -d "$2"
+}
+open_session() {
+  rpc "" '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}' >/dev/null
+  local id
+  id=$(tr -d '\r' <"$data_dir/headers" | sed -n 's/^[Mm]cp-[Ss]ession-[Ii]d: //p')
+  rpc "$id" '{"jsonrpc":"2.0","method":"notifications/initialized"}' >/dev/null
+  printf '%s' "$id"
+}
+
+[[ $(web "$base/healthz") == ok ]] || fail "the daemon's health check did not answer"
+first=$(open_session)
+second=$(open_session)
+[[ -n "$first" && -n "$second" && "$first" != "$second" ]] || fail "two HTTP clients did not get separate MCP sessions"
+output=$(rpc "$first" '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"connect","arguments":{"address":"sim://scope","alias":"shared"}}}')
+expect "the first HTTP client could not connect a device" '"alias":"shared"'
+output=$(rpc "$second" '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"measure","arguments":{"device":"shared","quantity":"frequency","channel":1}}}')
+expect "the second HTTP client could not use the first one's device" '"quantity":"frequency","unit":"Hz","value":1000\.0'
+output=$(web "$base/api/state")
+expect "the live view's state does not list the shared device" '"alias":"shared"'
+# The event stream never ends; a second is plenty to receive what already happened.
+output=$(web --max-time 1 "$base/api/events" 2>/dev/null || true)
+expect "the live view's events do not report the measurement" '"kind":"operation","op":"measure"'
+output=$(web "$base/")
+expect "the live view page is not served" '<title>hardware-mcp'
+output=$(web -o /dev/null -w '%{http_code}' -H 'Origin: http://elsewhere.example' "$base/api/state")
+[[ "$output" == 403 ]] || fail "a request from another web origin was not refused"
+kill "$daemon_pid"
+
+echo "smoke test passed: $("$bin" --version) read a voltage, captured a waveform, drove a Modbus supply, swept a network analyzer, used a bridge plugin, enforced the policy, replayed the recorded sessions, linted the drivers and shared the bench between two HTTP clients"

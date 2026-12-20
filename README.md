@@ -1,13 +1,29 @@
-# hardware-mcp
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" alt="hardware-mcp" width="388">
+  </picture>
+</p>
 
-**Give AI models hands on the lab bench.**
+<p align="center"><strong>Give AI models hands on the lab bench.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/prototypeforge/hardware-mcp/actions/workflows/ci.yml"><img src="https://github.com/prototypeforge/hardware-mcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/prototypeforge/hardware-mcp/actions/workflows/release.yml"><img src="https://github.com/prototypeforge/hardware-mcp/actions/workflows/release.yml/badge.svg" alt="Release builds"></a>
+  <img src="https://img.shields.io/badge/status-pre--alpha-orange" alt="Status: pre-alpha">
+  <img src="https://img.shields.io/badge/rust-1.88%2B-93450a?logo=rust" alt="Rust 1.88 or newer">
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT or Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Raspberry%20Pi%20%7C%20macOS-informational" alt="Platforms: Linux, Raspberry Pi, macOS">
+</p>
+
 An [MCP](https://modelcontextprotocol.io) server, written in Rust, that connects LLMs to test & measurement
 instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators, spectrum analyzers and more.
 
-> **Status: pre-alpha.** Milestones M0 to M3 are implemented and tested against simulated instruments:
+> **Status: pre-alpha.** Milestones M0 to M4 are implemented and tested against simulated instruments:
 > LAN (raw socket, HiSLIP, VXI-11), USB and serial transports, Modbus and serial-shell instruments,
 > discovery, a typed command model, measurements, waveform capture, frequency sweeps, screenshots, an
-> operator safety policy with confirmations, session record / replay, and driver lint and coverage tools.
+> operator safety policy with confirmations, session record / replay, driver lint and coverage tools, and
+> a daemon that shares the bench between several clients over HTTP, with a live view in the browser.
 > **No driver has been verified on real hardware yet.** See [what works today](#what-works-today) and the
 > [roadmap](#roadmap); parts of this page marked *planned* describe the design being built towards.
 
@@ -31,7 +47,7 @@ Claude: → measure(device="bench-scope", quantity="frequency", channel=1)
 
 Bench instruments are already programmable, but every one of them speaks its own dialect over its own
 cable. `hardware-mcp` hides that behind one consistent, typed, self-describing interface that a model
-(or a script, or later a GUI) can use:
+(or a script, or the live view) can use:
 
 - **Plug in, get tools.** Connect a device; the server identifies it, picks the matching driver from its
   library, and exposes what the device can do.
@@ -161,7 +177,7 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | untested on hardware | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
 | `riden.rd6006` | Riden RD6006 (Modbus) | untested on hardware | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
 | `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
-| `nanovna.nanovna` | NanoVNA (serial shell) | untested on hardware | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
+| `nanovna.nanovna` | NanoVNA-H / -H4 (serial shell; not the V2 or LiteVNA) | untested on hardware | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
 | `generic.scpi` | anything that answers `*IDN?` | n/a | identification and policy-gated `raw` only |
 | `sim.dmm`, `sim.scope`, `sim.psu`, `sim.vna` | built-in simulators | simulated | everything their descriptors declare |
 
@@ -244,7 +260,22 @@ alias   = "bench-psu"
 
 ## Quick start
 
-Not yet published to crates.io; build from source (Rust 1.88 or newer):
+Prebuilt binaries are attached to each [release](https://github.com/prototypeforge/hardware-mcp/releases)
+(none has been published yet; the builds also exist as artifacts of the `Release` workflow runs):
+
+| Platform | Archive |
+|---|---|
+| Linux, x86-64 | `hardware-mcp-<version>-x86_64-unknown-linux-musl.tar.gz` |
+| Raspberry Pi 3 / 4 / 5 and Zero 2, 64-bit OS | `hardware-mcp-<version>-aarch64-unknown-linux-musl.tar.gz` |
+| Raspberry Pi 2 and later, 32-bit OS | `hardware-mcp-<version>-armv7-unknown-linux-musleabihf.tar.gz` |
+| macOS, Apple silicon | `hardware-mcp-<version>-aarch64-apple-darwin.tar.gz` |
+| macOS, Intel | `hardware-mcp-<version>-x86_64-apple-darwin.tar.gz` |
+
+The Linux binaries are static and do not depend on the system's C library. The original Raspberry Pi
+and the Pi Zero / Zero W (ARMv6) are not built. On Linux, add yourself to the group that owns serial
+ports (`dialout` on Raspberry Pi OS, Debian and Ubuntu) to reach USB serial instruments.
+
+Or build from source (Rust 1.88 or newer; not yet on crates.io):
 
 ```sh
 git clone https://github.com/prototypeforge/hardware-mcp
@@ -335,6 +366,47 @@ commands and measurements recorded sessions exercise; with `--reference` (a text
 instrument's SCPI commands, one per line, in the manual's notation) it lists the commands the driver does
 not map. That makes "complete" a number instead of a claim.
 
+### Daemon and live view
+
+`serve` is one server for the one client that started it. Most instruments accept a single controller,
+so two clients each running their own `serve` would fight over the bench. `daemon` is one long-running
+process that owns the instruments and serves any number of clients:
+
+```sh
+hardware-mcp daemon --sim dmm,scope            # listens on 127.0.0.1:7878
+claude mcp add --transport http hardware http://127.0.0.1:7878/mcp
+```
+
+It takes the same options as `serve` (`--config`, `--allow-raw`, `--allow-actuate`, `--record`,
+`--data-dir`), plus `--listen` and `--token`. What one client connects, every client can use; the
+safety policy applies to all of them alike.
+
+Open `http://127.0.0.1:7878/` for the live view: the connected instruments with their identity, driver
+and policy, the latest readings, and a running log of every operation, including what the policy refused.
+
+![The live view: device cards with latest readings on the left, the activity log on the right](docs/assets/live-view.png)
+
+The live view only watches. It has no controls, and nothing a browser can reach changes an instrument.
+
+| Path | What |
+|---|---|
+| `/mcp` | MCP over streamable HTTP |
+| `/` | the live view, one self-contained page (no internet needed) |
+| `/api/state` | connected devices and server facts, JSON |
+| `/api/events` | recent and live events as server-sent events; resumes after `Last-Event-ID` |
+| `/healthz` | `ok`, for supervisors; never needs a token |
+
+Who is let in:
+
+- By default the daemon listens on the loopback interface only. Requests must be addressed to
+  `localhost`, `127.0.0.1` or `[::1]`, and requests carrying another site's `Origin` are refused, so a
+  web page open in your browser cannot reach the instruments.
+- To listen on another interface you must set a token of at least 16 characters (`--token` or the
+  `HARDWARE_MCP_TOKEN` variable); the daemon refuses to start without one. Clients send
+  `Authorization: Bearer <token>`; the live view takes `?token=<token>`.
+- The daemon speaks plain HTTP. On a network you do not fully trust, put it behind a TLS-terminating
+  proxy or an SSH tunnel: the token and everything the instruments say travel unencrypted.
+
 ### What works today
 
 | Area | State |
@@ -345,6 +417,7 @@ not map. That makes "complete" a number instead of a claim.
 | Drivers | Descriptor format with identity matching (by `*IDN?` or by declared queries), channels, typed commands, measure / waveform / sweep / screenshot capabilities |
 | Tools | `discover`, `connect`, `disconnect`, `devices`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `screenshot`, `snapshot`, `restore`, `raw` |
 | Driver tools | `driver lint`, `driver coverage` |
+| Daemon | MCP over streamable HTTP for several clients sharing one bench; event stream; read-only live view; host, origin and token checks |
 | Resources | Saved captures, sweeps, screenshots and snapshots, and the device list |
 | Safety | Safety class per command; config file with global defaults, per-device rules and argument limits; confirmation through elicitation; `dangerous` always denied |
 | Record / replay | Session transcripts, replay without hardware, stored transcripts replayed in CI |
@@ -359,12 +432,17 @@ What has **not** been exercised on real hardware:
   and the pyvisa-py and python-vxi11 implementations, but they have only talked to this project's own
   simulated servers;
 - the USB layer below the USBTMC framing, and USB and mDNS discovery on a real bus and network;
-- confirmation prompts in a real MCP client (the tests answer them with a scripted client).
+- confirmation prompts in a real MCP client (the tests answer them with a scripted client), and
+  confirmation prompts over HTTP at all;
+- the daemon with a real MCP client. The tests speak the HTTP transport with a plain HTTP client, and the
+  live view was checked in headless Chromium only.
 
 Not implemented: HiSLIP and VXI-11 locking, service requests and device clear; HiSLIP 2.0 encryption;
 mDNS on more than the default network interface; GPIB; Modbus coils and discrete inputs; class-level
 tools for power supplies and generators beyond `measure` (their functions are device commands);
-discovery of Modbus and shell devices (connect to them by address).
+discovery of Modbus and shell devices (connect to them by address); TLS in the daemon; controls in
+the live view (it is read-only by design for now); the NanoVNA V2 binary protocol, which the LiteVNA
+and NanoVNA V2 use instead of the text shell.
 
 ## Repository layout
 
@@ -382,8 +460,8 @@ drivers/            the driver library: descriptors and recorded sessions, one f
 docs/               architecture, driver authoring guide
 ```
 
-The core is a library; the MCP server is just one frontend on top of it. A GUI can later attach to the
-same sessions without touching drivers or transports.
+The core is a library; the MCP server is just one frontend on top of it. The daemon's live view is a
+second one, attached to the same sessions without touching drivers or transports.
 
 ## Development
 
@@ -393,8 +471,9 @@ Everything runs without hardware, against simulated and scripted instruments.
 |---|---|
 | `scripts/build.sh [--release]` | Build the workspace |
 | `scripts/test.sh [cargo test args]` | Run the test battery, e.g. `scripts/test.sh -p hwmcp-driver` or `scripts/test.sh overload` |
-| `scripts/smoke.sh` | Build the release binary, then through the real MCP stdio interface: read a voltage, capture a waveform, drive the Modbus supply, sweep the analyzer, use a bridge plugin, hit the policy, list resources, replay the recorded sessions and lint the driver library |
+| `scripts/smoke.sh` | Build the release binary, then through the real MCP stdio interface: read a voltage, capture a waveform, drive the Modbus supply, sweep the analyzer, use a bridge plugin, hit the policy, list resources, replay the recorded sessions and lint the driver library. Then start the daemon and share a device between two HTTP clients (needs `curl`) |
 | `scripts/check.sh` | Format check, clippy, tests and smoke test. This is exactly what CI runs |
+| `scripts/package.sh [target]` | Build a release binary for one target and pack it into `dist/`, as the `Release` workflow does for every platform |
 
 `make build`, `make release`, `make test`, `make smoke` and `make check` wrap the same scripts.
 
@@ -420,6 +499,7 @@ The tests are layered like the code:
 | `hwmcp-session/tests/lan.rs` | Whole sessions over HiSLIP and VXI-11 against the simulated servers, with fragmented messages; refusals and unreachable hosts |
 | `hwmcp-session/tests/breadth.rs` | The Modbus supply and the shell analyzer end to end: identification, setpoints, load behavior, protection, sweeps, policy and limits, Modbus TCP, record / replay, bridge plugins |
 | `hwmcp-session/tests/transcripts.rs` | Recording, replay, drift detection, snapshot / restore; replays every transcript stored in `drivers/` |
+| `hwmcp-server/tests/daemon.rs` | The real binary as a daemon: clients sharing and concurrently using the bench over HTTP, the event stream and its resume, the live view page, forged-request refusals, tokens |
 | `hwmcp-server/tests/stdio.rs`, `cli.rs` | The real binary: MCP over stdio, tool schemas and safety hints, confirmation prompts, config file, resources, snapshot / restore, record and replay, command line |
 
 A new descriptor dropped into `drivers/` is picked up by the library and conformance suites automatically.
@@ -441,7 +521,9 @@ A transcript dropped into `drivers/<vendor>/sessions/` is replayed automatically
       network analyzer drivers, frequency `sweep` with Touchstone output, driver lint and coverage tools,
       bridge plugins for other protocols.
       Open: every one of these on real hardware; class-level tools for power supplies and generators.
-- [ ] **M4 — Daemon and GUI.** Long-running daemon over HTTP shared by several clients, live device view.
+- [x] **M4 — Daemon and GUI.** Long-running daemon over HTTP shared by several clients, event stream,
+      read-only live view in the browser.
+      Open: a real MCP client against the daemon; controls in the live view; TLS.
 
 ## Contributing
 

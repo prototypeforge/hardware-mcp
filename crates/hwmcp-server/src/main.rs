@@ -13,6 +13,7 @@ use hwmcp_session::{ActuatePolicy, Policy, RawPolicy, SessionManager};
 use rmcp::ServiceExt;
 use serde::Deserialize;
 
+mod daemon;
 mod lint;
 mod mcp;
 
@@ -84,34 +85,59 @@ struct Cli {
     command: Command,
 }
 
+/// What the server works with: instruments, policy and where data goes.
+#[derive(clap::Args)]
+struct BenchArgs {
+    /// Pre-connect simulated instruments, for example `--sim dmm,scope`.
+    #[arg(long, value_delimiter = ',', value_name = "MODEL")]
+    sim: Vec<String>,
+    /// Configuration file with the safety policy (global defaults, per-device rules, limits)
+    /// and instruments to connect at startup.
+    #[arg(long, value_name = "FILE")]
+    config: Option<PathBuf>,
+    /// What the `raw` tool may send to instruments. Overrides the config file's default
+    /// [default: deny].
+    #[arg(long, value_enum, value_name = "MODE")]
+    allow_raw: Option<RawArg>,
+    /// Commands that energize or switch hardware (output enable, source levels, relays):
+    /// `--allow-actuate` allows them, `--allow-actuate=confirm` asks the user each time.
+    /// Overrides the config file's default [default: deny].
+    #[arg(long, value_enum, value_name = "MODE", num_args = 0..=1, require_equals = true, default_missing_value = "allow")]
+    allow_actuate: Option<ActuateArg>,
+    /// Record every session (all messages exchanged with each instrument) to transcript
+    /// files in this directory. Transcripts contain serial numbers.
+    #[arg(long, value_name = "DIR")]
+    record: Option<PathBuf>,
+    /// Where waveform captures and screenshots are saved. Defaults to a `hardware-mcp` folder
+    /// in the system's temporary directory.
+    #[arg(long, value_name = "DIR")]
+    data_dir: Option<PathBuf>,
+}
+
 #[derive(Subcommand)]
 enum Command {
-    /// Run the MCP server on stdio.
+    /// Run the MCP server on stdio, for one client that starts it.
     Serve {
-        /// Pre-connect simulated instruments, for example `--sim dmm,scope`.
-        #[arg(long, value_delimiter = ',', value_name = "MODEL")]
-        sim: Vec<String>,
-        /// Configuration file with the safety policy (global defaults, per-device rules, limits)
-        /// and instruments to connect at startup.
-        #[arg(long, value_name = "FILE")]
-        config: Option<PathBuf>,
-        /// What the `raw` tool may send to instruments. Overrides the config file's default
-        /// [default: deny].
-        #[arg(long, value_enum, value_name = "MODE")]
-        allow_raw: Option<RawArg>,
-        /// Commands that energize or switch hardware (output enable, source levels, relays):
-        /// `--allow-actuate` allows them, `--allow-actuate=confirm` asks the user each time.
-        /// Overrides the config file's default [default: deny].
-        #[arg(long, value_enum, value_name = "MODE", num_args = 0..=1, require_equals = true, default_missing_value = "allow")]
-        allow_actuate: Option<ActuateArg>,
-        /// Record every session (all messages exchanged with each instrument) to transcript
-        /// files in this directory. Transcripts contain serial numbers.
-        #[arg(long, value_name = "DIR")]
-        record: Option<PathBuf>,
-        /// Where waveform captures and screenshots are saved. Defaults to a `hardware-mcp` folder
-        /// in the system's temporary directory.
-        #[arg(long, value_name = "DIR")]
-        data_dir: Option<PathBuf>,
+        #[command(flatten)]
+        bench: BenchArgs,
+    },
+    /// Run as a long-lived daemon: MCP over HTTP at `/mcp` for any number of clients sharing
+    /// the same connected instruments, and a live view of the bench in the browser at `/`.
+    Daemon {
+        #[command(flatten)]
+        bench: BenchArgs,
+        /// Address to listen on. Anything other than a loopback address requires `--token`.
+        #[arg(long, value_name = "ADDR", default_value = "127.0.0.1:7878")]
+        listen: std::net::SocketAddr,
+        /// Require this token from every client, as `Authorization: Bearer <token>` (the live
+        /// view takes `?token=<token>`). Can also be set as HARDWARE_MCP_TOKEN.
+        #[arg(
+            long,
+            value_name = "TOKEN",
+            env = "HARDWARE_MCP_TOKEN",
+            hide_env_values = true
+        )]
+        token: Option<String>,
     },
     /// List the drivers in the library.
     Drivers,
@@ -351,66 +377,82 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 return Err(format!("{failed} of {} transcript(s) did not replay", files.len()).into());
             }
         }
-        Command::Serve {
+        Command::Serve { bench } => {
+            let (manager, data_dir) = bench.open(registry).await?;
+            // stdout carries the protocol; anything human-readable goes to stderr.
+            let service = mcp::Server::new(manager, data_dir)
+                .serve(rmcp::transport::stdio())
+                .await?;
+            service.waiting().await?;
+        }
+        Command::Daemon { bench, listen, token } => {
+            let (manager, data_dir) = bench.open(registry).await?;
+            daemon::run(manager, data_dir, listen, token).await?;
+        }
+    }
+    Ok(())
+}
+
+impl BenchArgs {
+    /// Build the session manager and connect what was asked for at startup.
+    async fn open(
+        self,
+        registry: Registry,
+    ) -> Result<(Arc<SessionManager>, PathBuf), Box<dyn std::error::Error>> {
+        let Self {
             sim,
             config,
             allow_raw,
             allow_actuate,
             record,
             data_dir,
-        } => {
-            let config = match &config {
-                Some(path) => Config::load(path)?,
-                None => Config::default(),
+        } = self;
+        let config = match &config {
+            Some(path) => Config::load(path)?,
+            None => Config::default(),
+        };
+        let mut policy = config.policy;
+        if let Some(raw) = allow_raw {
+            policy.raw = match raw {
+                RawArg::Deny => RawPolicy::Deny,
+                RawArg::Queries => RawPolicy::Queries,
+                RawArg::Confirm => RawPolicy::Confirm,
+                RawArg::All => RawPolicy::All,
             };
-            let mut policy = config.policy;
-            if let Some(raw) = allow_raw {
-                policy.raw = match raw {
-                    RawArg::Deny => RawPolicy::Deny,
-                    RawArg::Queries => RawPolicy::Queries,
-                    RawArg::Confirm => RawPolicy::Confirm,
-                    RawArg::All => RawPolicy::All,
-                };
-            }
-            if let Some(actuate) = allow_actuate {
-                policy.actuate = match actuate {
-                    ActuateArg::Deny => ActuatePolicy::Deny,
-                    ActuateArg::Confirm => ActuatePolicy::Confirm,
-                    ActuateArg::Allow => ActuatePolicy::Allow,
-                };
-            }
-            let plugins = config
-                .plugin
-                .into_iter()
-                .map(|p| (p.name, p.command))
-                .collect::<std::collections::BTreeMap<_, _>>();
-            let mut manager = SessionManager::new(registry, policy).with_plugins(plugins)?;
-            for name in manager.plugins() {
-                eprintln!("hardware-mcp: plugin {name:?} available as plugin://{name}");
-            }
-            if let Some(dir) = &record {
-                manager = manager.with_recording(dir);
-                eprintln!("hardware-mcp: recording sessions to {}", dir.display());
-            }
-            let manager = Arc::new(manager);
-            for model in &sim {
-                let info = manager.connect(&format!("sim://{model}"), None).await?;
-                eprintln!("hardware-mcp: simulated device {:?} ready", info.alias);
-            }
-            for device in &config.connect {
-                // An instrument that is switched off must not keep the server from starting.
-                match manager.connect(&device.address, device.alias.as_deref()).await {
-                    Ok(info) => eprintln!("hardware-mcp: connected {:?} at {}", info.alias, info.address),
-                    Err(e) => eprintln!("hardware-mcp: could not connect {}: {e}", device.address),
-                }
-            }
-            // stdout carries the protocol; anything human-readable goes to stderr.
-            let data_dir = data_dir.unwrap_or_else(|| std::env::temp_dir().join("hardware-mcp"));
-            let service = mcp::Server::new(manager, data_dir)
-                .serve(rmcp::transport::stdio())
-                .await?;
-            service.waiting().await?;
         }
+        if let Some(actuate) = allow_actuate {
+            policy.actuate = match actuate {
+                ActuateArg::Deny => ActuatePolicy::Deny,
+                ActuateArg::Confirm => ActuatePolicy::Confirm,
+                ActuateArg::Allow => ActuatePolicy::Allow,
+            };
+        }
+        let plugins = config
+            .plugin
+            .into_iter()
+            .map(|p| (p.name, p.command))
+            .collect::<std::collections::BTreeMap<_, _>>();
+        let mut manager = SessionManager::new(registry, policy).with_plugins(plugins)?;
+        for name in manager.plugins() {
+            eprintln!("hardware-mcp: plugin {name:?} available as plugin://{name}");
+        }
+        if let Some(dir) = &record {
+            manager = manager.with_recording(dir);
+            eprintln!("hardware-mcp: recording sessions to {}", dir.display());
+        }
+        let manager = Arc::new(manager);
+        for model in &sim {
+            let info = manager.connect(&format!("sim://{model}"), None).await?;
+            eprintln!("hardware-mcp: simulated device {:?} ready", info.alias);
+        }
+        for device in &config.connect {
+            // An instrument that is switched off must not keep the server from starting.
+            match manager.connect(&device.address, device.alias.as_deref()).await {
+                Ok(info) => eprintln!("hardware-mcp: connected {:?} at {}", info.alias, info.address),
+                Err(e) => eprintln!("hardware-mcp: could not connect {}: {e}", device.address),
+            }
+        }
+        let data_dir = data_dir.unwrap_or_else(|| std::env::temp_dir().join("hardware-mcp"));
+        Ok((manager, data_dir))
     }
-    Ok(())
 }

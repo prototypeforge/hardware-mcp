@@ -22,7 +22,7 @@ flowchart TB
     subgraph Frontends
         MCP["MCP server (stdio, streamable HTTP)"]
         CLI["CLI"]
-        GUI["GUI (future)"]
+        GUI["Live view (browser)"]
     end
     API["Core API: SessionManager"]
     POL["Policy engine"]
@@ -231,7 +231,9 @@ with a command queue:
 - after writes, synchronize (`*OPC?`) and drain the error queue, turning instrument errors into tool errors,
 - per-command timeouts with sensible class defaults (a long sweep is not a hung device),
 - *planned*: automatic reconnect with identity re-check (same serial number) before resuming,
-- *planned*: an **event bus** (state changes, measurements, errors) that the future GUI and MCP notifications subscribe to.
+- an **event bus**: every connect, disconnect and operation (with its outcome, duration and whether the
+  policy refused it) is published with a gap-free sequence number. The last 200 events are kept for
+  late subscribers. The live view subscribes to it; MCP notifications from it are *planned*.
 
 *Planned*: long operations (single-shot capture waiting for a trigger, VNA sweeps) report MCP progress and are cancellable.
 
@@ -253,7 +255,7 @@ with a command queue:
 - **Bulk data** stays out of the context window: results carry point count, min/max/mean, a downsampled
   preview and a resource link.
 
-Implementation uses the official Rust MCP SDK (`rmcp`) with stdio first, streamable HTTP for daemon mode.
+Implementation uses the official Rust MCP SDK (`rmcp`): stdio for `serve`, streamable HTTP for `daemon`.
 
 ## Safety policy
 
@@ -318,14 +320,32 @@ hardware, back the examples in the docs, and give CI an end-to-end path through 
 simulators can also be served over raw TCP, HiSLIP and VXI-11, with deliberately small message sizes so
 that fragmentation is exercised.
 
-## GUI readiness
+## Daemon and live view
 
-The GUI is not built now, but three decisions keep the door open:
+`hardware-mcp daemon` is one process that owns the instruments and serves several frontends at once,
+which matters because most instruments accept only one controller connection at a time.
 
-1. All behavior lives in library crates behind `SessionManager`; the MCP server is a thin adapter.
-2. The planned event bus provides the live data a UI needs.
-3. Daemon mode lets a GUI and one or more MCP clients share the same device sessions, which matters
-   because most instruments accept only one controller connection at a time.
+- **One `SessionManager`, many MCP sessions.** Each HTTP client gets its own MCP session (the SDK's
+  streamable HTTP transport, stateful mode), all backed by the same manager. Devices, aliases and the
+  policy are shared; there is no per-client ownership of a device. Requests from different clients to
+  one instrument queue in that instrument's actor like any others.
+- **The live view is a second frontend**, not part of the MCP one: a single self-contained HTML page
+  (no build step, no external resources) served by the daemon, reading `/api/state` and the event
+  stream at `/api/events`. Everything instruments and clients say is inserted as text, never as markup.
+- **Read-only on purpose.** A browser is a weaker trust boundary than an MCP client the operator
+  configured, so nothing reachable from the page changes an instrument. Controls would need the same
+  policy path as MCP plus protection against cross-site requests for state-changing calls.
+- **Who is let in.** A guard in front of every route but `/healthz` checks, in order: on a loopback
+  bind, that the `Host` header names the loopback interface (defeats DNS rebinding); that an `Origin`
+  header, if present, is the daemon's own (defeats cross-site requests; MCP clients send none); and the
+  token, when one is set, compared in constant time. Binding to a non-loopback address without a token
+  is refused at startup. Transport encryption is left to a proxy or tunnel.
+- **Events** carry a sequence number used as the SSE event id, so a browser that reconnects sends
+  `Last-Event-ID` and receives only what it missed; a viewer that falls behind the live channel gets a
+  `lagged` event and reloads the state.
+
+Known limits: confirmations (`confirm` in the policy) rely on the client's own event stream and have
+not been exercised over HTTP; all clients see all devices; the event history is in memory only.
 
 ## Open questions
 

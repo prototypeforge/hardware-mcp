@@ -1,0 +1,515 @@
+//! Drives the real binary as a daemon over HTTP: several MCP clients sharing
+//! one bench, the live view's API, and who is let in.
+
+use std::io::{BufRead, BufReader, Read};
+use std::process::{Child, Command, Stdio};
+use std::time::Duration;
+
+use serde_json::{json, Value};
+use ureq::Agent;
+
+const TOKEN: &str = "correct-horse-battery-staple";
+
+struct Daemon {
+    child: Child,
+    base: String,
+}
+
+impl Daemon {
+    fn start(args: &[&str]) -> Self {
+        Self::start_on("127.0.0.1:0", args)
+    }
+
+    fn start_on(listen: &str, args: &[&str]) -> Self {
+        let dir = std::env::temp_dir().join(format!("hwmcp-daemon-test-{}", std::process::id()));
+        let mut child = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"))
+            .args(["daemon", "--listen", listen, "--data-dir"])
+            .arg(&dir)
+            .args(args)
+            .env_remove("HARDWARE_MCP_TOKEN")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stderr = BufReader::new(child.stderr.take().unwrap());
+        let mut base = None;
+        let mut said = String::new();
+        loop {
+            let mut line = String::new();
+            if stderr.read_line(&mut line).unwrap() == 0 {
+                break;
+            }
+            if let Some(url) = line.trim().strip_prefix("hardware-mcp: listening on ") {
+                base = Some(url.to_string());
+                break;
+            }
+            said.push_str(&line);
+        }
+        let base = base.unwrap_or_else(|| panic!("the daemon did not start: {said}"));
+        // Keep reading so the daemon never blocks on a full pipe.
+        std::thread::spawn(move || {
+            let mut rest = String::new();
+            let _ = stderr.read_to_string(&mut rest);
+        });
+        Self { child, base }
+    }
+
+    fn port(&self) -> &str {
+        self.base.rsplit(':').next().unwrap()
+    }
+}
+
+impl Drop for Daemon {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn agent() -> Agent {
+    Agent::config_builder()
+        .http_status_as_error(false)
+        .proxy(None)
+        .timeout_global(Some(Duration::from_secs(20)))
+        .build()
+        .into()
+}
+
+/// GET with extra headers; returns status and body.
+fn get(url: &str, headers: &[(&str, &str)]) -> (u16, String) {
+    let mut request = agent().get(url);
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    let mut response = request.call().unwrap();
+    let body = response.body_mut().read_to_string().unwrap();
+    (response.status().as_u16(), body)
+}
+
+fn get_json(url: &str) -> Value {
+    let (status, body) = get(url, &[]);
+    assert_eq!(status, 200, "{body}");
+    serde_json::from_str(&body).unwrap()
+}
+
+/// One MCP client session over streamable HTTP.
+struct Client {
+    agent: Agent,
+    url: String,
+    session: String,
+    token: Option<String>,
+    next_id: u64,
+}
+
+impl Client {
+    fn connect(daemon: &Daemon) -> Self {
+        Self::connect_with(daemon, None)
+    }
+
+    fn connect_with(daemon: &Daemon, token: Option<&str>) -> Self {
+        let mut client = Self {
+            agent: agent(),
+            url: format!("{}/mcp", daemon.base),
+            session: String::new(),
+            token: token.map(str::to_string),
+            next_id: 1,
+        };
+        let init = client.request(
+            "initialize",
+            json!({ "protocolVersion": "2025-06-18", "capabilities": {},
+                    "clientInfo": { "name": "test", "version": "0" } }),
+        );
+        assert_eq!(init["result"]["serverInfo"]["name"], "hardware-mcp", "{init}");
+        assert!(!client.session.is_empty(), "the server assigned no session id");
+        let (status, _) = client.post(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+        assert!((200..300).contains(&status));
+        client
+    }
+
+    fn post(&mut self, message: Value) -> (u16, String) {
+        let mut request = self
+            .agent
+            .post(&self.url)
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream");
+        if !self.session.is_empty() {
+            request = request.header("Mcp-Session-Id", &self.session);
+        }
+        if let Some(token) = &self.token {
+            request = request.header("Authorization", format!("Bearer {token}"));
+        }
+        let mut response = request.send(message.to_string()).unwrap();
+        if let Some(id) = response.headers().get("mcp-session-id") {
+            self.session = id.to_str().unwrap().to_string();
+        }
+        let body = response.body_mut().read_to_string().unwrap();
+        (response.status().as_u16(), body)
+    }
+
+    /// Send a request and return the response message, taken from the reply's event stream.
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        let id = self.next_id;
+        self.next_id += 1;
+        let (status, body) =
+            self.post(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+        assert_eq!(status, 200, "{body}");
+        body.lines()
+            .filter_map(|line| line.strip_prefix("data: "))
+            .filter_map(|data| serde_json::from_str::<Value>(data).ok())
+            .find(|message| message["id"] == id)
+            .unwrap_or_else(|| panic!("no response to {method} in: {body}"))
+    }
+
+    /// Call a tool; returns whether it failed and its text.
+    fn call(&mut self, tool: &str, arguments: Value) -> (bool, String) {
+        let response = self.request("tools/call", json!({ "name": tool, "arguments": arguments }));
+        let result = &response["result"];
+        assert!(result.is_object(), "{response}");
+        (
+            result["isError"].as_bool().unwrap_or(false),
+            result["content"][0]["text"].as_str().unwrap_or("").to_string(),
+        )
+    }
+
+    fn ok(&mut self, tool: &str, arguments: Value) -> Value {
+        let (failed, text) = self.call(tool, arguments);
+        assert!(!failed, "{tool} failed: {text}");
+        serde_json::from_str(&text).unwrap_or(Value::String(text))
+    }
+}
+
+/// Read events from the stream until `enough` says so. Returns the events and their ids.
+fn events(url: &str, headers: &[(&str, &str)], mut enough: impl FnMut(&[Value]) -> bool) -> Vec<Value> {
+    let mut request = agent().get(url);
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    let response = request.call().unwrap();
+    assert_eq!(response.status().as_u16(), 200);
+    let content_type = response.headers().get("content-type").unwrap().to_str().unwrap();
+    assert!(content_type.starts_with("text/event-stream"), "{content_type}");
+    let mut found = Vec::new();
+    let (mut id, mut reader) = (String::new(), BufReader::new(response.into_body().into_reader()));
+    while !enough(&found) {
+        let mut line = String::new();
+        assert!(reader.read_line(&mut line).unwrap() > 0, "the event stream ended");
+        if let Some(value) = line.trim_end().strip_prefix("id: ") {
+            id = value.to_string();
+        } else if let Some(data) = line.trim_end().strip_prefix("data: ") {
+            let event: Value = serde_json::from_str(data).unwrap();
+            assert_eq!(
+                event["seq"].to_string(),
+                id,
+                "the event id is its sequence number"
+            );
+            found.push(event);
+        }
+    }
+    found
+}
+
+#[test]
+fn serves_health_state_and_the_live_view() {
+    let daemon = Daemon::start(&["--sim", "dmm,psu"]);
+    assert_eq!(
+        get(&format!("{}/healthz", daemon.base), &[]),
+        (200, "ok\n".to_string())
+    );
+
+    let state = get_json(&format!("{}/api/state", daemon.base));
+    assert_eq!(state["version"], env!("CARGO_PKG_VERSION"));
+    let aliases: Vec<_> = state["devices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["alias"].as_str().unwrap())
+        .collect();
+    assert_eq!(aliases, ["sim-dmm", "sim-psu"]);
+    assert_eq!(state["devices"][0]["policy"]["actuate"], "deny");
+    assert!(state["drivers"].as_u64().unwrap() >= 12);
+
+    let (status, page) = get(&format!("{}/", daemon.base), &[]);
+    assert_eq!(status, 200);
+    assert!(page.starts_with("<!doctype html>"));
+    assert!(page.contains("/api/events") && page.contains("/api/state"));
+    // The page is self-contained: it works on a bench with no internet.
+    assert!(!page.contains("https://") && !page.contains("src=\"http"));
+    // And it never builds markup from what instruments say.
+    assert!(!page.contains("innerHTML"));
+
+    assert_eq!(get(&format!("{}/nope", daemon.base), &[]).0, 404);
+}
+
+#[test]
+fn clients_share_the_bench() {
+    let daemon = Daemon::start(&["--sim", "dmm"]);
+    let mut alice = Client::connect(&daemon);
+    let mut bob = Client::connect(&daemon);
+    assert_ne!(alice.session, bob.session);
+
+    // What one client connects, the other can use.
+    alice.ok(
+        "connect",
+        json!({ "address": "sim://scope", "alias": "shared-scope" }),
+    );
+    let seen = bob.ok("devices", json!({}));
+    assert!(seen.to_string().contains("shared-scope"), "{seen}");
+    let reading = bob.ok(
+        "measure",
+        json!({ "device": "shared-scope", "quantity": "frequency", "channel": 1 }),
+    );
+    assert_eq!(reading["unit"], "Hz");
+
+    // The live view's API sees the same bench.
+    let state = get_json(&format!("{}/api/state", daemon.base));
+    assert_eq!(state["devices"].as_array().unwrap().len(), 2);
+
+    // And what one disconnects is gone for the other.
+    bob.ok("disconnect", json!({ "device": "shared-scope" }));
+    let (failed, text) = alice.call(
+        "measure",
+        json!({ "device": "shared-scope", "quantity": "frequency", "channel": 1 }),
+    );
+    assert!(failed && text.contains("not found"), "{text}");
+    alice.ok(
+        "measure",
+        json!({ "device": "sim-dmm", "quantity": "voltage_dc" }),
+    );
+}
+
+#[test]
+fn many_clients_at_once_each_get_their_own_answer() {
+    let daemon = Daemon::start(&["--sim", "dmm,psu"]);
+    let workers: Vec<_> = (0..8)
+        .map(|n| {
+            let mut client = Client::connect(&daemon);
+            std::thread::spawn(move || {
+                for _ in 0..10 {
+                    // Half ask the meter for volts, half ask the supply for amps.
+                    let (device, quantity, unit) = if n % 2 == 0 {
+                        ("sim-dmm", "resistance", "Ohm")
+                    } else {
+                        ("sim-psu", "current_dc", "A")
+                    };
+                    let reading = client.ok("measure", json!({ "device": device, "quantity": quantity }));
+                    assert_eq!(reading["quantity"], quantity);
+                    assert_eq!(reading["unit"], unit);
+                }
+            })
+        })
+        .collect();
+    for worker in workers {
+        worker.join().unwrap();
+    }
+}
+
+#[test]
+fn events_report_what_happened_and_resume_where_a_viewer_left_off() {
+    let daemon = Daemon::start(&["--sim", "dmm"]);
+    let mut client = Client::connect(&daemon);
+    client.ok(
+        "measure",
+        json!({ "device": "sim-dmm", "quantity": "voltage_dc" }),
+    );
+    let (failed, _) = client.call("raw", json!({ "device": "sim-dmm", "command": "*RST" }));
+    assert!(failed);
+    let (failed, _) = client.call("measure", json!({ "device": "sim-dmm", "quantity": "bogus" }));
+    assert!(failed);
+    client.ok("connect", json!({ "address": "sim://psu" }));
+    client.ok("disconnect", json!({ "device": "sim-psu" }));
+
+    let url = format!("{}/api/events", daemon.base);
+    let all = events(&url, &[], |found| found.len() == 6);
+    let kinds: Vec<_> = all.iter().map(|e| e["kind"].as_str().unwrap()).collect();
+    assert_eq!(
+        kinds,
+        [
+            "connected",
+            "operation",
+            "operation",
+            "operation",
+            "connected",
+            "disconnected"
+        ]
+    );
+    assert_eq!(
+        all.iter().map(|e| e["seq"].as_u64().unwrap()).collect::<Vec<_>>(),
+        [1, 2, 3, 4, 5, 6]
+    );
+    assert_eq!(all[0]["info"]["identity"]["model"], "SIM-DMM");
+
+    let measured = &all[1];
+    assert_eq!(
+        (measured["op"].as_str(), measured["ok"].as_bool()),
+        (Some("measure"), Some(true))
+    );
+    assert_eq!(measured["request"]["quantity"], "voltage_dc");
+    assert!(
+        measured["summary"].as_str().unwrap().ends_with(" V"),
+        "{measured}"
+    );
+
+    let denied = &all[2];
+    assert_eq!(
+        (denied["op"].as_str(), denied["ok"].as_bool()),
+        (Some("raw"), Some(false))
+    );
+    assert_eq!(denied["denied"], true);
+    assert_eq!(denied["request"]["command"], "*RST");
+
+    let wrong = &all[3];
+    assert_eq!(
+        (wrong["ok"].as_bool(), wrong["denied"].as_bool()),
+        (Some(false), Some(false))
+    );
+    assert_eq!(all[5]["device"], "sim-psu");
+
+    // A browser that reconnects says what it saw last and gets only the rest.
+    let rest = events(&url, &[("Last-Event-ID", "4")], |found| found.len() == 2);
+    assert_eq!(rest[0]["seq"], 5);
+
+    // A viewer that is already watching sees new activity as it happens.
+    let base = daemon.base.clone();
+    let watcher = std::thread::spawn(move || {
+        events(
+            &format!("{base}/api/events"),
+            &[("Last-Event-ID", "6")],
+            |found| !found.is_empty(),
+        )
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    client.ok(
+        "measure",
+        json!({ "device": "sim-dmm", "quantity": "resistance" }),
+    );
+    let live = watcher.join().unwrap();
+    assert_eq!(live[0]["seq"], 7);
+    assert_eq!(live[0]["request"]["quantity"], "resistance");
+}
+
+#[test]
+fn requests_a_web_page_could_forge_are_refused() {
+    let daemon = Daemon::start(&["--sim", "dmm"]);
+    let port = daemon.port();
+    for path in ["/", "/api/state", "/api/events", "/mcp"] {
+        let url = format!("{}{path}", daemon.base);
+        // A page elsewhere whose name resolves to this machine (DNS rebinding).
+        let (status, body) = get(&url, &[("Host", "evil.example")]);
+        assert_eq!(status, 403, "{path}: {body}");
+        let (status, _) = get(&url, &[("Host", &format!("127.0.0.1.evil.example:{port}"))]);
+        assert_eq!(status, 403, "{path}");
+        // A page on another site calling straight in.
+        let (status, _) = get(&url, &[("Origin", "http://evil.example")]);
+        assert_eq!(status, 403, "{path}");
+        let (status, _) = get(&url, &[("Origin", "null")]);
+        assert_eq!(status, 403, "{path}");
+    }
+    // The live view's own requests carry its own origin, under either loopback name.
+    let own = format!("http://127.0.0.1:{port}");
+    assert_eq!(
+        get(&format!("{}/api/state", daemon.base), &[("Origin", &own)]).0,
+        200
+    );
+    let by_name = format!("http://localhost:{port}/api/state");
+    let host = format!("localhost:{port}");
+    let origin = format!("http://{host}");
+    assert_eq!(get(&by_name, &[("Host", &host), ("Origin", &origin)]).0, 200);
+}
+
+#[test]
+fn a_token_when_set_is_required_everywhere_but_the_health_check() {
+    let daemon = Daemon::start(&["--sim", "dmm", "--token", TOKEN]);
+    assert_eq!(get(&format!("{}/healthz", daemon.base), &[]).0, 200);
+    for path in ["/", "/api/state", "/api/events", "/mcp"] {
+        let url = format!("{}{path}", daemon.base);
+        assert_eq!(get(&url, &[]).0, 401, "{path}");
+        assert_eq!(
+            get(&url, &[("Authorization", "Bearer wrong-wrong-wrong-wrong")]).0,
+            401,
+            "{path}"
+        );
+        assert_eq!(get(&format!("{url}?token={TOKEN}x"), &[]).0, 401, "{path}");
+    }
+    let bearer = format!("Bearer {TOKEN}");
+    assert_eq!(
+        get(
+            &format!("{}/api/state", daemon.base),
+            &[("Authorization", &bearer)]
+        )
+        .0,
+        200
+    );
+    // The live view cannot set headers on its event stream, so it passes the token in the URL.
+    assert_eq!(get(&format!("{}/?token={TOKEN}", daemon.base), &[]).0, 200);
+    assert_eq!(
+        get(&format!("{}/api/state?token={TOKEN}", daemon.base), &[]).0,
+        200
+    );
+
+    let mut client = Client::connect_with(&daemon, Some(TOKEN));
+    let reading = client.ok(
+        "measure",
+        json!({ "device": "sim-dmm", "quantity": "voltage_dc" }),
+    );
+    assert_eq!(reading["unit"], "V");
+}
+
+/// Start a daemon that must refuse to start; returns what it said.
+/// A daemon that starts anyway is stopped, so the test fails instead of hanging.
+fn refusal(args: &[&str], token_in_env: Option<&str>) -> String {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"));
+    command.arg("daemon").args(args).env_remove("HARDWARE_MCP_TOKEN");
+    if let Some(token) = token_in_env {
+        command.env("HARDWARE_MCP_TOKEN", token);
+    }
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if std::time::Instant::now() > deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("the daemon started with {args:?} instead of refusing");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(!status.success(), "the daemon should have refused to start");
+    let mut said = String::new();
+    child.stderr.take().unwrap().read_to_string(&mut said).unwrap();
+    said
+}
+
+#[test]
+fn refuses_to_face_the_network_without_a_token() {
+    let said = refusal(&["--listen", "0.0.0.0:0"], None);
+    assert!(said.contains("--token"), "{said}");
+    let said = refusal(&["--listen", "0.0.0.0:0", "--token", "short"], None);
+    assert!(said.contains("at least 16 characters"), "{said}");
+    // With a token it starts, and answers to whatever name the network gives the machine.
+    let daemon = Daemon::start_on("0.0.0.0:0", &["--sim", "dmm", "--token", TOKEN]);
+    let url = format!("http://127.0.0.1:{}/api/state", daemon.port());
+    let bearer = format!("Bearer {TOKEN}");
+    assert_eq!(
+        get(&url, &[("Host", "bench-pc.lan"), ("Authorization", &bearer)]).0,
+        200
+    );
+    assert_eq!(get(&url, &[("Host", "bench-pc.lan")]).0, 401);
+    let mut client = Client::connect_with(&daemon, Some(TOKEN));
+    client.url = format!("http://127.0.0.1:{}/mcp", daemon.port());
+    client.ok("devices", json!({}));
+}
+
+#[test]
+fn the_token_can_come_from_the_environment() {
+    // It got as far as judging the token, so the variable was read.
+    let said = refusal(&["--listen", "0.0.0.0:0"], Some("short"));
+    assert!(said.contains("at least 16 characters"), "{said}");
+}
