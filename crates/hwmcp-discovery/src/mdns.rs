@@ -377,6 +377,16 @@ mod tests {
         let mut looping = vec![0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0];
         looping.extend_from_slice(&[0xC0, 12, 0, 12, 0, 1, 0, 0, 0, 0, 0, 0]);
         assert!(parse_response(&looping, SENDER).is_empty());
+        // Compression pointers may only point backwards. This record's name points forward
+        // into its own data, which would otherwise read as a service announcing itself.
+        let mut forward = vec![0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+        forward.extend_from_slice(&[0xC0, 24, 0, 12, 0, 1, 0, 0, 0, 120]);
+        let mut target = Vec::new();
+        encode_name("_lxi._tcp.local", &mut target);
+        forward.extend_from_slice(&(target.len() as u16).to_be_bytes());
+        assert_eq!(forward.len(), 24);
+        forward.extend_from_slice(&target);
+        assert!(parse_response(&forward, SENDER).is_empty());
         // A record claiming more data than the packet holds.
         let mut lying = good.clone();
         let last = lying.len() - 5;

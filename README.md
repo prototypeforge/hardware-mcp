@@ -4,9 +4,10 @@
 An [MCP](https://modelcontextprotocol.io) server, written in Rust, that connects LLMs to test & measurement
 instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators, spectrum analyzers and more.
 
-> **Status: pre-alpha.** Milestones M0 and M1 are implemented and tested against simulated instruments:
-> LAN, USB and serial transports, a typed command model, measurements, waveform capture and screenshots.
-> **No driver has been verified on real hardware yet.** See [what works today](#what-works-today) and the
+> **Status: pre-alpha.** Milestones M0 to M2 are implemented and tested against simulated instruments:
+> LAN (raw socket, HiSLIP, VXI-11), USB and serial transports, discovery, a typed command model,
+> measurements, waveform capture, screenshots, an operator safety policy with confirmations, and session
+> record / replay. **No driver has been verified on real hardware yet.** See [what works today](#what-works-today) and the
 > [roadmap](#roadmap); parts of this page marked *planned* describe the design being built towards.
 
 ```text
@@ -83,6 +84,7 @@ scale, so the surface is layered:
 
 | Tool | Purpose |
 |---|---|
+| `discover` | Look for instruments on the local network (mDNS), USB and serial ports. Listens and enumerates only |
 | `connect` / `disconnect` | Open or close a session, optionally under an alias (`"bench-dmm"`) |
 | `devices` | List connected devices with class, measurable quantities and capabilities |
 | `describe` | Overview of one device: channels, capabilities, commands grouped by area |
@@ -91,11 +93,11 @@ scale, so the surface is layered:
 | `measure` | Class-level measurement (DMM reading, scope auto-measurement) |
 | `capture` | Acquire a waveform. Saves all samples to a CSV file, returns statistics and a short preview |
 | `screenshot` | Grab the instrument display as an image |
+| `snapshot` / `restore` | Save every setting the driver can read and write, and write them back later |
 | `raw` | Escape hatch, policy-gated |
-| `discover`, `snapshot` / `restore` | *Planned*: bus scan; save and restore the full instrument setup |
 
-Bulk data never goes into the conversation: `capture` and `screenshot` write files and return a summary.
-Publishing them as MCP resources as well is *planned*.
+Bulk data never goes into the conversation: `capture`, `screenshot` and `snapshot` write files and return
+a summary. The files are also offered as MCP resources (`hwmcp://data/<file>`), next to `hwmcp://devices`.
 
 ## Drivers
 
@@ -167,26 +169,47 @@ VNAs (NanoVNA, LibreVNA), signal generators. The order follows the hardware cont
 An LLM turning on a 30 V output into your 3.3 V board is a real failure mode. Every command carries a
 safety class, and the server decides before a byte reaches the wire:
 
-| Class | Examples | Today |
-|---|---|---|
-| `read` | measurements, queries, screenshots | allowed |
-| `configure` | ranges, timebase, trigger | allowed |
-| `actuate` | output enable, source level, relay switching | denied unless started with `--allow-actuate` |
-| `dangerous` | calibration, firmware, protection settings | always denied |
-| raw commands | anything sent through `raw` | denied unless started with `--allow-raw` |
+| Class | Examples | Default | The operator can |
+|---|---|---|---|
+| `read` | measurements, queries, screenshots | allowed | |
+| `configure` | ranges, timebase, trigger | allowed | limit argument values |
+| `actuate` | output enable, source level, relay switching | denied | allow, or require confirmation; limit argument values |
+| `dangerous` | calibration, firmware, protection settings | always denied | |
+| raw commands | anything sent through `raw` | denied | allow queries, require confirmation for writes, or allow all |
 
 Driver-declared ranges (for example a maximum output voltage) are enforced regardless of what the model
 asks for. Reading a value back is always classed `read`, even for an `actuate` command.
 
-*Planned (M2)*: per-device rules and operator-defined limits in a config file, and asking the user for
-confirmation through MCP elicitation instead of a blanket flag:
+The operator sets the policy in a config file passed with `--config`:
 
 ```toml
-# hardware-mcp.toml (planned)
-[policy.device."bench-psu"]
+# hardware-mcp.toml
+[policy]
+raw     = "queries"        # deny | queries | confirm | all
+actuate = "deny"           # deny | confirm | allow
+
+[policy.limits]            # by command id, for every device whose driver has the command
+"timebase.scale" = { max = "1s" }
+
+[[policy.device]]          # overrides for one instrument
+serial  = "DP8C2345678"    # selected by serial, address and / or model: things a model cannot choose
 actuate = "confirm"
 limits  = { "source.voltage" = { max = "5.5V" }, "source.current" = { max = "500mA" } }
+
+[[connect]]                # instruments to connect at startup
+address = "tcp://192.168.1.60:5025"
+alias   = "bench-psu"
 ```
+
+- **Limits** are tighter bounds on a command's numeric argument than the instrument's own. A value outside
+  them is refused before anything is sent. A device rule's limit that the driver cannot enforce (unknown
+  command, wrong unit) refuses the connection instead of being silently ignored.
+- **`confirm`** asks the person at the keyboard through MCP elicitation, showing the instrument and the
+  exact message that will be sent. If the client cannot ask, the action is refused. Elicitation as
+  implemented here works with MCP protocol revisions before 2026-07-28; on newer ones `confirm` currently
+  behaves like `deny`.
+- **Device rules are never selected by alias**, because the model chooses aliases.
+- `restore` writes `actuate` settings only when they are allowed outright; it never asks.
 
 ## Quick start
 
@@ -220,6 +243,8 @@ To use a real instrument, drop `--sim` and ask the model to connect to its addre
 | Address | Transport |
 |---|---|
 | `tcp://192.168.1.50:5025` | SCPI over a LAN socket. The port is vendor-specific: 5025 is common, Rigol uses 5555 |
+| `hislip://192.168.1.50` | HiSLIP (LXI). Port 4880 and sub-address `hislip0` unless given: `hislip://host:4880/hislip1` |
+| `vxi11://192.168.1.50` | VXI-11 (LXI). Logical device `inst0` unless given: `vxi11://host/gpib0,5` |
 | `usbtmc://1ab1:04ce` or `usbtmc://1ab1:04ce/SERIAL` | USB Test & Measurement Class, vendor and product id in hex (from `lsusb`) |
 | `serial:///dev/ttyUSB0?baud=115200` | Serial port, 8N1. `serial://COM3?baud=9600` on Windows |
 | `sim://dmm`, `sim://scope` | Built-in simulators |
@@ -227,44 +252,78 @@ To use a real instrument, drop `--sim` and ask the model to connect to its addre
 On Linux, USB access needs permission to open the device; add a udev rule for your instrument or you will
 get "permission denied".
 
+`hardware-mcp discover` (or the `discover` tool) lists instruments that announce themselves on the local
+network, USB test and measurement devices and USB serial adapters, with the address to connect to.
+
 | Option | Meaning |
 |---|---|
 | `--sim dmm,scope` | Pre-connect simulated instruments |
-| `--allow-raw deny\|queries\|all` | What the `raw` tool may send. Default `deny` |
-| `--allow-actuate` | Allow commands that energize or switch hardware. Default off |
-| `--data-dir <dir>` | Where captures and screenshots are saved. Default: `hardware-mcp` in the system temp directory |
+| `--config <file>` | Policy and startup connections, see [Safety](#safety) |
+| `--allow-raw deny\|queries\|confirm\|all` | What the `raw` tool may send. Overrides the config file's default |
+| `--allow-actuate[=deny\|confirm\|allow]` | Commands that energize or switch hardware. Bare flag means `allow`. Overrides the config file's default |
+| `--record <dir>` | Record every session to a transcript file, see [Record and replay](#record-and-replay) |
+| `--data-dir <dir>` | Where captures, screenshots and snapshots are saved. Default: `hardware-mcp` in the system temp directory |
 | `--drivers <dir>` | Load additional driver descriptors; they override built-in ones with the same id |
+
+### Record and replay
+
+`--record <dir>` writes one transcript per session: every operation asked for, every message exchanged with
+the instrument, and every outcome, as readable text.
+
+```text
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEASure:VOLTage:DC?
+< +3.30050836E0
+> SYSTem:ERRor?
+< +0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":3.30050836}}
+```
+
+`hardware-mcp replay <files or directories>` re-runs the operations against the recorded replies, without
+the instrument, and fails if a driver would now send different messages or reach different results. A
+transcript saved as `drivers/<vendor>/sessions/<name>.session` is replayed by the test suite, so one
+recording on real hardware keeps that driver honest from then on. Transcripts contain the instrument's
+serial number.
 
 ### What works today
 
 | Area | State |
 |---|---|
-| Transports | TCP socket, USBTMC, serial port, simulator. Text messages and IEEE 488.2 binary blocks on all of them |
+| Transports | TCP socket, HiSLIP, VXI-11, USBTMC, serial port, simulator. Text messages and IEEE 488.2 binary blocks on all of them |
+| Discovery | mDNS for the LXI service types, USB test and measurement devices, USB serial adapters |
 | Protocol | SCPI: identification, queries, block data, error queue handling |
 | Drivers | Descriptor format with identity matching, channels, typed commands, measure / waveform / screenshot capabilities |
-| Tools | `connect`, `disconnect`, `devices`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `screenshot`, `raw` |
-| Safety | Safety class per command; `actuate` and `raw` off by default; `dangerous` always denied |
-| Simulators | Multimeter (ranges, integration time, overload) and two-channel oscilloscope (settings, measurements, waveforms, rendered screen) |
+| Tools | `discover`, `connect`, `disconnect`, `devices`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `screenshot`, `snapshot`, `restore`, `raw` |
+| Resources | Saved captures, screenshots and snapshots, and the device list |
+| Safety | Safety class per command; config file with global defaults, per-device rules and argument limits; confirmation through elicitation; `dangerous` always denied |
+| Record / replay | Session transcripts, replay without hardware, stored transcripts replayed in CI |
+| Simulators | Multimeter and two-channel oscilloscope, reachable in-process and over raw TCP, HiSLIP and VXI-11 |
 
-What has **not** been exercised on real hardware: the two instrument drivers, and the USB layer that sits
-below the USBTMC framing (the framing itself is tested against a simulated device, serial against a
-pseudo-terminal, TCP against real sockets).
+What has **not** been exercised on real hardware:
 
-Not yet: discovery, HiSLIP / VXI-11 / GPIB, per-device policy and confirmations, MCP resources, setup
-snapshot / restore, non-SCPI protocols.
+- the two instrument drivers (Rigol DS1000Z, Keysight Truevolt);
+- HiSLIP and VXI-11. Their message layouts and constants were checked against the IVI-6.1 specification
+  and the pyvisa-py and python-vxi11 implementations, but they have only talked to this project's own
+  simulated servers;
+- the USB layer below the USBTMC framing, and USB and mDNS discovery on a real bus and network;
+- confirmation prompts in a real MCP client (the tests answer them with a scripted client).
+
+Not implemented: HiSLIP and VXI-11 locking, service requests and device clear; HiSLIP 2.0 encryption;
+mDNS on more than the default network interface; GPIB; non-SCPI protocols.
 
 ## Repository layout
 
 ```text
 crates/
   hwmcp-core        shared types: quantities & units, errors, capability traits
-  hwmcp-transport   USBTMC, TCP, HiSLIP, VXI-11, serial, GPIB adapters
-  hwmcp-protocol    SCPI / IEEE 488.2, Modbus
+  hwmcp-transport   TCP, HiSLIP, VXI-11, USBTMC, serial
+  hwmcp-protocol    SCPI / IEEE 488.2
   hwmcp-driver      descriptor format, loader, registry, identity matching
-  hwmcp-session     device actors, session manager, safety policy, event bus
-  hwmcp-sim         simulated instruments, record / replay
+  hwmcp-discovery   mDNS, USB and serial port discovery
+  hwmcp-session     device actors, session manager, safety policy, transcripts, snapshot / restore
+  hwmcp-sim         simulated instruments, in-process and as TCP / HiSLIP / VXI-11 servers
   hwmcp-server      MCP frontend and the `hardware-mcp` binary
-drivers/            the driver library (descriptors), one folder per vendor
+drivers/            the driver library: descriptors and recorded sessions, one folder per vendor
 docs/               architecture, driver authoring guide
 ```
 
@@ -279,7 +338,7 @@ Everything runs without hardware, against simulated and scripted instruments.
 |---|---|
 | `scripts/build.sh [--release]` | Build the workspace |
 | `scripts/test.sh [cargo test args]` | Run the test battery, e.g. `scripts/test.sh -p hwmcp-driver` or `scripts/test.sh overload` |
-| `scripts/smoke.sh` | Build the release binary, then read a voltage and capture a waveform through the real MCP stdio interface |
+| `scripts/smoke.sh` | Build the release binary, then through the real MCP stdio interface: read a voltage, capture a waveform, hit the policy, list resources, and replay the recorded session |
 | `scripts/check.sh` | Format check, clippy, tests and smoke test. This is exactly what CI runs |
 
 `make build`, `make release`, `make test`, `make smoke` and `make check` wrap the same scripts.
@@ -291,6 +350,8 @@ The tests are layered like the code:
 | `hwmcp-transport/tests/tcp.rs` | Real sockets: framing, split and merged packets, binary blocks, timeouts, dropped and refused connections |
 | `hwmcp-transport/tests/serial.rs` | The serial transport over a pseudo-terminal pair |
 | `hwmcp-transport/tests/usbtmc.rs` | USBTMC framing against a simulated device: tags, padding, multi-transfer responses |
+| `hwmcp-transport/tests/hislip.rs` | HiSLIP against a scripted peer: handshake, message ids, fragmentation, stale answers after a timeout, error reports |
+| `hwmcp-discovery/tests/discover.rs` | mDNS discovery against a fake responder; a full search on the test machine. The DNS parser is unit-tested with truncated and hostile packets |
 | `hwmcp-protocol/tests/client.rs` | SCPI client against a scripted transport: queries, blocks, identification, error queue |
 | `hwmcp-driver/tests/library.rs` | Every descriptor in `drivers/`: valid, built in, unique ids, no two drivers claiming one instrument |
 | `hwmcp-driver/tests/commands.rs` | Command model: argument validation, rendering, response parsing, search, descriptor mistakes |
@@ -298,10 +359,14 @@ The tests are layered like the code:
 | `hwmcp-session/tests/instruments.rs` | Settings, actions, waveforms and screenshots in-process and over TCP; safety policy |
 | `hwmcp-session/tests/robustness.rs` | Overload, garbage replies, silent or disconnecting instruments, 200 concurrent requests |
 | `hwmcp-session/tests/sessions.rs` | Connect, measure, aliases, raw-access policy |
-| `hwmcp-server/tests/stdio.rs`, `cli.rs` | The real binary: MCP over stdio, tool schemas and safety hints, files written, command line |
+| `hwmcp-session/tests/policy.rs` | Config parsing, device rule selection, operator limits, confirmation: approved, declined, unavailable |
+| `hwmcp-session/tests/lan.rs` | Whole sessions over HiSLIP and VXI-11 against the simulated servers, with fragmented messages; refusals and unreachable hosts |
+| `hwmcp-session/tests/transcripts.rs` | Recording, replay, drift detection, snapshot / restore; replays every transcript stored in `drivers/` |
+| `hwmcp-server/tests/stdio.rs`, `cli.rs` | The real binary: MCP over stdio, tool schemas and safety hints, confirmation prompts, config file, resources, snapshot / restore, record and replay, command line |
 
 A new descriptor dropped into `drivers/` is picked up by the library and conformance suites automatically.
 Each descriptor lists sample `*IDN?` responses (`idn_examples`) that the loader and the tests check.
+A transcript dropped into `drivers/<vendor>/sessions/` is replayed automatically as well.
 
 ## Roadmap
 
@@ -310,8 +375,9 @@ Each descriptor lists sample `*IDN?` responses (`idn_examples`) that the loader 
 - [x] **M1 — Real bench.** USBTMC and serial, typed command model, first DMM and scope drivers,
       `describe` / `search_commands` / `invoke`, waveform `capture` and `screenshot`.
       Open: verification of the drivers and the USB layer on real instruments.
-- [ ] **M2 — Trust.** Per-device policy, confirmations, operator limits, discovery (mDNS / LXI / USB),
+- [x] **M2 — Trust.** Per-device policy, confirmations, operator limits, discovery (mDNS / LXI / USB),
       HiSLIP and VXI-11, record / replay tests for drivers, MCP resources, setup snapshot / restore.
+      Open: HiSLIP, VXI-11 and discovery on real instruments; confirmations on MCP 2026-07-28 and later.
 - [ ] **M3 — Breadth.** Modbus and non-SCPI devices, PSU / VNA / generator classes, driver lint and
       coverage tooling, plugin drivers.
 - [ ] **M4 — Daemon and GUI.** Long-running daemon over HTTP shared by several clients, live device view.
@@ -319,8 +385,9 @@ Each descriptor lists sample `*IDN?` responses (`idn_examples`) that the loader 
 ## Contributing
 
 The most valuable contribution is a **driver for the instrument on your desk**. A descriptor plus a recorded
-session transcript is enough for CI to keep it working without the hardware. A driver authoring guide will
-land with milestone M1. Until then, issues with design feedback are very welcome.
+session transcript is enough for CI to keep it working without the hardware. The
+[driver authoring guide](docs/DRIVERS.md) walks through both. If you own one of the instruments with an
+`untested` driver, a recorded session is the single most useful thing you can send.
 
 ## Prior art
 

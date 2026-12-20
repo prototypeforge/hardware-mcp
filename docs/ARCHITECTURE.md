@@ -64,15 +64,17 @@ pub trait Transport: Send {
 
 Block reading is part of the transport because framing differs: a byte stream (TCP, serial) must read
 exactly the announced length, since the payload may contain terminator bytes, while a message transport
-(USBTMC) receives the whole message and parses it. Implemented: TCP, serial, USBTMC, simulator. HiSLIP,
-VXI-11 and GPIB adapters are planned. Device clear is not exposed yet.
+(USBTMC, HiSLIP, VXI-11) receives the whole message and parses it. Implemented: TCP, HiSLIP, VXI-11,
+serial, USBTMC, simulator. GPIB adapters are planned. Device clear, locking and service requests are not
+exposed yet. HiSLIP and VXI-11 are written to the specifications and tested against this project's own
+simulated servers only; neither has talked to a real instrument.
 
 | Transport | Notes |
 |---|---|
 | Raw TCP socket | SCPI over a plain socket. Port is vendor-specific (5025 is common, Rigol uses 5555). |
 | USBTMC | USB Test & Measurement Class (interface class `0xFE`, subclass `0x03`), with USB488 extensions. |
 | Serial | RS-232 / USB-CDC / USB-UART bridges. Baud rate and line ending come from the driver. |
-| HiSLIP | Modern LXI transport on TCP 4880. Message-based, supports device clear and service requests. |
+| HiSLIP | Modern LXI transport on TCP 4880. Message-based, over a synchronous and an asynchronous channel. |
 | VXI-11 | Older LXI transport over ONC RPC. Needed for a lot of installed equipment. |
 | GPIB | Via Prologix-style USB or Ethernet adapters (they look like a serial or TCP transport plus a command prefix). |
 
@@ -166,8 +168,12 @@ IEEE 488.2 common commands plus raw access, so an unsupported instrument is stil
 - the loader validates ids, types, units, ranges and templates; a conformance suite then runs every
   measurement, every command in every form and every capture sequence against a scripted instrument and
   compares the exact messages sent (a standalone `hardware-mcp driver lint` command is planned),
-- **record / replay**: a session with real hardware is recorded as a transcript; CI replays it against the
-  driver through a mock transport, so drivers stay verified without hardware in the loop.
+- **record / replay**: a session is recorded as a transcript holding each operation asked for, every
+  message exchanged and each outcome. Replaying re-runs the operations against the recorded replies
+  through a strict replay transport and records again; any difference from the original (a changed
+  message, a changed result) is a failure. Transcripts stored in `drivers/<vendor>/sessions/` are replayed
+  by the test suite, so drivers stay verified without hardware in the loop. Today only the simulators have
+  transcripts.
 
 ## Sessions and concurrency
 
@@ -188,11 +194,14 @@ with a command queue:
   breadth is reached through `search_commands` → `invoke`, not through hundreds of tool definitions.
 - **Tool annotations**: `readOnlyHint` / `destructiveHint` are set from the safety class so clients can
   apply their own approval rules.
-- **Resources** (planned; today captures and screenshots are written to files and the reply carries the
-  path): captured data (`hw://captures/<id>.csv`, `.s2p`, `.png`), device state snapshots, and the
-  rendered documentation of a driver.
-- **Elicitation** (planned; today `actuate` is a server flag): used for `actuate` confirmations when the client supports it; otherwise the call is
-  refused with an explanation of which policy setting allows it.
+- **Resources**: the device list (`hwmcp://devices`) and every saved capture, screenshot and settings
+  snapshot (`hwmcp://data/<file>`). Only plain file names inside the data directory are served. The
+  rendered documentation of a driver as a resource is planned.
+- **Elicitation**: used where the policy says `confirm`. The question names the instrument and the exact
+  message to be sent. If the client did not declare elicitation support, or the request fails, the call
+  is refused with an explanation. From MCP revision 2026-07-28 servers may no longer send requests to
+  clients and must return an input-required result instead; that path is not implemented, so `confirm`
+  behaves like `deny` there.
 - **Results** are structured and unit-explicit: `{ "value": 3.2987, "unit": "V" }`, never bare numbers.
 - **Bulk data** stays out of the context window: results carry point count, min/max/mean, a downsampled
   preview and a resource link.
@@ -205,14 +214,49 @@ Evaluated in the core, not in the frontend, so it applies equally to MCP, CLI an
 
 1. Resolve the command's safety class from the driver. Reading a value back is always `read`.
 2. Check the arguments against the driver's declared ranges.
-3. Decide: `read` and `configure` are allowed, `actuate` only if the operator enabled it, `dangerous` never.
+3. Check the arguments against the operator's limits for this device.
+4. Decide by class: `read` and `configure` are allowed; `actuate` is denied, confirmed or allowed as the
+   policy says; `dangerous` never runs.
+5. If the decision is `confirm`, ask the user through the frontend's `Confirmer`.
 
-All three happen before any I/O; a refused command is never sent. Planned for M2: per-device overrides and
-operator-defined limits from a config file, confirmation through elicitation, and an audit log of every
-`actuate` and `raw` operation.
+Steps 1 to 4 happen before any I/O and before the user is asked anything: a refused command is never
+sent, and the user is never asked to approve a request that would be refused anyway.
 
-`raw` is `dangerous` by default because the server cannot classify an arbitrary string. A policy may
-downgrade raw *queries* (strings ending in `?`) to `read`.
+The policy comes from a config file: global defaults, global limits, and per-device rules. When a device
+connects, the first rule whose selectors all match (serial number, address, model) is merged over the
+defaults into that session's `DevicePolicy`. Rules are not selected by alias, because the model chooses
+aliases. Limits are resolved against the driver at that point, with their units; a device rule's limit
+that cannot be resolved refuses the connection rather than being skipped.
+
+`raw` cannot be classified, because the server does not know what an arbitrary string does. Its policy
+is separate: `deny`, `queries` (single commands ending in `?`), `confirm` (queries freely, each write
+confirmed) or `all`.
+
+Planned: an audit log of every `actuate` and `raw` operation. (`--record` already captures them, along
+with everything else.)
+
+## Discovery
+
+`hwmcp-discovery` finds instruments without sending anything to them:
+
+- **mDNS / DNS-SD** for the service types LXI instruments announce (`_scpi-raw._tcp`, `_hislip._tcp`,
+  `_vxi-11._tcp`, `_lxi._tcp`). It sends one-shot queries from an ephemeral port, so responders answer by
+  unicast and no multicast membership is needed. The DNS parser is small, bounded and written for hostile
+  input. Limitation: queries leave through the default network interface only.
+- **USB**: devices with a Test & Measurement Class interface (class `0xFE`, subclass `0x03`).
+- **Serial**: USB serial adapters. Whether an instrument is attached, and its baud rate, cannot be known
+  without talking to it, so these are listed as candidates.
+
+Instruments that do not announce themselves (many only offer a raw socket) are not found; connecting by
+address always works.
+
+## Snapshot and restore
+
+A snapshot reads every command that has both a `get` and a `set` form, once per channel where the command
+takes a channel. Restore writes them back in descriptor order through the normal policy path. Settings
+classed `actuate` are restored only when the policy allows them outright; a restore never prompts. A
+snapshot only fits the driver it was taken with. Settings whose state is not reachable through a
+get / set pair (or that need a particular order beyond the descriptor's) are outside its reach.
 
 ## Simulation
 
@@ -220,7 +264,9 @@ downgrade raw *queries* (strings ending in `?`) to `read`.
 overload, and a two-channel scope with settings, measurements, synthetic waveforms and a rendered screen
 (a PSU with a load model is planned). A scripted instrument with canned replies backs the driver
 conformance tests. They make the project usable and testable with no
-hardware, back the examples in the docs, and give CI an end-to-end path through every layer.
+hardware, back the examples in the docs, and give CI an end-to-end path through every layer. The
+simulators can also be served over raw TCP, HiSLIP and VXI-11, with deliberately small message sizes so
+that fragmentation is exercised.
 
 ## GUI readiness
 
