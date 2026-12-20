@@ -55,15 +55,15 @@ const BUILTIN: &[(&str, &str)] = &[
     ("sim/dmm.toml", include_str!("../../../drivers/sim/dmm.toml")),
     ("sim/psu.toml", include_str!("../../../drivers/sim/psu.toml")),
     ("sim/scope.toml", include_str!("../../../drivers/sim/scope.toml")),
-    (
-        "buspirate/5.toml",
-        include_str!("../../../drivers/buspirate/5.toml"),
-    ),
     ("sim/vna.toml", include_str!("../../../drivers/sim/vna.toml")),
     ("sim/vna2.toml", include_str!("../../../drivers/sim/vna2.toml")),
     (
         "nanovna/v2.toml",
         include_str!("../../../drivers/nanovna/v2.toml"),
+    ),
+    (
+        "buspirate/5.toml",
+        include_str!("../../../drivers/buspirate/5.toml"),
     ),
 ];
 
@@ -100,6 +100,7 @@ pub enum Protocol {
     Shell,
     /// The binary register protocol of the NanoVNA V2 family, through its text façade.
     NanovnaV2,
+    /// Bus Pirate 5 BPIO2 status queries, through a read-only text façade.
     Bpio2,
 }
 
@@ -110,8 +111,8 @@ impl Protocol {
             Self::Scpi => "scpi",
             Self::Modbus => "modbus",
             Self::Shell => "shell",
-            Self::Bpio2 => "bpio2",
             Self::NanovnaV2 => "nanovna_v2",
+            Self::Bpio2 => "bpio2",
         }
     }
 }
