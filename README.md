@@ -4,10 +4,11 @@
 An [MCP](https://modelcontextprotocol.io) server, written in Rust, that connects LLMs to test & measurement
 instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators, spectrum analyzers and more.
 
-> **Status: pre-alpha.** Milestones M0 to M2 are implemented and tested against simulated instruments:
-> LAN (raw socket, HiSLIP, VXI-11), USB and serial transports, discovery, a typed command model,
-> measurements, waveform capture, screenshots, an operator safety policy with confirmations, and session
-> record / replay. **No driver has been verified on real hardware yet.** See [what works today](#what-works-today) and the
+> **Status: pre-alpha.** Milestones M0 to M3 are implemented and tested against simulated instruments:
+> LAN (raw socket, HiSLIP, VXI-11), USB and serial transports, Modbus and serial-shell instruments,
+> discovery, a typed command model, measurements, waveform capture, frequency sweeps, screenshots, an
+> operator safety policy with confirmations, session record / replay, and driver lint and coverage tools.
+> **No driver has been verified on real hardware yet.** See [what works today](#what-works-today) and the
 > [roadmap](#roadmap); parts of this page marked *planned* describe the design being built towards.
 
 ```text
@@ -92,11 +93,12 @@ scale, so the surface is layered:
 | `invoke` | Run one device command: set a value, read it back, or execute an action. Arguments are typed, unit-aware (`"200mV"`) and range-checked before anything is sent |
 | `measure` | Class-level measurement (DMM reading, scope auto-measurement) |
 | `capture` | Acquire a waveform. Saves all samples to a CSV file, returns statistics and a short preview |
+| `sweep` | Run a frequency sweep on a network analyzer. Saves a Touchstone file, returns per-parameter extremes and the best match |
 | `screenshot` | Grab the instrument display as an image |
 | `snapshot` / `restore` | Save every setting the driver can read and write, and write them back later |
 | `raw` | Escape hatch, policy-gated |
 
-Bulk data never goes into the conversation: `capture`, `screenshot` and `snapshot` write files and return
+Bulk data never goes into the conversation: `capture`, `sweep`, `screenshot` and `snapshot` write files and return
 a summary. The files are also offered as MCP resources (`hwmcp://data/<file>`), next to `hwmcp://devices`.
 
 ## Drivers
@@ -155,14 +157,43 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 |---|---|---|---|
 | `rigol.ds1000z` | Rigol DS1054Z, DS1074Z, DS1104Z, -S, Plus, MSO1000Z | untested on hardware | channels, timebase, edge trigger, acquisition, 18 measurements, waveform capture, screenshot |
 | `keysight.truevolt` | Keysight 34460A, 34461A, 34465A, 34470A | untested on hardware | 9 measurement functions, DC voltage configuration, ranges, triggering, display text |
+| `rigol.dp800` | Rigol DP831, DP832 power supplies | untested on hardware | per-channel voltage, current, output, CV/CC mode, over-voltage and over-current protection, measurements |
+| `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | untested on hardware | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
+| `riden.rd6006` | Riden RD6006 (Modbus) | untested on hardware | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
+| `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
+| `nanovna.nanovna` | NanoVNA (serial shell) | untested on hardware | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
 | `generic.scpi` | anything that answers `*IDN?` | n/a | identification and policy-gated `raw` only |
-| `sim.dmm`, `sim.scope` | built-in simulators | simulated | everything their descriptors declare |
+| `sim.dmm`, `sim.scope`, `sim.psu`, `sim.vna` | built-in simulators | simulated | everything their descriptors declare |
 
-"Untested on hardware" means written from the manufacturer's programming guide and checked for internal
-consistency, but never run against the real instrument. Reports and recorded sessions are very welcome.
+"Untested on hardware" means written from the manufacturer's programming guide (for the Riden and NanoVNA
+drivers: from open-source register maps and firmware sources) and checked for internal consistency, but
+never run against the real instrument. Each descriptor's `notes` say what it was written from and what it
+leaves out. Reports and recorded sessions are very welcome.
 
-*Planned*: more multimeters and scopes (Siglent), power supplies (Rigol DP800, Riden RD60xx over Modbus),
-VNAs (NanoVNA, LibreVNA), signal generators. The order follows the hardware contributors have on the bench.
+*Planned*: more multimeters and scopes (Siglent), LibreVNA, the Riden "P" models, electronic loads. The
+order follows the hardware contributors have on the bench.
+
+### Instruments that do not speak SCPI
+
+The command model is the same for every instrument; only the text in a descriptor's templates differs.
+
+- **Modbus** (`protocol = "modbus"`, RTU on a serial line or Modbus TCP). Templates are written in a small
+  register dialect: `REG? 10 x100` reads holding register 10 and divides by 100, `REG 8 x100 {value}`
+  writes one. Modbus exceptions come back as instrument errors.
+- **Serial shells** (`protocol = "shell"`), as on a NanoVNA: a command line, its output, a prompt.
+- **Anything else**, through a **bridge plugin**: a program the operator configures that presents its
+  instrument as line-based SCPI on standard input and output. The server starts it when a model connects
+  to `plugin://name`; a model can never choose what is run. Add a descriptor for the bridged instrument
+  with `--drivers` to give it typed commands and measurements.
+
+  ```toml
+  [[plugin]]
+  name    = "oven"
+  command = ["python3", "/opt/bridges/oven.py"]
+  ```
+
+These instruments have no `*IDN?`, so a descriptor says how to identify them (`[identify]`). See
+[docs/DRIVERS.md](docs/DRIVERS.md).
 
 ## Safety
 
@@ -247,7 +278,11 @@ To use a real instrument, drop `--sim` and ask the model to connect to its addre
 | `vxi11://192.168.1.50` | VXI-11 (LXI). Logical device `inst0` unless given: `vxi11://host/gpib0,5` |
 | `usbtmc://1ab1:04ce` or `usbtmc://1ab1:04ce/SERIAL` | USB Test & Measurement Class, vendor and product id in hex (from `lsusb`) |
 | `serial:///dev/ttyUSB0?baud=115200` | Serial port, 8N1. `serial://COM3?baud=9600` on Windows |
-| `sim://dmm`, `sim://scope` | Built-in simulators |
+| `modbus:///dev/ttyUSB0?baud=115200&unit=1` | Modbus RTU on a serial port. `unit` is the device's Modbus address (default 1) |
+| `modbus-tcp://192.168.1.70?unit=1` | Modbus TCP, port 502 unless given |
+| `shell:///dev/ttyACM0` | A text shell on a serial port (NanoVNA) |
+| `plugin://oven` | A bridge program defined in the config file |
+| `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna` | Built-in simulators: multimeter, oscilloscope, Modbus power supply, shell network analyzer |
 
 On Linux, USB access needs permission to open the device; add a udev rule for your instrument or you will
 get "permission denied".
@@ -257,12 +292,12 @@ network, USB test and measurement devices and USB serial adapters, with the addr
 
 | Option | Meaning |
 |---|---|
-| `--sim dmm,scope` | Pre-connect simulated instruments |
-| `--config <file>` | Policy and startup connections, see [Safety](#safety) |
+| `--sim dmm,scope,psu,vna` | Pre-connect simulated instruments |
+| `--config <file>` | Policy, startup connections and bridge plugins, see [Safety](#safety) |
 | `--allow-raw deny\|queries\|confirm\|all` | What the `raw` tool may send. Overrides the config file's default |
 | `--allow-actuate[=deny\|confirm\|allow]` | Commands that energize or switch hardware. Bare flag means `allow`. Overrides the config file's default |
 | `--record <dir>` | Record every session to a transcript file, see [Record and replay](#record-and-replay) |
-| `--data-dir <dir>` | Where captures, screenshots and snapshots are saved. Default: `hardware-mcp` in the system temp directory |
+| `--data-dir <dir>` | Where captures, sweeps, screenshots and snapshots are saved. Default: `hardware-mcp` in the system temp directory |
 | `--drivers <dir>` | Load additional driver descriptors; they override built-in ones with the same id |
 
 ### Record and replay
@@ -285,23 +320,41 @@ transcript saved as `drivers/<vendor>/sessions/<name>.session` is replayed by th
 recording on real hardware keeps that driver honest from then on. Transcripts contain the instrument's
 serial number.
 
+### Driver tools
+
+```sh
+hardware-mcp driver lint drivers/            # or no path: the whole built-in library
+hardware-mcp driver coverage --sessions drivers/
+hardware-mcp driver coverage --driver rigol.dp800 --reference dp800-commands.txt
+```
+
+`lint` checks that descriptors load, that every template fits the driver's protocol, and for habits that
+make a driver unsafe or hard to trust (an output switch classed `configure`, an energizing command
+without limits, missing notes). `--strict` fails on warnings too. `coverage` shows how many of a driver's
+commands and measurements recorded sessions exercise; with `--reference` (a text file with the
+instrument's SCPI commands, one per line, in the manual's notation) it lists the commands the driver does
+not map. That makes "complete" a number instead of a claim.
+
 ### What works today
 
 | Area | State |
 |---|---|
-| Transports | TCP socket, HiSLIP, VXI-11, USBTMC, serial port, simulator. Text messages and IEEE 488.2 binary blocks on all of them |
+| Transports | TCP socket, HiSLIP, VXI-11, USBTMC, serial port, simulator. Text messages and IEEE 488.2 binary blocks on all of them. Bridge plugins for everything else |
 | Discovery | mDNS for the LXI service types, USB test and measurement devices, USB serial adapters |
-| Protocol | SCPI: identification, queries, block data, error queue handling |
-| Drivers | Descriptor format with identity matching, channels, typed commands, measure / waveform / screenshot capabilities |
-| Tools | `discover`, `connect`, `disconnect`, `devices`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `screenshot`, `snapshot`, `restore`, `raw` |
-| Resources | Saved captures, screenshots and snapshots, and the device list |
+| Protocol | SCPI: identification, queries, block data, error queue handling. Modbus RTU and TCP (holding and input registers). Serial shells |
+| Drivers | Descriptor format with identity matching (by `*IDN?` or by declared queries), channels, typed commands, measure / waveform / sweep / screenshot capabilities |
+| Tools | `discover`, `connect`, `disconnect`, `devices`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `screenshot`, `snapshot`, `restore`, `raw` |
+| Driver tools | `driver lint`, `driver coverage` |
+| Resources | Saved captures, sweeps, screenshots and snapshots, and the device list |
 | Safety | Safety class per command; config file with global defaults, per-device rules and argument limits; confirmation through elicitation; `dangerous` always denied |
 | Record / replay | Session transcripts, replay without hardware, stored transcripts replayed in CI |
-| Simulators | Multimeter and two-channel oscilloscope, reachable in-process and over raw TCP, HiSLIP and VXI-11 |
+| Simulators | Multimeter and two-channel oscilloscope, reachable in-process and over raw TCP, HiSLIP and VXI-11; a Modbus power supply with a resistive load (RTU and TCP); a network analyzer with a NanoVNA-style shell measuring a band-pass filter |
 
 What has **not** been exercised on real hardware:
 
-- the two instrument drivers (Rigol DS1000Z, Keysight Truevolt);
+- any instrument driver: Rigol DS1000Z, DP800 and DG1000Z, Keysight Truevolt, Riden RD60xx, NanoVNA;
+- Modbus and the serial shell against a real device. They have only talked to this project's own
+  simulators, which were written from the same understanding of the protocols as the clients;
 - HiSLIP and VXI-11. Their message layouts and constants were checked against the IVI-6.1 specification
   and the pyvisa-py and python-vxi11 implementations, but they have only talked to this project's own
   simulated servers;
@@ -309,7 +362,9 @@ What has **not** been exercised on real hardware:
 - confirmation prompts in a real MCP client (the tests answer them with a scripted client).
 
 Not implemented: HiSLIP and VXI-11 locking, service requests and device clear; HiSLIP 2.0 encryption;
-mDNS on more than the default network interface; GPIB; non-SCPI protocols.
+mDNS on more than the default network interface; GPIB; Modbus coils and discrete inputs; class-level
+tools for power supplies and generators beyond `measure` (their functions are device commands);
+discovery of Modbus and shell devices (connect to them by address).
 
 ## Repository layout
 
@@ -317,12 +372,12 @@ mDNS on more than the default network interface; GPIB; non-SCPI protocols.
 crates/
   hwmcp-core        shared types: quantities & units, errors, capability traits
   hwmcp-transport   TCP, HiSLIP, VXI-11, USBTMC, serial
-  hwmcp-protocol    SCPI / IEEE 488.2
+  hwmcp-protocol    SCPI / IEEE 488.2, Modbus RTU / TCP, serial shells
   hwmcp-driver      descriptor format, loader, registry, identity matching
   hwmcp-discovery   mDNS, USB and serial port discovery
-  hwmcp-session     device actors, session manager, safety policy, transcripts, snapshot / restore
-  hwmcp-sim         simulated instruments, in-process and as TCP / HiSLIP / VXI-11 servers
-  hwmcp-server      MCP frontend and the `hardware-mcp` binary
+  hwmcp-session     device actors, session manager, safety policy, transcripts, snapshot / restore, bridge plugins
+  hwmcp-sim         simulated instruments, in-process and as TCP / HiSLIP / VXI-11 / Modbus TCP servers
+  hwmcp-server      MCP frontend, driver lint and coverage, and the `hardware-mcp` binary
 drivers/            the driver library: descriptors and recorded sessions, one folder per vendor
 docs/               architecture, driver authoring guide
 ```
@@ -338,7 +393,7 @@ Everything runs without hardware, against simulated and scripted instruments.
 |---|---|
 | `scripts/build.sh [--release]` | Build the workspace |
 | `scripts/test.sh [cargo test args]` | Run the test battery, e.g. `scripts/test.sh -p hwmcp-driver` or `scripts/test.sh overload` |
-| `scripts/smoke.sh` | Build the release binary, then through the real MCP stdio interface: read a voltage, capture a waveform, hit the policy, list resources, and replay the recorded session |
+| `scripts/smoke.sh` | Build the release binary, then through the real MCP stdio interface: read a voltage, capture a waveform, drive the Modbus supply, sweep the analyzer, use a bridge plugin, hit the policy, list resources, replay the recorded sessions and lint the driver library |
 | `scripts/check.sh` | Format check, clippy, tests and smoke test. This is exactly what CI runs |
 
 `make build`, `make release`, `make test`, `make smoke` and `make check` wrap the same scripts.
@@ -354,6 +409,8 @@ The tests are layered like the code:
 | `hwmcp-discovery/tests/discover.rs` | mDNS discovery against a fake responder; a full search on the test machine. The DNS parser is unit-tested with truncated and hostile packets |
 | `hwmcp-protocol/tests/client.rs` | SCPI client against a scripted transport: queries, blocks, identification, error queue |
 | `hwmcp-driver/tests/library.rs` | Every descriptor in `drivers/`: valid, built in, unique ids, no two drivers claiming one instrument |
+| `hwmcp-driver/tests/protocols.rs` | Descriptors for non-SCPI instruments: identification rules, shell settings, sweep limits and decoding |
+| `hwmcp-sim/tests/facades.rs` | Modbus and shell adapters on the wire: frames, damaged, late and misdirected responses, exceptions, devices that are not the expected shell |
 | `hwmcp-driver/tests/commands.rs` | Command model: argument validation, rendering, response parsing, search, descriptor mistakes |
 | `hwmcp-session/tests/drivers.rs` | Conformance: every measurement, every command in every form and every capture sequence of every driver, checking the exact messages sent; simulators against their descriptors |
 | `hwmcp-session/tests/instruments.rs` | Settings, actions, waveforms and screenshots in-process and over TCP; safety policy |
@@ -361,11 +418,13 @@ The tests are layered like the code:
 | `hwmcp-session/tests/sessions.rs` | Connect, measure, aliases, raw-access policy |
 | `hwmcp-session/tests/policy.rs` | Config parsing, device rule selection, operator limits, confirmation: approved, declined, unavailable |
 | `hwmcp-session/tests/lan.rs` | Whole sessions over HiSLIP and VXI-11 against the simulated servers, with fragmented messages; refusals and unreachable hosts |
+| `hwmcp-session/tests/breadth.rs` | The Modbus supply and the shell analyzer end to end: identification, setpoints, load behavior, protection, sweeps, policy and limits, Modbus TCP, record / replay, bridge plugins |
 | `hwmcp-session/tests/transcripts.rs` | Recording, replay, drift detection, snapshot / restore; replays every transcript stored in `drivers/` |
 | `hwmcp-server/tests/stdio.rs`, `cli.rs` | The real binary: MCP over stdio, tool schemas and safety hints, confirmation prompts, config file, resources, snapshot / restore, record and replay, command line |
 
 A new descriptor dropped into `drivers/` is picked up by the library and conformance suites automatically.
-Each descriptor lists sample `*IDN?` responses (`idn_examples`) that the loader and the tests check.
+Each descriptor lists sample identities (`idn_examples`) that the loader and the tests check.
+`hardware-mcp driver lint` runs as part of the smoke test, so a descriptor with a warning fails CI.
 A transcript dropped into `drivers/<vendor>/sessions/` is replayed automatically as well.
 
 ## Roadmap
@@ -378,8 +437,10 @@ A transcript dropped into `drivers/<vendor>/sessions/` is replayed automatically
 - [x] **M2 — Trust.** Per-device policy, confirmations, operator limits, discovery (mDNS / LXI / USB),
       HiSLIP and VXI-11, record / replay tests for drivers, MCP resources, setup snapshot / restore.
       Open: HiSLIP, VXI-11 and discovery on real instruments; confirmations on MCP 2026-07-28 and later.
-- [ ] **M3 — Breadth.** Modbus and non-SCPI devices, PSU / VNA / generator classes, driver lint and
-      coverage tooling, plugin drivers.
+- [x] **M3 — Breadth.** Modbus (RTU and TCP) and serial-shell instruments, power supply, generator and
+      network analyzer drivers, frequency `sweep` with Touchstone output, driver lint and coverage tools,
+      bridge plugins for other protocols.
+      Open: every one of these on real hardware; class-level tools for power supplies and generators.
 - [ ] **M4 — Daemon and GUI.** Long-running daemon over HTTP shared by several clients, live device view.
 
 ## Contributing

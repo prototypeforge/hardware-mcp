@@ -156,6 +156,18 @@ impl TypeSpec {
         Ok(())
     }
 
+    /// A valid value for an argument of this type, for tests and lint.
+    pub fn sample(&self) -> Value {
+        match self.kind {
+            Kind::Quantity => json!(self.min.or(self.max).unwrap_or(1.0)),
+            Kind::Int => json!(self.min.or(self.max).unwrap_or(1.0) as i64),
+            Kind::Bool => json!(true),
+            Kind::Enum => json!(self.keywords.first().map(|k| k.name.clone()).unwrap_or_default()),
+            Kind::String => json!("TEST"),
+            Kind::Channel => json!(1),
+        }
+    }
+
     /// Validate an argument and turn it into protocol text.
     pub fn render(&self, name: &str, value: &Value, channels: Option<&Channels>) -> Result<String> {
         let wrong = |expected: &str| Error::Unsupported(format!("{name} must be {expected}, got {value}"));

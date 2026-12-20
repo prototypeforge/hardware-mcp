@@ -15,7 +15,9 @@ pub mod usbtmc;
 pub mod vxi11;
 
 pub use hislip::HislipTransport;
-pub use stream::{SerialTransport, StreamTransport, TcpTransport};
+pub use stream::{
+    open_serial, open_tcp, BoxStream, ByteStream, SerialTransport, StreamTransport, TcpTransport,
+};
 pub use vxi11::Vxi11Transport;
 
 /// Default raw SCPI socket port (vendor-specific; 5025 is the common one).
@@ -59,9 +61,22 @@ pub enum Address {
     },
     /// Serial port: `serial:///dev/ttyUSB0?baud=115200` or `serial://COM3`. 8 data bits, no parity, 1 stop bit.
     Serial { path: String, baud: u32 },
+    /// Modbus RTU over a serial port: `modbus:///dev/ttyUSB0?baud=115200&unit=1`.
+    Modbus { path: String, baud: u32, unit: u8 },
+    /// Modbus TCP: `modbus-tcp://host[:502]?unit=1`.
+    ModbusTcp { host: String, port: u16, unit: u8 },
+    /// An instrument with a text shell on a serial port: `shell:///dev/ttyACM0?baud=115200`.
+    Shell { path: String, baud: u32 },
+    /// A bridge program the operator configured: `plugin://name`.
+    Plugin { name: String },
     /// Built-in simulated instrument: `sim://dmm`.
     Sim { model: String },
 }
+
+/// Default Modbus TCP port.
+pub const DEFAULT_MODBUS_PORT: u16 = 502;
+/// Default serial line speed for Modbus RTU and shell instruments, which are mostly USB serial devices.
+pub const DEFAULT_USB_BAUD: u32 = 115_200;
 
 impl Address {
     pub fn parse(s: &str) -> Result<Self> {
@@ -95,6 +110,30 @@ impl Address {
             }
             let (host, port) = host_port(authority, default_port)?;
             Ok((host, port, name.to_string()))
+        };
+        // `path?baud=115200&unit=1`: the options serial-style addresses take.
+        let with_options = |default_baud: u32, allow_unit: bool| -> Result<(String, u32, u8)> {
+            let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+            let (mut baud, mut unit) = (default_baud, 1u8);
+            for pair in query.split('&').filter(|p| !p.is_empty()) {
+                match pair.split_once('=') {
+                    Some(("baud", value)) if default_baud != 0 => {
+                        baud = value.parse().map_err(|_| bad("invalid baud rate"))?
+                    }
+                    Some(("unit", value)) if allow_unit => {
+                        unit = value
+                            .parse()
+                            .ok()
+                            .filter(|u| (1..=247).contains(u))
+                            .ok_or_else(|| bad("the Modbus unit must be 1 to 247"))?
+                    }
+                    _ => return Err(bad(&format!("unknown option {pair:?}"))),
+                }
+            }
+            if path.is_empty() {
+                return Err(bad("missing port or host"));
+            }
+            Ok((path.to_string(), baud, unit))
         };
         match scheme.to_ascii_lowercase().as_str() {
             "tcp" => {
@@ -132,29 +171,38 @@ impl Address {
                 }
             }
             "serial" => {
-                let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
-                let mut baud = DEFAULT_BAUD;
-                for pair in query.split('&').filter(|p| !p.is_empty()) {
-                    match pair.split_once('=') {
-                        Some(("baud", value)) => {
-                            baud = value.parse().map_err(|_| bad("invalid baud rate"))?
-                        }
-                        _ => return Err(bad(&format!("unknown serial option {pair:?} (supported: baud)"))),
-                    }
+                let (path, baud, _) = with_options(DEFAULT_BAUD, false)?;
+                Ok(Self::Serial { path, baud })
+            }
+            "shell" => {
+                let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
+                Ok(Self::Shell { path, baud })
+            }
+            "modbus" => {
+                let (path, baud, unit) = with_options(DEFAULT_USB_BAUD, true)?;
+                Ok(Self::Modbus { path, baud, unit })
+            }
+            "modbus-tcp" => {
+                let (authority, _, unit) = with_options(0, true)?;
+                let (host, port) = host_port(&authority, DEFAULT_MODBUS_PORT)?;
+                Ok(Self::ModbusTcp { host, port, unit })
+            }
+            "plugin" => {
+                let plain = rest
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+                if !plain {
+                    return Err(bad("a plugin name may only contain letters, digits, '-' and '_'"));
                 }
-                if path.is_empty() {
-                    return Err(bad("missing serial port"));
-                }
-                Ok(Self::Serial {
-                    path: path.to_string(),
-                    baud,
+                Ok(Self::Plugin {
+                    name: rest.to_string(),
                 })
             }
             "sim" => Ok(Self::Sim {
                 model: rest.to_ascii_lowercase(),
             }),
             other => Err(bad(&format!(
-                "unsupported scheme {other:?} (supported: tcp, hislip, vxi11, usbtmc, serial, sim)"
+                "unsupported scheme {other:?} (supported: tcp, hislip, vxi11, usbtmc, serial, modbus, modbus-tcp, shell, plugin, sim)"
             ))),
         }
     }
@@ -192,6 +240,12 @@ impl std::fmt::Display for Address {
                 write!(f, "usbtmc://{vendor:04x}:{product:04x}/{serial}")
             }
             Self::Serial { path, baud } => write!(f, "serial://{path}?baud={baud}"),
+            Self::Shell { path, baud } => write!(f, "shell://{path}?baud={baud}"),
+            Self::Modbus { path, baud, unit } => write!(f, "modbus://{path}?baud={baud}&unit={unit}"),
+            Self::ModbusTcp { host, port, unit } => {
+                write!(f, "modbus-tcp://{}:{port}?unit={unit}", bracket(host))
+            }
+            Self::Plugin { name } => write!(f, "plugin://{name}"),
             Self::Sim { model } => write!(f, "sim://{model}"),
         }
     }
@@ -283,6 +337,40 @@ mod tests {
     }
 
     #[test]
+    fn non_scpi_addresses_have_usb_serial_defaults() {
+        let parse = |s| Address::parse(s).unwrap();
+        assert_eq!(
+            parse("modbus:///dev/ttyUSB0"),
+            Address::Modbus {
+                path: "/dev/ttyUSB0".into(),
+                baud: 115_200,
+                unit: 1
+            }
+        );
+        assert_eq!(
+            parse("modbus-tcp://plc.local?unit=7"),
+            Address::ModbusTcp {
+                host: "plc.local".into(),
+                port: 502,
+                unit: 7
+            }
+        );
+        assert_eq!(
+            parse("shell://COM7"),
+            Address::Shell {
+                path: "COM7".into(),
+                baud: 115_200
+            }
+        );
+        assert_eq!(
+            parse("plugin://my_bridge-2"),
+            Address::Plugin {
+                name: "my_bridge-2".into()
+            }
+        );
+    }
+
+    #[test]
     fn rejects_bad_addresses() {
         for bad in [
             "192.168.1.50",
@@ -300,6 +388,13 @@ mod tests {
             "serial://?baud=9600",
             "serial:///dev/ttyUSB0?baud=fast",
             "serial:///dev/ttyUSB0?parity=even",
+            "serial:///dev/ttyUSB0?unit=2",
+            "modbus:///dev/ttyUSB0?unit=0",
+            "modbus:///dev/ttyUSB0?unit=300",
+            "modbus-tcp://host?baud=9600",
+            "modbus-tcp://?unit=1",
+            "plugin://../bin/sh",
+            "plugin://my plugin",
         ] {
             assert!(Address::parse(bad).is_err(), "{bad} should be rejected");
         }
@@ -319,6 +414,10 @@ mod tests {
             "usbtmc://1ab1:04ce/DS1ZA170000000",
             "serial:///dev/ttyUSB0?baud=115200",
             "serial://COM3?baud=9600",
+            "shell:///dev/ttyACM0?baud=115200",
+            "modbus:///dev/ttyUSB0?baud=115200&unit=1",
+            "modbus-tcp://10.0.0.9:502?unit=3",
+            "plugin://bench-load",
         ] {
             assert_eq!(Address::parse(s).unwrap().to_string(), s);
         }

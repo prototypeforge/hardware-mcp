@@ -301,3 +301,192 @@ mod tests {
         assert_eq!(wave.preview(5000).len(), 1200, "never more points than samples");
     }
 }
+
+/// A frequency sweep from a network analyzer: complex S-parameters per point.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sweep {
+    /// Frequency of each point, in hertz.
+    pub frequencies: Vec<f64>,
+    /// One trace per measured parameter, each as long as `frequencies`.
+    pub parameters: Vec<SParameter>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SParameter {
+    /// `S11`, `S21`, ...
+    pub name: String,
+    /// Real and imaginary part at each frequency.
+    pub points: Vec<[f64; 2]>,
+}
+
+/// Summary of one swept parameter, small enough to hand to a model.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SParameterStats {
+    pub name: String,
+    pub min_db: f64,
+    pub min_db_at_hz: f64,
+    pub max_db: f64,
+    pub max_db_at_hz: f64,
+    /// For reflection parameters (S11, S22): the standing wave ratio at the
+    /// best-matched frequency.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub best_vswr: Option<f64>,
+}
+
+/// Magnitude in decibels, floored so that a perfect null stays a number.
+fn decibels(point: [f64; 2]) -> f64 {
+    (20.0 * point[0].hypot(point[1]).log10()).max(-200.0)
+}
+
+impl SParameter {
+    fn is_reflection(&self) -> bool {
+        let digits: Vec<char> = self.name.chars().filter(char::is_ascii_digit).collect();
+        matches!(digits.as_slice(), [a, b] if a == b)
+    }
+}
+
+impl Sweep {
+    pub fn stats(&self) -> Vec<SParameterStats> {
+        self.parameters
+            .iter()
+            .filter(|p| !p.points.is_empty() && p.points.len() == self.frequencies.len())
+            .map(|parameter| {
+                let levels: Vec<f64> = parameter.points.iter().map(|p| decibels(*p)).collect();
+                let extreme = |better: fn(f64, f64) -> bool| {
+                    let mut best = 0;
+                    for (i, level) in levels.iter().enumerate() {
+                        if better(*level, levels[best]) {
+                            best = i;
+                        }
+                    }
+                    best
+                };
+                let (min, max) = (extreme(|a, b| a < b), extreme(|a, b| a > b));
+                let best_vswr = parameter.is_reflection().then(|| {
+                    let magnitude = parameter.points[min][0]
+                        .hypot(parameter.points[min][1])
+                        .min(0.999_999);
+                    (1.0 + magnitude) / (1.0 - magnitude)
+                });
+                SParameterStats {
+                    name: parameter.name.clone(),
+                    min_db: levels[min],
+                    min_db_at_hz: self.frequencies[min],
+                    max_db: levels[max],
+                    max_db_at_hz: self.frequencies[max],
+                    best_vswr,
+                }
+            })
+            .collect()
+    }
+
+    /// File extension of the Touchstone file [`touchstone`](Self::touchstone) writes.
+    pub fn touchstone_extension(&self) -> &'static str {
+        if self.parameters.len() <= 1 {
+            "s1p"
+        } else {
+            "s2p"
+        }
+    }
+
+    /// The sweep as a Touchstone 1.0 file in real/imaginary format, 50 ohm.
+    /// One parameter gives a one-port file. Two or more give a two-port file,
+    /// in which parameters that were not measured are written as zero and
+    /// named in a comment, as is customary for one-path analyzers.
+    pub fn touchstone(&self) -> String {
+        let mut out = String::from("! Written by hardware-mcp\n");
+        let zero = [0.0, 0.0];
+        if self.parameters.len() <= 1 {
+            out.push_str("# Hz S RI R 50\n");
+            for (i, frequency) in self.frequencies.iter().enumerate() {
+                let p = self
+                    .parameters
+                    .first()
+                    .and_then(|p| p.points.get(i))
+                    .unwrap_or(&zero);
+                out.push_str(&format!("{frequency} {} {}\n", p[0], p[1]));
+            }
+            return out;
+        }
+        // Touchstone orders two-port data S11 S21 S12 S22.
+        let order = ["S11", "S21", "S12", "S22"];
+        let find = |name: &str| self.parameters.iter().find(|p| p.name.eq_ignore_ascii_case(name));
+        let missing: Vec<&str> = order.iter().copied().filter(|n| find(n).is_none()).collect();
+        if !missing.is_empty() {
+            out.push_str(&format!(
+                "! Not measured, written as zero: {}\n",
+                missing.join(" ")
+            ));
+        }
+        out.push_str("# Hz S RI R 50\n");
+        for (i, frequency) in self.frequencies.iter().enumerate() {
+            out.push_str(&frequency.to_string());
+            for name in order {
+                let p = find(name).and_then(|p| p.points.get(i)).unwrap_or(&zero);
+                out.push_str(&format!(" {} {}", p[0], p[1]));
+            }
+            out.push('\n');
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod sweep_tests {
+    use super::*;
+
+    fn sweep() -> Sweep {
+        Sweep {
+            frequencies: vec![1e6, 2e6, 3e6],
+            parameters: vec![
+                SParameter {
+                    name: "S11".into(),
+                    points: vec![[0.5, 0.0], [0.0, 0.1], [0.6, 0.8]],
+                },
+                SParameter {
+                    name: "S21".into(),
+                    points: vec![[0.1, 0.0], [0.0, -1.0], [0.01, 0.0]],
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn statistics_find_the_match_and_the_passband() {
+        let stats = sweep().stats();
+        assert_eq!(stats[0].name, "S11");
+        assert!((stats[0].min_db + 20.0).abs() < 1e-9);
+        assert_eq!(stats[0].min_db_at_hz, 2e6);
+        assert!((stats[0].max_db - 0.0).abs() < 1e-9);
+        assert_eq!(stats[0].max_db_at_hz, 3e6);
+        // |S11| = 0.1 is a VSWR of 1.1 / 0.9.
+        assert!((stats[0].best_vswr.unwrap() - 1.1 / 0.9).abs() < 1e-9);
+        assert_eq!(stats[1].max_db_at_hz, 2e6);
+        assert!((stats[1].min_db + 40.0).abs() < 1e-9);
+        assert_eq!(stats[1].best_vswr, None, "transmission has no VSWR");
+    }
+
+    #[test]
+    fn touchstone_files_follow_the_format() {
+        let two_port = sweep();
+        assert_eq!(two_port.touchstone_extension(), "s2p");
+        let text = two_port.touchstone();
+        assert!(text.contains("! Not measured, written as zero: S12 S22\n"));
+        assert!(text.contains("# Hz S RI R 50\n"));
+        assert!(text.contains("\n2000000 0 0.1 0 -1 0 0 0 0\n"), "{text}");
+
+        let mut one_port = sweep();
+        one_port.parameters.truncate(1);
+        assert_eq!(one_port.touchstone_extension(), "s1p");
+        assert!(one_port
+            .touchstone()
+            .ends_with("# Hz S RI R 50\n1000000 0.5 0\n2000000 0 0.1\n3000000 0.6 0.8\n"));
+    }
+
+    #[test]
+    fn a_null_stays_a_number() {
+        let mut sweep = sweep();
+        sweep.parameters[0].points[1] = [0.0, 0.0];
+        assert_eq!(sweep.stats()[0].min_db, -200.0);
+    }
+}

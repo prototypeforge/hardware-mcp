@@ -15,14 +15,16 @@ use tokio::net::TcpListener;
 mod dmm;
 mod lan;
 mod png;
+pub mod psu;
 mod scope;
+pub mod vna;
 
 pub use dmm::SimDmm;
 pub use lan::{serve_hislip, serve_vxi11};
 pub use scope::SimScope;
 
 /// Models available as `sim://<model>`.
-pub const MODELS: &[&str] = &["dmm", "scope"];
+pub const MODELS: &[&str] = &["dmm", "scope", "psu", "vna"];
 
 /// A simulated instrument: consumes one program message, may produce a
 /// response (text, or a binary block for waveform and screenshot queries).
@@ -30,7 +32,9 @@ pub trait Instrument: Send {
     fn handle(&mut self, message: &str) -> Option<Vec<u8>>;
 }
 
-/// Create a simulated instrument by model name.
+/// Create a simulated SCPI instrument by model name. The power supply
+/// (Modbus) and the network analyzer (serial shell) are not message based:
+/// see [`psu::connect`] and [`vna::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {
     match model {
         "dmm" => Ok(Box::new(SimDmm::default())),
@@ -110,6 +114,7 @@ pub async fn serve_tcp(listener: TcpListener, model: &str) -> Result<()> {
 pub struct Scripted {
     idn: String,
     replies: Vec<(String, Option<Vec<u8>>)>,
+    quiet: Vec<(String, String)>,
     errors: VecDeque<String>,
     log: Arc<Mutex<Vec<String>>>,
 }
@@ -120,6 +125,7 @@ impl Scripted {
         Self {
             idn: idn.to_string(),
             replies: Vec::new(),
+            quiet: Vec::new(),
             errors: VecDeque::new(),
             log: Arc::default(),
         }
@@ -135,6 +141,13 @@ impl Scripted {
     /// Accept `command` silently, as an instrument does for a valid setting or action.
     pub fn accept(mut self, command: &str) -> Self {
         self.replies.push((command.to_string(), None));
+        self
+    }
+
+    /// Answer `command` with `reply` once, without logging it: for the queries
+    /// a driver sends to identify an instrument that has no `*IDN?`.
+    pub fn identity(mut self, command: &str, reply: &str) -> Self {
+        self.quiet.push((command.to_string(), reply.to_string()));
         self
     }
 
@@ -163,6 +176,10 @@ impl Instrument for Scripted {
                 .pop_front()
                 .unwrap_or_else(|| "+0,\"No error\"".into());
             return Some(entry.into_bytes());
+        }
+        // Identification happens once, at connect; later the same query is an ordinary command.
+        if let Some(at) = self.quiet.iter().position(|(command, _)| command == message) {
+            return Some(self.quiet.remove(at).1.into_bytes());
         }
         self.log.lock().unwrap().push(message.to_string());
         match self.replies.iter().find(|(command, _)| command == message) {

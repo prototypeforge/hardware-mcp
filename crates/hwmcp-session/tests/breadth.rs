@@ -1,0 +1,514 @@
+//! Instruments that do not speak SCPI: a Modbus power supply, a network
+//! analyzer with a serial shell, and devices behind an operator's bridge
+//! program. All of them go through the same sessions, policy and transcripts.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use hwmcp_core::Error;
+use hwmcp_driver::Registry;
+use hwmcp_session::transcript::Transcript;
+use hwmcp_session::{replay, ActuatePolicy, Bound, Limit, Policy, RawPolicy, SessionManager};
+use serde_json::{json, Map, Value};
+
+fn args(value: Value) -> Map<String, Value> {
+    value.as_object().unwrap().clone()
+}
+
+fn open() -> Policy {
+    Policy::new(RawPolicy::All, ActuatePolicy::Allow)
+}
+
+fn manager() -> SessionManager {
+    SessionManager::new(Registry::builtin().unwrap(), open())
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("hwmcp-breadth-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn instrument_error(result: Result<impl std::fmt::Debug, Error>) -> String {
+    match result {
+        Err(Error::Instrument(errors)) => format!("{errors:?}"),
+        other => panic!("expected an instrument error, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_modbus_supply_is_identified_from_its_registers() {
+    let manager = manager();
+    let info = manager.connect("sim://psu", None).await.unwrap();
+    assert_eq!(info.driver, "sim.psu");
+    assert_eq!(info.alias, "sim-psu");
+    assert_eq!(info.identity.manufacturer, "hardware-mcp");
+    assert_eq!(info.identity.model, "SIM-PSU");
+    assert_eq!(info.identity.serial, "1001");
+    assert_eq!(info.identity.firmware, "0.1");
+    assert!(!info.can_sweep && !info.can_capture_waveform);
+    assert!(info.quantities.contains(&"power".to_string()));
+}
+
+#[tokio::test]
+async fn a_supply_is_set_switched_on_and_measured_over_modbus() {
+    let manager = manager();
+    manager.connect("sim://psu", Some("psu")).await.unwrap();
+    let invoke = |command: &'static str, a: Value| {
+        let manager = &manager;
+        async move { manager.invoke("psu", command, &args(a)).await }
+    };
+
+    // Output off: nothing at the terminals.
+    assert_eq!(
+        manager.measure("psu", "voltage_dc").await.unwrap().value,
+        Some(0.0)
+    );
+
+    let sent = invoke("output.voltage", json!({ "value": "3.3V" }))
+        .await
+        .unwrap();
+    assert_eq!(sent.sent, "REG 8 x100 3.3");
+    invoke("output.current_limit", json!({ "value": 1 }))
+        .await
+        .unwrap();
+    invoke("output.enabled", json!({ "state": true })).await.unwrap();
+
+    // 3.3 V into the simulated 10 ohm load.
+    assert_eq!(
+        manager.measure("psu", "voltage_dc").await.unwrap().value,
+        Some(3.3)
+    );
+    assert_eq!(
+        manager.measure("psu", "current_dc").await.unwrap().value,
+        Some(0.33)
+    );
+    let power = manager.measure("psu", "power").await.unwrap();
+    assert_eq!((power.value, power.unit.as_str()), (Some(1.09), "W"));
+    assert_eq!(
+        invoke("output.mode", json!({})).await.unwrap().value,
+        Some(json!("cv"))
+    );
+    assert_eq!(
+        invoke("output.enabled", json!({})).await.unwrap().value,
+        Some(json!(true))
+    );
+    assert_eq!(
+        invoke("output.voltage", json!({})).await.unwrap().value,
+        Some(json!({ "value": 3.3, "unit": "V" }))
+    );
+
+    // Ask for more than the current limit allows: the supply limits the current.
+    invoke("output.voltage", json!({ "value": 20 })).await.unwrap();
+    assert_eq!(
+        invoke("output.mode", json!({})).await.unwrap().value,
+        Some(json!("cc"))
+    );
+    assert_eq!(
+        manager.measure("psu", "voltage_dc").await.unwrap().value,
+        Some(10.0)
+    );
+    assert_eq!(
+        manager.measure("psu", "current_dc").await.unwrap().value,
+        Some(1.0)
+    );
+
+    // Over-voltage protection trips and reports why.
+    invoke("protection.over_voltage", json!({ "value": 5 }))
+        .await
+        .unwrap();
+    assert_eq!(
+        invoke("output.enabled", json!({})).await.unwrap().value,
+        Some(json!(false))
+    );
+    assert_eq!(
+        invoke("protection.tripped", json!({})).await.unwrap().value,
+        Some(json!("ovp"))
+    );
+}
+
+#[tokio::test]
+async fn modbus_exceptions_and_bad_messages_surface_as_instrument_errors() {
+    let manager = manager();
+    manager.connect("sim://psu", Some("psu")).await.unwrap();
+
+    // The simulated supply accepts at most 30 V: Modbus exception 3.
+    let refused = instrument_error(manager.raw("psu", "REG 8 x100 31").await);
+    assert!(
+        refused.contains("Modbus exception 3: illegal data value"),
+        "{refused}"
+    );
+    // A register it does not have, as a query: the silence is explained.
+    let missing = instrument_error(manager.raw("psu", "REG? 40").await);
+    assert!(
+        missing.contains("Modbus exception 2: illegal data address"),
+        "{missing}"
+    );
+    // A value that does not fit a register never reaches the wire.
+    let unfit = instrument_error(manager.raw("psu", "REG 8 70000").await);
+    assert!(
+        unfit.contains("-222") && unfit.contains("does not fit"),
+        "{unfit}"
+    );
+    // SCPI means nothing to a Modbus device.
+    let scpi = instrument_error(manager.raw("psu", "*RST").await);
+    assert!(
+        scpi.contains("-113") && scpi.contains("Undefined header"),
+        "{scpi}"
+    );
+    let syntax = instrument_error(manager.raw("psu", "REG eight 1").await);
+    assert!(syntax.contains("-102"), "{syntax}");
+
+    // None of that disturbed the session.
+    assert_eq!(
+        manager.raw("psu", "REG? 8 x100").await.unwrap().as_deref(),
+        Some("5")
+    );
+}
+
+#[tokio::test]
+async fn the_policy_guards_a_modbus_supply_like_any_other_device() {
+    // Default policy: nothing that energizes.
+    let cautious = SessionManager::new(Registry::builtin().unwrap(), Policy::default());
+    cautious.connect("sim://psu", Some("psu")).await.unwrap();
+    let denied = cautious
+        .invoke("psu", "output.enabled", &args(json!({ "state": true })))
+        .await;
+    assert!(matches!(denied, Err(Error::PolicyDenied(_))), "{denied:?}");
+    // Reading stays possible.
+    cautious.measure("psu", "voltage_dc").await.unwrap();
+    cautious
+        .invoke("psu", "output.voltage", &Map::new())
+        .await
+        .unwrap();
+
+    // An operator limit below what the supply itself accepts.
+    let mut policy = open();
+    policy.limits.insert(
+        "output.voltage".into(),
+        Limit {
+            arg: None,
+            min: None,
+            max: Some(Bound::Text("5.5V".into())),
+        },
+    );
+    let limited = SessionManager::new(Registry::builtin().unwrap(), policy);
+    limited.connect("sim://psu", Some("psu")).await.unwrap();
+    limited
+        .invoke("psu", "output.voltage", &args(json!({ "value": 5 })))
+        .await
+        .unwrap();
+    let over = limited
+        .invoke("psu", "output.voltage", &args(json!({ "value": 12 })))
+        .await;
+    assert!(matches!(over, Err(Error::PolicyDenied(_))), "{over:?}");
+    assert_eq!(
+        limited.raw("psu", "REG? 8 x100").await.unwrap().as_deref(),
+        Some("5"),
+        "the refused value must not have been written"
+    );
+}
+
+#[tokio::test]
+async fn modbus_tcp_reaches_the_same_supply_over_a_socket() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(hwmcp_sim::psu::serve_tcp(listener));
+
+    let manager = manager();
+    let address = format!("modbus-tcp://127.0.0.1:{port}?unit=1");
+    let info = manager.connect(&address, Some("psu")).await.unwrap();
+    assert_eq!(
+        (info.driver.as_str(), info.identity.serial.as_str()),
+        ("sim.psu", "1001")
+    );
+    manager
+        .invoke("psu", "output.enabled", &args(json!({ "state": true })))
+        .await
+        .unwrap();
+    assert_eq!(
+        manager.measure("psu", "current_dc").await.unwrap().value,
+        Some(0.5)
+    );
+
+    // Nobody answers as unit 9: say so instead of blaming the driver library.
+    let quick =
+        SessionManager::new(Registry::builtin().unwrap(), open()).with_timeout(Duration::from_millis(150));
+    let silent = quick
+        .connect(&format!("modbus-tcp://127.0.0.1:{port}?unit=9"), None)
+        .await
+        .unwrap_err();
+    assert!(
+        silent
+            .to_string()
+            .contains("did not answer Modbus requests as unit 9"),
+        "{silent}"
+    );
+}
+
+#[tokio::test]
+async fn a_network_analyzer_sweeps_over_its_serial_shell() {
+    let manager = manager();
+    let info = manager.connect("sim://vna", None).await.unwrap();
+    assert_eq!(
+        (info.driver.as_str(), info.alias.as_str()),
+        ("sim.vna", "sim-vna")
+    );
+    assert_eq!(info.identity.firmware, "0.1");
+    assert!(info.can_sweep);
+
+    let sweep = manager.sweep("sim-vna", 50e6, 150e6, Some(101)).await.unwrap();
+    assert_eq!(sweep.frequencies.len(), 101);
+    assert_eq!((sweep.frequencies[0], sweep.frequencies[100]), (50e6, 150e6));
+    let stats = sweep.stats();
+    // The simulated device is a band-pass filter at 100 MHz: matched and transparent there.
+    assert_eq!(stats[0].name, "S11");
+    assert_eq!(stats[0].min_db_at_hz, 100e6);
+    assert!(stats[0].min_db < -60.0 && stats[0].best_vswr.unwrap() < 1.01);
+    assert_eq!(stats[1].name, "S21");
+    assert_eq!(stats[1].max_db_at_hz, 100e6);
+    assert!(stats[1].max_db.abs() < 0.01 && stats[1].min_db < -15.0);
+    assert!(sweep
+        .touchstone()
+        .starts_with("! Written by hardware-mcp\n! Not measured"));
+
+    // Default number of points, and limits checked before anything is sent.
+    assert_eq!(
+        manager
+            .sweep("sim-vna", 1e6, 2e6, None)
+            .await
+            .unwrap()
+            .frequencies
+            .len(),
+        101
+    );
+    for (start, stop, points) in [
+        (1e3, 2e6, None),
+        (1e6, 3e9, None),
+        (2e6, 1e6, None),
+        (1e6, 2e6, Some(102)),
+        (1e6, 2e6, Some(1)),
+        (f64::NAN, 2e6, None),
+    ] {
+        let refused = manager.sweep("sim-vna", start, stop, points).await;
+        assert!(
+            matches!(refused, Err(Error::Unsupported(_))),
+            "{start} {stop} {points:?}: {refused:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn shell_commands_run_and_their_complaints_become_errors() {
+    let manager = manager();
+    manager.connect("sim://vna", Some("vna")).await.unwrap();
+
+    manager
+        .invoke("vna", "sweep.start", &args(json!({ "frequency": 1_000_000 })))
+        .await
+        .unwrap();
+    manager
+        .invoke("vna", "sweep.stop", &args(json!({ "frequency": 30_000_000 })))
+        .await
+        .unwrap();
+    let range = manager.invoke("vna", "sweep.range", &Map::new()).await.unwrap();
+    assert_eq!(range.sent, "sweep?");
+    assert_eq!(range.value, Some(json!("1000000 30000000 101")));
+    let info = manager.invoke("vna", "system.info", &Map::new()).await.unwrap();
+    assert_eq!(info.value, Some(json!("SIM-VNA")));
+
+    // Multi-line output comes back whole.
+    let frequencies = manager.raw("vna", "frequencies?").await.unwrap().unwrap();
+    assert_eq!(frequencies.lines().count(), 101);
+    assert!(frequencies.starts_with("1000000\n"));
+
+    // The shell's "what?" and usage messages are errors, not silent successes.
+    let unknown = instrument_error(manager.raw("vna", "selfdestruct").await);
+    assert!(unknown.contains("Unknown command: selfdestruct?"), "{unknown}");
+    let unknown = instrument_error(manager.raw("vna", "selfdestruct?").await);
+    assert!(unknown.contains("Unknown command"), "{unknown}");
+    let usage = instrument_error(manager.raw("vna", "sweep sideways 5").await);
+    assert!(usage.contains("usage: sweep"), "{usage}");
+
+    // And the session is still in step afterwards.
+    let version = manager
+        .invoke("vna", "system.version", &Map::new())
+        .await
+        .unwrap();
+    assert_eq!(version.value, Some(json!("0.1")));
+}
+
+#[tokio::test]
+async fn only_network_analyzers_sweep() {
+    let manager = manager();
+    manager.connect("sim://dmm", Some("dmm")).await.unwrap();
+    let refused = manager.sweep("dmm", 1e6, 2e6, None).await.unwrap_err();
+    assert!(refused.to_string().contains("cannot sweep"), "{refused}");
+}
+
+#[tokio::test]
+async fn sessions_without_idn_are_recorded_and_replayed() {
+    for (model, alias) in [("psu", "sim-psu"), ("vna", "sim-vna")] {
+        let dir = scratch(model);
+        let manager = SessionManager::new(Registry::builtin().unwrap(), open()).with_recording(&dir);
+        manager.connect(&format!("sim://{model}"), None).await.unwrap();
+        if model == "psu" {
+            manager
+                .invoke(alias, "output.enabled", &args(json!({ "state": true })))
+                .await
+                .unwrap();
+            manager.measure(alias, "voltage_dc").await.unwrap();
+            let _ = manager.raw(alias, "REG? 40").await.unwrap_err();
+        } else {
+            manager.sweep(alias, 90e6, 110e6, Some(5)).await.unwrap();
+            manager.invoke(alias, "sweep.resume", &Map::new()).await.unwrap();
+            let _ = manager.raw(alias, "bogus").await.unwrap_err();
+        }
+        manager.disconnect(alias).await.unwrap();
+
+        let file = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+        let text = std::fs::read_to_string(&file).unwrap();
+        // The identity is in the header, since no *IDN? exchange can carry it.
+        assert!(text.contains(&format!("# driver: sim.{model}\n")), "{text}");
+        assert!(text.contains("# identity: hardware-mcp,SIM-"), "{text}");
+        let transcript = Transcript::parse(&text).unwrap();
+        let report = replay(Registry::builtin().unwrap(), &transcript).await.unwrap();
+        assert_eq!(report.driver, format!("sim.{model}"));
+        assert_eq!(report.operations, 3);
+        assert_eq!(report.differences, Vec::<String>::new(), "{text}");
+
+        // A replay notices a driver that now sends something else.
+        let changed = text
+            .replacen("> REG 18 ON", "> REG 18 1", 1)
+            .replacen("> resume", "> go", 1);
+        assert_ne!(changed, text);
+        let report = replay(
+            Registry::builtin().unwrap(),
+            &Transcript::parse(&changed).unwrap(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(report.differences.len(), 1, "{:?}", report.differences);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// A bridge program: a shell script that answers SCPI on stdin/stdout.
+fn bridge(dir: &std::path::Path) -> Vec<String> {
+    let script = dir.join("bridge.sh");
+    std::fs::write(
+        &script,
+        r#"while IFS= read -r line; do
+  case "$line" in
+    "*IDN?") echo "ACME,BRIDGE-1,B007,2.0" ;;
+    "SYSTem:ERRor?") if [ -n "$err" ]; then echo "$err"; err=""; else echo '0,"No error"'; fi ;;
+    "TEMP?") echo "21.5" ;;
+    "HEAT "*) ;;
+    *) err='-113,"Undefined header"' ;;
+  esac
+done
+"#,
+    )
+    .unwrap();
+    vec!["sh".into(), script.to_string_lossy().into_owned()]
+}
+
+#[tokio::test]
+async fn a_bridge_program_attaches_an_instrument_hardware_mcp_cannot_speak_to() {
+    let dir = scratch("plugin");
+    let plugins = BTreeMap::from([("oven".to_string(), bridge(&dir))]);
+    let manager = SessionManager::new(Registry::builtin().unwrap(), open())
+        .with_plugins(plugins)
+        .unwrap();
+    assert_eq!(manager.plugins(), ["oven"]);
+
+    let info = manager.connect("plugin://oven", None).await.unwrap();
+    assert_eq!(info.address, "plugin://oven");
+    assert_eq!(info.identity.model, "BRIDGE-1");
+    assert_eq!(
+        info.driver, "generic.scpi",
+        "no dedicated driver: the generic one applies"
+    );
+    assert_eq!(
+        manager.raw("bridge-1", "TEMP?").await.unwrap().as_deref(),
+        Some("21.5")
+    );
+    assert_eq!(manager.raw("bridge-1", "HEAT 40").await.unwrap(), None);
+    let unknown = instrument_error(manager.raw("bridge-1", "MELT").await);
+    assert!(unknown.contains("-113"), "{unknown}");
+    manager.disconnect("bridge-1").await.unwrap();
+
+    // Only what the operator configured can be started.
+    let missing = manager.connect("plugin://shell", None).await.unwrap_err();
+    assert!(matches!(missing, Error::NotFound(_)), "{missing}");
+    assert!(missing.to_string().contains("configured: oven"), "{missing}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn plugin_definitions_are_checked() {
+    let build = |name: &str, command: Vec<String>| {
+        SessionManager::new(Registry::builtin().unwrap(), open())
+            .with_plugins(BTreeMap::from([(name.to_string(), command)]))
+    };
+    assert!(build("bad name", vec!["true".into()]).is_err());
+    assert!(build("empty", vec![]).is_err());
+    assert!(build("blank", vec![String::new()]).is_err());
+
+    let manager = build("ghost", vec!["/nonexistent/hwmcp-bridge".into()]).unwrap();
+    let failed = manager.connect("plugin://ghost", None).await.unwrap_err();
+    assert!(failed.to_string().contains("cannot start"), "{failed}");
+
+    // A program that exits at once is reported as a closed connection, not a hang.
+    let manager = build("quitter", vec!["true".into()])
+        .unwrap()
+        .with_timeout(Duration::from_secs(5));
+    let failed = manager.connect("plugin://quitter", None).await.unwrap_err();
+    assert!(matches!(failed, Error::Transport(_)), "{failed}");
+}
+
+#[tokio::test]
+async fn a_modbus_device_gets_the_driver_that_recognizes_it_not_the_first_one_tried() {
+    // A driver added later is tried first. It reads the same model register but
+    // does not know the simulated supply's model number, so it must not attach.
+    let other = std::fs::read_to_string(format!(
+        "{}/../../drivers/riden/rd6006.toml",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
+    .replace("riden.rd6006", "acme.lookalike");
+    let mut registry = Registry::builtin().unwrap();
+    registry
+        .add(hwmcp_driver::Driver::from_toml(&other, "test").unwrap())
+        .unwrap();
+    assert_eq!(
+        registry.speaking(hwmcp_driver::Protocol::Modbus)[0].id,
+        "acme.lookalike"
+    );
+
+    let manager = SessionManager::new(registry, open());
+    let info = manager.connect("sim://psu", None).await.unwrap();
+    assert_eq!(info.driver, "sim.psu");
+    assert_eq!(info.identity.model, "SIM-PSU");
+    // The failed attempts left nothing behind in the error queue.
+    assert_eq!(
+        manager.measure("sim-psu", "input_voltage").await.unwrap().value,
+        Some(36.0)
+    );
+
+    // With no driver that knows it, the device is refused rather than guessed at.
+    let mut strangers = Registry::default();
+    strangers
+        .add(hwmcp_driver::Driver::from_toml(&other, "test").unwrap())
+        .unwrap();
+    let refused = SessionManager::new(strangers, open())
+        .connect("sim://psu", None)
+        .await
+        .unwrap_err();
+    assert!(
+        refused.to_string().contains("no driver recognizes it"),
+        "{refused}"
+    );
+}

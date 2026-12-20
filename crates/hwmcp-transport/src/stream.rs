@@ -39,25 +39,42 @@ impl<S: AsyncRead + AsyncWrite> StreamTransport<S> {
     }
 }
 
+/// A raw byte stream to an instrument, for protocols that do their own
+/// framing (Modbus, serial shells) instead of newline-terminated messages.
+pub trait ByteStream: AsyncRead + AsyncWrite + Unpin + Send {}
+
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> ByteStream for T {}
+
+pub type BoxStream = Box<dyn ByteStream>;
+
+/// Open a TCP connection as a raw byte stream.
+pub async fn open_tcp(host: &str, port: u16) -> Result<TcpStream> {
+    let stream = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect((host, port)))
+        .await
+        .map_err(|_| Error::Timeout(CONNECT_TIMEOUT.as_millis() as u64))?
+        .map_err(|e| Error::Transport(format!("cannot connect to {host}:{port}: {e}")))?;
+    // Instrument traffic is small request/response messages; do not batch them.
+    stream.set_nodelay(true).ok();
+    Ok(stream)
+}
+
+/// Open a serial port at `baud`, 8 data bits, no parity, 1 stop bit, no flow control.
+pub fn open_serial(path: &str, baud: u32) -> Result<SerialStream> {
+    tokio_serial::new(path, baud)
+        .open_native_async()
+        .map_err(|e| Error::Transport(format!("cannot open serial port {path}: {e}")))
+}
+
 impl StreamTransport<TcpStream> {
     pub async fn connect(host: &str, port: u16) -> Result<Self> {
-        let stream = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect((host, port)))
-            .await
-            .map_err(|_| Error::Timeout(CONNECT_TIMEOUT.as_millis() as u64))?
-            .map_err(|e| Error::Transport(format!("cannot connect to {host}:{port}: {e}")))?;
-        // Instrument traffic is small request/response messages; do not batch them.
-        stream.set_nodelay(true).ok();
-        Ok(Self::new(stream))
+        Ok(Self::new(open_tcp(host, port).await?))
     }
 }
 
 impl StreamTransport<SerialStream> {
     /// Open a serial port at `baud`, 8 data bits, no parity, 1 stop bit, no flow control.
     pub fn open(path: &str, baud: u32) -> Result<Self> {
-        let stream = tokio_serial::new(path, baud)
-            .open_native_async()
-            .map_err(|e| Error::Transport(format!("cannot open serial port {path}: {e}")))?;
-        Ok(Self::new(stream))
+        Ok(Self::new(open_serial(path, baud)?))
     }
 }
 

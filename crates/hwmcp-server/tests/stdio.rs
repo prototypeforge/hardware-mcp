@@ -123,7 +123,8 @@ fn lists_the_tool_surface() {
             "restore",
             "screenshot",
             "search_commands",
-            "snapshot"
+            "snapshot",
+            "sweep"
         ]
     );
 }
@@ -762,4 +763,147 @@ fn a_recorded_session_replays_and_a_changed_one_fails() {
         "the other transcript still replays: {stdout}"
     );
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_power_supply_is_driven_over_modbus_within_the_policy() {
+    // Default policy: reading is fine, energizing is not.
+    let mut cautious = Client::start(&["serve", "--sim", "psu"]);
+    let devices = cautious.call("devices", json!({}));
+    let device = &devices["structuredContent"]["devices"][0];
+    assert_eq!(device["driver"], "sim.psu");
+    assert_eq!(device["identity"]["model"], "SIM-PSU");
+    assert_eq!(device["classes"], json!(["power_supply"]));
+    let denied = cautious.call(
+        "invoke",
+        json!({ "device": "sim-psu", "command": "output.enabled", "args": { "state": true } }),
+    );
+    assert_eq!(denied["isError"], true);
+    assert!(denied["content"][0]["text"].as_str().unwrap().contains("policy"));
+    let reading = cautious.call(
+        "measure",
+        json!({ "device": "sim-psu", "quantity": "voltage_dc" }),
+    );
+    assert_eq!(reading["structuredContent"]["value"], 0.0);
+
+    let mut client = Client::start(&["serve", "--sim", "psu", "--allow-actuate"]);
+    let overview = client.call("describe", json!({ "device": "sim-psu" }));
+    assert_eq!(overview["structuredContent"]["protocol"], "modbus");
+    for (command, args) in [
+        ("output.voltage", json!({ "value": "12V" })),
+        ("output.current_limit", json!({ "value": 2 })),
+        ("output.enabled", json!({ "state": true })),
+    ] {
+        let result = client.call(
+            "invoke",
+            json!({ "device": "sim-psu", "command": command, "args": args }),
+        );
+        assert_ne!(result["isError"], true, "{command}: {result}");
+    }
+    let reading = client.call(
+        "measure",
+        json!({ "device": "sim-psu", "quantity": "current_dc" }),
+    );
+    assert_eq!(reading["structuredContent"]["value"], 1.2);
+    assert_eq!(reading["structuredContent"]["unit"], "A");
+    let power = client.call("measure", json!({ "device": "sim-psu", "quantity": "power" }));
+    assert_eq!(power["structuredContent"]["value"], 14.4);
+}
+
+#[test]
+fn sweep_returns_a_summary_and_saves_a_touchstone_file() {
+    let data = DataDir::new("sweep");
+    let mut client = Client::start(&["serve", "--sim", "vna", "--data-dir", data.arg()]);
+    let devices = client.call("devices", json!({}));
+    assert_eq!(devices["structuredContent"]["devices"][0]["can_sweep"], true);
+    let overview = client.call("describe", json!({ "device": "sim-vna" }));
+    let capability = &overview["structuredContent"]["capabilities"]["sweep"];
+    assert_eq!(capability["parameters"], json!(["S11", "S21"]));
+    assert_eq!(capability["max_points"], 101);
+
+    let result = client.call(
+        "sweep",
+        json!({ "device": "sim-vna", "start_hz": 80e6, "stop_hz": 120e6, "points": 41 }),
+    );
+    let sweep = &result["structuredContent"];
+    assert_eq!(sweep["points"], 41);
+    assert_eq!(sweep["start_hz"], 80e6);
+    assert_eq!(sweep["stop_hz"], 120e6);
+    // The simulated device is a band-pass filter centered on 100 MHz.
+    assert_eq!(sweep["parameters"][0]["name"], "S11");
+    assert_eq!(sweep["parameters"][0]["min_db_at_hz"], 100e6);
+    assert!(sweep["parameters"][0]["best_vswr"].as_f64().unwrap() < 1.01);
+    assert_eq!(sweep["parameters"][1]["name"], "S21");
+    assert_eq!(sweep["parameters"][1]["max_db_at_hz"], 100e6);
+    assert_eq!(sweep["parameters"][1]["max_db"], 0.0);
+    assert!(sweep["parameters"][1].get("best_vswr").is_none());
+    assert!(result.to_string().len() < 2000, "the reply stays small");
+
+    let path = sweep["file"].as_str().unwrap();
+    assert!(path.ends_with(".s2p"), "{path}");
+    let file = std::fs::read_to_string(path).unwrap();
+    assert!(file.contains("# Hz S RI R 50\n"));
+    assert_eq!(file.lines().filter(|l| !l.starts_with(['!', '#'])).count(), 41);
+    // The file is also offered as a resource.
+    let uri = sweep["resource"].as_str().unwrap();
+    let read = client.request("resources/read", json!({ "uri": uri }));
+    assert_eq!(read["contents"][0]["mimeType"], "text/plain");
+    assert_eq!(read["contents"][0]["text"], file);
+
+    // Out of range, and on a device that cannot sweep: explained, nothing sent.
+    let wide = client.call(
+        "sweep",
+        json!({ "device": "sim-vna", "start_hz": 1e6, "stop_hz": 5e9 }),
+    );
+    assert_eq!(wide["isError"], true);
+    assert!(wide["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("2700000000 Hz"));
+    let mut dmm = Client::start(&["serve", "--sim", "dmm"]);
+    let refused = dmm.call(
+        "sweep",
+        json!({ "device": "sim-dmm", "start_hz": 1e6, "stop_hz": 2e6 }),
+    );
+    assert!(refused["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("cannot sweep"));
+}
+
+#[test]
+fn a_configured_plugin_is_reachable_by_name_and_nothing_else_is() {
+    let data = DataDir::new("plugin");
+    std::fs::create_dir_all(&data.0).unwrap();
+    let script = data.0.join("bridge.sh");
+    std::fs::write(
+        &script,
+        "while IFS= read -r line; do\n  case \"$line\" in\n    \"*IDN?\") echo \"ACME,BRIDGE-1,B007,2.0\" ;;\n    \"SYSTem:ERRor?\") echo '0,\"No error\"' ;;\n    \"TEMP?\") echo \"21.5\" ;;\n  esac\ndone\n",
+    )
+    .unwrap();
+    let config = data.0.join("config.toml");
+    std::fs::write(
+        &config,
+        format!(
+            "[policy]\nraw = \"queries\"\n\n[[plugin]]\nname = \"oven\"\ncommand = [\"sh\", {:?}]\n",
+            script.to_str().unwrap()
+        ),
+    )
+    .unwrap();
+    let mut client = Client::start(&["serve", "--config", config.to_str().unwrap()]);
+
+    let connected = client.call("connect", json!({ "address": "plugin://oven", "alias": "oven" }));
+    assert_eq!(
+        connected["structuredContent"]["identity"]["model"], "BRIDGE-1",
+        "{connected}"
+    );
+    assert_eq!(connected["structuredContent"]["driver"], "generic.scpi");
+    let reading = client.call("raw", json!({ "device": "oven", "command": "TEMP?" }));
+    assert_eq!(reading["structuredContent"]["response"], "21.5", "{reading}");
+
+    // A model cannot make the server run a program of its choosing.
+    for address in ["plugin://sh", "plugin:///bin/sh", "plugin://oven;id"] {
+        let refused = client.call("connect", json!({ "address": address }));
+        assert_eq!(refused["isError"], true, "{address}: {refused}");
+    }
 }

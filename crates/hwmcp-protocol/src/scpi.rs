@@ -27,6 +27,11 @@ impl ScpiClient {
         self
     }
 
+    /// Give the transport back, for example after identifying a device.
+    pub fn into_transport(self) -> Box<dyn Transport> {
+        self.transport
+    }
+
     /// Send a command that produces no response.
     pub async fn write(&mut self, command: &str) -> Result<()> {
         self.transport
@@ -36,8 +41,13 @@ impl ScpiClient {
 
     /// Send a query and return its response as text.
     pub async fn query(&mut self, command: &str) -> Result<String> {
+        self.query_within(command, self.timeout).await
+    }
+
+    /// Like [`query`](Self::query), for operations that take longer than an ordinary reply.
+    pub async fn query_within(&mut self, command: &str, timeout: Duration) -> Result<String> {
         self.write(command).await?;
-        let bytes = self.transport.read_message(self.timeout).await?;
+        let bytes = self.transport.read_message(timeout).await?;
         String::from_utf8(bytes)
             .map(|s| s.trim().to_string())
             .map_err(|_| Error::Protocol("response is not valid text".into()))

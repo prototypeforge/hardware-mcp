@@ -93,8 +93,24 @@ fn every_example_identity_resolves_to_its_own_driver() {
     let registry = Registry::builtin().unwrap();
     for (_, driver) in library() {
         for example in &driver.idn_examples {
-            let found = registry.find(&Identity::parse_idn(example).unwrap()).unwrap();
-            assert_eq!(found.id, driver.id, "{example:?} is claimed by {}", found.id);
+            let identity = Identity::parse_idn(example).unwrap();
+            // Instruments are only ever matched against drivers for the protocol they speak.
+            let claimants: Vec<String> = registry
+                .speaking(driver.protocol)
+                .iter()
+                .filter(|d| !d.fallback && d.matches(&identity))
+                .map(|d| d.id.clone())
+                .collect();
+            let expected = if driver.fallback {
+                vec![]
+            } else {
+                vec![driver.id.clone()]
+            };
+            assert_eq!(claimants, expected, "{example:?}");
+            if driver.protocol == hwmcp_driver::Protocol::Scpi {
+                let found = registry.find(&identity).unwrap();
+                assert_eq!(found.id, driver.id, "{example:?} is claimed by {}", found.id);
+            }
         }
     }
 }

@@ -1,0 +1,126 @@
+# Rigol DG1000Z series function / arbitrary waveform generators.
+[driver]
+id       = "rigol.dg1000z"
+name     = "Rigol DG1000Z function generator"
+class    = ["signal_generator"]
+protocol = "scpi"
+status   = "untested"
+coverage = "partial"
+idn_examples = [
+  "Rigol Technologies,DG1062Z,DG1ZA000000001,00.01.03",
+  "Rigol Technologies,DG1022Z,DG1ZA000000002,00.01.03",
+]
+notes = """
+Command syntax checked against the DG1000Z Programming Guide; never run
+against the hardware. The frequency limit is that of the DG1062Z (60 MHz
+sine); smaller models and other waveforms stop lower, and the amplitude limit
+falls with frequency and load: the instrument rejects what it cannot do.
+Amplitude is in the unit chosen with source.amplitude_unit (Vpp by default).
+The LAN socket is port 5555 (tcp://host:5555).
+Not mapped: modulation, sweep, burst, arbitrary waveform upload, harmonics,
+the counter, channel coupling, and a high-impedance load setting (INFinity).
+Use raw for those.
+"""
+
+[[match]]
+idn = { manufacturer = "Rigol Technologies", model = "DG10[236]2Z" }
+
+[topology]
+channel = { count = 2, scpi = "{n}" }
+
+[[command]]
+id     = "source.function"
+doc    = "Waveform shape of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "shape", type = "enum", values = ["SINusoid", "SQUare", "RAMP", "PULSe", "NOISe", "DC", "USER"] },
+]
+set    = ":SOURce{channel}:FUNCtion {shape}"
+get    = ":SOURce{channel}:FUNCtion?"
+
+[[command]]
+id     = "source.frequency"
+doc    = "Output frequency of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "Hz", min = "1uHz", max = "60MHz" },
+]
+set    = ":SOURce{channel}:FREQuency {value}"
+get    = ":SOURce{channel}:FREQuency?"
+
+[[command]]
+id     = "source.amplitude"
+doc    = "Output amplitude of a channel, in the unit selected with source.amplitude_unit (Vpp by default)."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V", min = "2mV", max = 20 },
+]
+set    = ":SOURce{channel}:VOLTage {value}"
+get    = ":SOURce{channel}:VOLTage?"
+
+[[command]]
+id     = "source.offset"
+doc    = "DC offset of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V", min = -10, max = 10 },
+]
+set    = ":SOURce{channel}:VOLTage:OFFSet {value}"
+get    = ":SOURce{channel}:VOLTage:OFFSet?"
+
+[[command]]
+id     = "source.phase"
+doc    = "Start phase of a channel, in degrees."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "deg", min = 0, max = 360 },
+]
+set    = ":SOURce{channel}:PHASe {value}"
+get    = ":SOURce{channel}:PHASe?"
+
+[[command]]
+id     = "source.amplitude_unit"
+doc    = "Unit in which a channel's amplitude is set and reported."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "unit", type = "enum", values = ["VPP", "VRMS", "DBM"] },
+]
+set    = ":SOURce{channel}:VOLTage:UNIT {unit}"
+get    = ":SOURce{channel}:VOLTage:UNIT?"
+
+[[command]]
+id     = "source.square_duty"
+doc    = "Duty cycle of the square wave of a channel, in percent."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "%", min = 0, max = 100 },
+]
+set    = ":SOURce{channel}:FUNCtion:SQUare:DCYCle {value}"
+get    = ":SOURce{channel}:FUNCtion:SQUare:DCYCle?"
+
+[[command]]
+id     = "output.enabled"
+doc    = "Switch a channel's output on or off. Switching it on drives whatever is connected."
+safety = "actuate"
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "state", type = "bool" },
+]
+set    = ":OUTPut{channel} {state}"
+get    = ":OUTPut{channel}?"
+
+[[command]]
+id     = "output.load"
+doc    = "The load impedance the amplitude setting assumes, 1 ohm to 10 kOhm."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "Ohm", min = 1, max = "10kOhm" },
+]
+set    = ":OUTPut{channel}:LOAD {value}"
+get    = ":OUTPut{channel}:LOAD?"
+
+[[command]]
+id     = "system.reset"
+doc    = "Restore the factory default setup. Switches the outputs off and overwrites the current setup."
+action = "*RST"
+settle_ms = 2000

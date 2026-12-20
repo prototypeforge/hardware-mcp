@@ -109,7 +109,17 @@ Choose honestly; the operator's policy is built on them.
 
 ## 4. Check it
 
-Add the file to the `BUILTIN` list in `crates/hwmcp-driver/src/lib.rs`, then:
+Lint it first; this needs no rebuild and no test run:
+
+```sh
+hardware-mcp driver lint path/to/driver.toml
+```
+
+It reports why a descriptor does not load, templates that do not fit the protocol, and habits that make a
+driver unsafe: an output switch or source level classed `configure`, an energizing command whose numeric
+argument has no `min` and `max`, missing `notes`. Warnings fail CI for descriptors in `drivers/`.
+
+Then add the file to the `BUILTIN` list in `crates/hwmcp-driver/src/lib.rs`, and:
 
 ```sh
 scripts/test.sh -p hwmcp-driver      # the descriptor loads; ids, types and templates are consistent
@@ -118,6 +128,17 @@ hardware-mcp drivers                 # it is in the library
 ```
 
 To try a descriptor without rebuilding, keep it in a folder of its own and pass `--drivers <dir>`.
+
+To see how much of the instrument you have mapped, put the command list from its programming manual in a
+text file, one command per line in the manual's notation, and compare:
+
+```sh
+hardware-mcp driver coverage --driver vendor.model --reference commands.txt
+```
+
+Commands are compared by header in short form, so `:SOURce[<n>]:VOLTage[:LEVel] {<v>|MIN|MAX}` in the list
+matches `:SOURce{channel}:VOLTage {value}` in the descriptor. The same command with `--sessions <dir>`
+lists the commands no recorded session has exercised.
 
 These tests prove the driver is consistent with itself. They cannot tell whether the command strings are
 right for the instrument. Only the next step can.
@@ -135,7 +156,8 @@ writes one transcript per session to `./sessions`.
 1. Replay it: `hardware-mcp replay ./sessions` must print `ok`.
 2. Read it. An outcome line starting `= {"error":` means the instrument rejected something; fix the
    descriptor and record again.
-3. Replace the serial number if you would rather not publish it (in the `*IDN?` reply near the top).
+3. Replace the serial number if you would rather not publish it (in the `*IDN?` reply near the top, or
+   in the `# identity:` header line for instruments without `*IDN?`).
 4. Save it as `drivers/<vendor>/sessions/<what-it-covers>.session`.
 5. Set `status = "verified"` and put a real `*IDN?` reply in `idn_examples`.
 
@@ -144,3 +166,96 @@ server would send the instrument anything different, or read a reply differently
 
 A transcript is a regression test for what it exercised, nothing more. Commands you did not run while
 recording are still unverified, so record generously.
+
+## Instruments that do not speak SCPI
+
+Everything above applies; three things differ.
+
+### Identification
+
+There is no `*IDN?`, so the descriptor says how to recognize the instrument. `manufacturer` is fixed
+text. `model`, `serial` and `firmware` are each either fixed text or a query (first word ending in `?`):
+
+```toml
+[driver]
+protocol = "modbus"
+idn_examples = ["Riden,RD6006,23456,1.41"]   # manufacturer,model,serial,firmware as identified
+
+[identify]
+manufacturer = "Riden"
+model        = "REG? 0 map=RD6006:60062,RD6006:60061"
+serial       = "REG? 1 u32"
+firmware     = "REG? 3 x100"
+
+[[match]]
+idn = { manufacturer = "Riden", model = "RD6006" }
+```
+
+The driver is attached when the answers satisfy its own `[[match]]` rules, so make the model query
+specific: with `map=`, a model number the driver does not list stays a number and does not match.
+
+### Modbus: the register dialect
+
+`protocol = "modbus"`. Connect with `modbus:///dev/ttyUSB0?baud=115200&unit=1` or `modbus-tcp://host`.
+
+| Template | Meaning |
+|---|---|
+| `REG? 10` | Read holding register 10 as an unsigned 16-bit number |
+| `REG? 10 x100` | ... and divide by 100: a register holding 330 reads as `3.3` |
+| `REG? 1 u32` | Registers 1 and 2 as one 32-bit number, high word first. Also `i16`, `i32` |
+| `REG? 17 map=CV:0,CC:1` | Name the values, for `returns = { type = "enum", ... }` |
+| `IREG? 4` | An input register (function 4) instead of a holding register |
+| `REG 8 x100 {value}` | Write: the value times 100, rounded. A value that does not fit is an error |
+| `REG 18 {state}` | A `bool` argument: `ON` writes 1, `OFF` writes 0 |
+
+Options go between the address and the value. A Modbus exception from the device becomes an instrument
+error with the exception code. Coils and discrete inputs are not supported yet.
+
+### Serial shells
+
+`protocol = "shell"`, plus how the shell talks. Connect with `shell:///dev/ttyACM0`.
+
+```toml
+[shell]
+prompt       = "ch> "    # printed when the device is ready
+terminator   = "\r"      # ends a command line (the default)
+echo         = true      # the device repeats the command line
+error_suffix = "?"       # a one-line answer ending like this means "unknown command"
+```
+
+`get = "version?"` sends `version` and returns its output; lines are joined with newlines. `set` and
+`action` templates are sent as they are, and anything the device prints in answer is taken as the reason
+it failed, so only use them for commands that are silent on success.
+
+### Frequency sweeps
+
+A network analyzer declares one query that runs a sweep and prints, per point, the frequency and a real
+and imaginary part for each parameter:
+
+```toml
+[capability.sweep]
+query          = "scan? {start} {stop} {points} 7"
+decoder        = "frequency_pairs"
+parameters     = ["S11", "S21"]
+min_frequency  = 50e3
+max_frequency  = 2.7e9
+max_points     = 101
+default_points = 101
+```
+
+### When none of this fits: a bridge plugin
+
+If the instrument needs a vendor library, a binary protocol or anything with real logic, write a small
+program in any language that reads SCPI-style lines on standard input and answers on standard output. It
+must answer `*IDN?` and `SYSTem:ERRor?` (with `0,"No error"` when there is nothing to report), reply to
+queries with one line, and stay silent for commands. The operator names it in the config file:
+
+```toml
+[[plugin]]
+name    = "oven"
+command = ["python3", "/opt/bridges/oven.py"]
+```
+
+`connect("plugin://oven")` starts it. Write an ordinary SCPI descriptor matching the identity your bridge
+reports and load it with `--drivers`; without one, the generic driver attaches and only `raw` is useful.
+What the bridge prints on standard error goes to the server's log.

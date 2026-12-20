@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use hwmcp_core::Identity;
 use hwmcp_driver::value::{Kind, TypeSpec};
 use hwmcp_driver::{Driver, Operation, Registry};
 use hwmcp_session::{ActuatePolicy, Policy, RawPolicy, SessionManager};
@@ -18,18 +19,6 @@ fn manager() -> SessionManager {
         Registry::builtin().unwrap(),
         Policy::new(RawPolicy::All, ActuatePolicy::Allow),
     )
-}
-
-/// A valid sample value for an argument of the given type.
-fn sample(spec: &TypeSpec) -> Value {
-    match spec.kind {
-        Kind::Quantity => json!(spec.min.or(spec.max).unwrap_or(1.0)),
-        Kind::Int => json!(spec.min.or(spec.max).unwrap_or(1.0) as i64),
-        Kind::Bool => json!(true),
-        Kind::Enum => json!(spec.keywords[0].name),
-        Kind::String => json!("TEST"),
-        Kind::Channel => json!(1),
-    }
 }
 
 /// What an instrument would answer for a value of the given type.
@@ -58,7 +47,7 @@ fn invocations(driver: &Driver) -> Vec<(String, Map<String, Value>, Operation)> 
                 .args
                 .iter()
                 .filter(|a| template.placeholders().contains(&a.name))
-                .map(|a| (a.name.clone(), sample(&a.spec)))
+                .map(|a| (a.name.clone(), a.spec.sample()))
                 .collect();
             out.push((command.id.clone(), args, operation));
         }
@@ -66,15 +55,29 @@ fn invocations(driver: &Driver) -> Vec<(String, Map<String, Value>, Operation)> 
     out
 }
 
-async fn connect(manager: &SessionManager, instrument: Scripted, alias: &str) {
-    manager
-        .connect_transport(
+/// A scripted instrument that identifies as `example` the way `driver` asks:
+/// with `*IDN?`, or with the driver's own identity queries.
+fn scripted(driver: &Driver, example: &str) -> Scripted {
+    let identity = Identity::parse_idn(example).unwrap();
+    driver
+        .identify_script(&identity)
+        .into_iter()
+        .fold(Scripted::new(example), |instrument, (query, answer)| {
+            instrument.identity(&query, &answer)
+        })
+}
+
+async fn connect(manager: &SessionManager, driver: &Driver, instrument: Scripted, alias: &str) {
+    let info = manager
+        .connect_transport_as(
             "test://scripted",
             Box::new(SimTransport::new(Box::new(instrument))),
             Some(alias),
+            &driver.id,
         )
         .await
-        .unwrap();
+        .unwrap_or_else(|e| panic!("{}: {e}", driver.id));
+    assert_eq!(info.driver, driver.id);
 }
 
 fn drivers() -> Vec<(Arc<Driver>, String)> {
@@ -106,7 +109,7 @@ async fn every_driver_measures_every_quantity_it_declares() {
                     .1
             })
             .collect();
-        let mut instrument = Scripted::new(&example);
+        let mut instrument = scripted(&driver, &example);
         for query in &queries {
             assert!(
                 !query.contains('{'),
@@ -117,7 +120,7 @@ async fn every_driver_measures_every_quantity_it_declares() {
         }
         let log = instrument.log();
         let alias = format!("dut-{n}");
-        connect(&manager, instrument, &alias).await;
+        connect(&manager, &driver, instrument, &alias).await;
 
         for measure in &driver.measures {
             let reading = manager
@@ -149,7 +152,7 @@ async fn every_command_can_be_invoked_in_every_form() {
     let mut checked = 0;
     for (n, (driver, example)) in drivers().into_iter().enumerate() {
         let calls = invocations(&driver);
-        let mut instrument = Scripted::new(&example);
+        let mut instrument = scripted(&driver, &example);
         let mut expected = Vec::new();
         for (id, args, operation) in &calls {
             let plan = driver
@@ -172,7 +175,7 @@ async fn every_command_can_be_invoked_in_every_form() {
         }
         let log = instrument.log();
         let alias = format!("dut-{n}");
-        connect(&manager, instrument, &alias).await;
+        connect(&manager, &driver, instrument, &alias).await;
 
         for (id, args, operation) in &calls {
             let result = manager
@@ -214,7 +217,7 @@ async fn every_capture_capability_runs_its_declared_sequence() {
     let manager = manager();
     let mut checked = 0;
     for (n, (driver, example)) in drivers().into_iter().enumerate() {
-        let mut instrument = Scripted::new(&example);
+        let mut instrument = scripted(&driver, &example);
         let mut expected = Vec::new();
         if driver.waveform.is_some() {
             let (capability, setup) = driver.waveform_setup(1).unwrap();
@@ -239,7 +242,7 @@ async fn every_capture_capability_runs_its_declared_sequence() {
         }
         let log = instrument.log();
         let alias = format!("dut-{n}");
-        connect(&manager, instrument, &alias).await;
+        connect(&manager, &driver, instrument, &alias).await;
 
         if driver.waveform.is_some() {
             let waveform = manager
@@ -284,7 +287,9 @@ async fn simulators_implement_everything_their_drivers_declare() {
                 .unwrap_or_else(|e| panic!("{model}: {id} ({operation:?}): {e}"));
         }
         // Reset, so the measurements below see the default setup again.
-        manager.invoke("sim", "system.reset", &Map::new()).await.unwrap();
+        if driver.command("system.reset").is_ok() {
+            manager.invoke("sim", "system.reset", &Map::new()).await.unwrap();
+        }
         for channel in 1..=info.channels.unwrap_or(1) {
             for measure in &driver.measures {
                 let channel = measure.needs_channel().then_some(channel);
@@ -300,5 +305,47 @@ async fn simulators_implement_everything_their_drivers_declare() {
         if info.can_screenshot {
             assert!(manager.screenshot("sim").await.unwrap().starts_with(PNG_MAGIC));
         }
+        if let Some(sweep) = &driver.sweep {
+            let result = manager
+                .sweep("sim", sweep.min_frequency, sweep.max_frequency, None)
+                .await
+                .unwrap_or_else(|e| panic!("{model}: sweep: {e}"));
+            assert_eq!(result.frequencies.len(), sweep.default_points as usize);
+            assert_eq!(result.parameters.len(), sweep.parameters.len());
+        }
     }
+}
+
+#[tokio::test]
+async fn every_sweep_capability_sends_its_declared_query_and_decodes_the_answer() {
+    let manager = manager();
+    let mut checked = 0;
+    for (n, (driver, example)) in drivers().into_iter().enumerate() {
+        let Some(sweep) = &driver.sweep else { continue };
+        let (start, stop) = (sweep.min_frequency, sweep.max_frequency);
+        let query = sweep.query(start, stop, Some(sweep.min_points)).unwrap();
+        assert!(!query.contains(['{', '}']), "{}: {query:?}", driver.id);
+        // Two points, each a frequency and one complex value per parameter.
+        let pairs = " 0.5 -0.25".repeat(sweep.parameters.len());
+        let answer = format!("{start}{pairs}\n{stop}{pairs}");
+        let instrument = scripted(&driver, &example).reply(&query, &answer);
+        let log = instrument.log();
+        let alias = format!("dut-{n}");
+        connect(&manager, &driver, instrument, &alias).await;
+
+        let result = manager
+            .sweep(&alias, start, stop, Some(sweep.min_points))
+            .await
+            .unwrap_or_else(|e| panic!("{}: {e}", driver.id));
+        assert_eq!(result.frequencies, [start, stop]);
+        let names: Vec<&str> = result.parameters.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, sweep.parameters);
+        assert!(result.parameters.iter().all(|p| p.points == [[0.5, -0.25]; 2]));
+        assert_eq!(*log.lock().unwrap(), [query], "{}", driver.id);
+        checked += 1;
+    }
+    assert!(
+        checked >= 2,
+        "expected sweep capabilities in the library, found {checked}"
+    );
 }

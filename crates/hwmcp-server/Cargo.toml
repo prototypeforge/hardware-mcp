@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 hwmcp-core.workspace = true
 hwmcp-driver.workspace = true
+hwmcp-protocol.workspace = true
 hwmcp-session.workspace = true
 hwmcp-discovery.workspace = true
 async-trait.workspace = true

@@ -1,0 +1,72 @@
+# hardware-mcp session transcript v1
+# address: sim://vna
+# driver: sim.vna
+# identity: hardware-mcp,SIM-VNA,,0.1
+@ {"args":{},"command":"system.version","op":"invoke"}
+> version?
+< 0.1
+= {"ok":"0.1"}
+@ {"args":{},"command":"system.info","op":"invoke"}
+> info?
+< SIM-VNA
+= {"ok":"SIM-VNA"}
+@ {"op":"sweep","points":11,"start":80000000.0,"stop":120000000.0}
+> scan? 80000000 120000000 11 7
+<~ ODAwMDAwMDAgMC45NTI5NDEgLTAuMjExNzY1IDAuMDQ3MDU5IDAuMjExNzY1Cjg0MDAwMDAwIDAuOTI0NzE4IC0wLjI2Mzg0NiAwLjA3NTI4MiAwLjI2Mzg0Ngo4ODAwMDAwMCAwLjg2NzkzOSAtMC4zMzg1NTggMC4xMzIwNjEgMC4zMzg1NTgKOTIwMDAwMDAgMC43MzU5NzAgLTAuNDQwODE1IDAuMjY0MDMwIDAuNDQwODE1Cjk2MDAwMDAwIDAuNDAwMTAwIC0wLjQ4OTkxOCAwLjU5OTkwMCAwLjQ4OTkxOAoxMDAwMDAwMDAgMC4wMDAwMDAgMC4wMDAwMDAgMS4wMDAwMDAgLTAuMDAwMDAwCjEwNDAwMDAwMCAwLjM4MTA0MyAwLjQ4NTY0MyAwLjYxODk1NyAtMC40ODU2NDMKMTA4MDAwMDAwIDAuNzAzNjA2IDAuNDU2NjY3IDAuMjk2Mzk0IC0wLjQ1NjY2NwoxMTIwMDAwMDAgMC44Mzc2NDYgMC4zNjg3NzUgMC4xNjIzNTQgLTAuMzY4Nzc1CjExNjAwMDAwMCAwLjg5ODc0NyAwLjMwMTY2MyAwLjEwMTI1MyAtMC4zMDE2NjMKMTIwMDAwMDAwIDAuOTMwNzY5IDAuMjUzODQ2IDAuMDY5MjMxIC0wLjI1Mzg0Ng==
+= {"ok":{"parameters":["S11","S21"],"points":11}}
+@ {"args":{},"command":"sweep.range","op":"invoke"}
+> sweep?
+< 80000000 120000000 11
+= {"ok":"80000000 120000000 11"}
+@ {"args":{"frequency":1000000},"command":"sweep.start","op":"invoke"}
+> sweep start 1000000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"frequency":30000000},"command":"sweep.stop","op":"invoke"}
+> sweep stop 30000000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"frequency":100000000},"command":"sweep.center","op":"invoke"}
+> sweep center 100000000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"frequency":20000000},"command":"sweep.span","op":"invoke"}
+> sweep span 20000000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"sweep.range","op":"invoke"}
+> sweep?
+< 90000000 110000000 11
+= {"ok":"90000000 110000000 11"}
+@ {"args":{},"command":"sweep.pause","op":"invoke"}
+> pause
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"sweep.resume","op":"invoke"}
+> resume
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"command":"selfdestruct","op":"raw"}
+> selfdestruct
+> SYSTem:ERRor?
+< -113,"Unknown command: selfdestruct?"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -113 \"Unknown command: selfdestruct?\""}
+@ {"command":"sweep sideways 5","op":"raw"}
+> sweep sideways 5
+> SYSTem:ERRor?
+< -100,"usage: sweep {start|stop|center|span|cw} {freq(Hz)}"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -100 \"usage: sweep {start|stop|center|span|cw} {freq(Hz)}\""}
+@ {"command":"data? 1","op":"raw"}
+> data? 1
+<~ MC4xODMyNTggMC4zODY4NzgKMC4yNjQwMzAgMC40NDA4MTUKMC4zOTQ3MjkgMC40ODg3OTIKMC41OTk5MDAgMC40ODk5MTgKMC44NTk2MzcgMC4zNDczNjMKMS4wMDAwMDAgLTAuMDAwMDAwCjAuODY0Mzk1IC0wLjM0MjM2OAowLjYxODk1NyAtMC40ODU2NDMKMC40MjM3OTMgLTAuNDk0MTU4CjAuMjk2Mzk0IC0wLjQ1NjY2NwowLjIxNTMwMiAtMC40MTEwMzI=
+= {"ok":"0.183258 0.386878\n0.264030 0.440815\n0.394729 0.488792\n0.599900 0.489918\n0.859637 0.347363\n1.000000 -0.000000\n0.864395 -0.342368\n0.618957 -0.485643\n0.423793 -0.494158\n0.296394 -0.456667\n0.215302 -0.411032"}

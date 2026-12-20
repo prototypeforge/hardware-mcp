@@ -1,0 +1,109 @@
+# hardware-mcp session transcript v1
+# address: sim://psu
+# driver: sim.psu
+# identity: hardware-mcp,SIM-PSU,1001,0.1
+@ {"args":{"value":"12V"},"command":"output.voltage","op":"invoke"}
+> REG 8 x100 12
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"output.voltage","op":"invoke"}
+> REG? 8 x100
+< 12
+= {"ok":"12"}
+@ {"args":{"value":2},"command":"output.current_limit","op":"invoke"}
+> REG 9 x1000 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"state":true},"command":"output.enabled","op":"invoke"}
+> REG 18 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> REG? 10 x100
+< 12
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":12.0}}
+@ {"channel":null,"op":"measure","quantity":"current_dc"}
+> REG? 11 x1000
+< 1.2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"current_dc","unit":"A","value":1.2}}
+@ {"channel":null,"op":"measure","quantity":"power"}
+> REG? 12 u32 x100
+< 14.4
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"power","unit":"W","value":14.4}}
+@ {"channel":null,"op":"measure","quantity":"input_voltage"}
+> REG? 14 x100
+< 36
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"input_voltage","unit":"V","value":36.0}}
+@ {"args":{},"command":"output.mode","op":"invoke"}
+> REG? 17 map=CV:0,CC:1
+< CV
+= {"ok":"CV"}
+@ {"args":{"value":"500mA"},"command":"output.current_limit","op":"invoke"}
+> REG 9 x1000 0.5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"output.mode","op":"invoke"}
+> REG? 17 map=CV:0,CC:1
+< CC
+= {"ok":"CC"}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> REG? 10 x100
+< 5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.0}}
+@ {"args":{"value":4},"command":"protection.over_voltage","op":"invoke"}
+> REG 82 x100 4
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"protection.tripped","op":"invoke"}
+> REG? 16 map=NONE:0,OVP:1,OCP:2
+< OVP
+= {"ok":"OVP"}
+@ {"args":{},"command":"output.enabled","op":"invoke"}
+> REG? 18
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"protection.over_current","op":"invoke"}
+> REG? 83 x1000
+< 5.5
+= {"ok":"5.5"}
+@ {"command":"REG 8 x100 31","op":"raw"}
+> REG 8 x100 31
+> SYSTem:ERRor?
+< 3,"Modbus exception 3: illegal data value"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: 3 \"Modbus exception 3: illegal data value\""}
+@ {"command":"REG? 40","op":"raw"}
+> REG? 40
+<! timeout 5000
+> SYSTem:ERRor?
+< 2,"Modbus exception 2: illegal data address"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: 2 \"Modbus exception 2: illegal data address\""}
+@ {"command":"*RST","op":"raw"}
+> *RST
+> SYSTem:ERRor?
+< -113,"Undefined header: *RST"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -113 \"Undefined header: *RST\""}
+@ {"command":"REG? 1 u32","op":"raw"}
+> REG? 1 u32
+< 1001
+= {"ok":"1001"}

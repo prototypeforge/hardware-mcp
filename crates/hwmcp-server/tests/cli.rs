@@ -23,8 +23,15 @@ fn drivers_lists_the_library() {
         "generic.scpi",
         "keysight.truevolt",
         "rigol.ds1000z",
+        "rigol.dp800",
+        "rigol.dg1000z",
+        "riden.rd6006",
+        "riden.rd6012_18_24",
+        "nanovna.nanovna",
         "sim.dmm",
         "sim.scope",
+        "sim.psu",
+        "sim.vna",
     ] {
         assert!(stdout.contains(id), "{id} missing from:\n{stdout}");
     }
@@ -131,4 +138,152 @@ fn discover_runs_and_reports() {
     let output = run(&["discover", "--wait", "0.2"]);
     assert!(output.status.success(), "{}", text(&output.stderr));
     assert!(!text(&output.stdout).is_empty());
+}
+
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("hwmcp-cli-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn repository(path: &str) -> String {
+    format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"))
+}
+
+#[test]
+fn driver_lint_passes_the_library_and_fails_a_bad_descriptor() {
+    let library = run(&["driver", "lint", "--strict"]);
+    let stdout = text(&library.stdout);
+    assert!(library.status.success(), "{stdout}{}", text(&library.stderr));
+    assert!(stdout.contains("ok       riden.rd6006"), "{stdout}");
+    assert!(stdout.contains("0 error(s), 0 warning(s)"), "{stdout}");
+
+    // The descriptor files in the repository, checked from disk.
+    let files = run(&["driver", "lint", "--strict", &repository("drivers")]);
+    assert!(files.status.success(), "{}", text(&files.stdout));
+    assert!(
+        text(&files.stdout).contains("12 descriptor(s) checked"),
+        "{}",
+        text(&files.stdout)
+    );
+
+    let dir = scratch("lint");
+    let good = std::fs::read_to_string(repository("drivers/sim/psu.toml")).unwrap();
+    // A register address that cannot exist, and no longer an energizing class.
+    let bad = good
+        .replace("REG 8 x100 {value}", "REG 80000 x100 {value}")
+        .replace(
+            "whatever is connected.\"\nsafety = \"actuate\"",
+            "whatever is connected.\"\nsafety = \"configure\"",
+        );
+    assert_ne!(bad, good);
+    std::fs::write(dir.join("psu.toml"), bad).unwrap();
+    let output = run(&["driver", "lint", dir.to_str().unwrap()]);
+    let stdout = text(&output.stdout);
+    assert_eq!(output.status.code(), Some(1), "{stdout}");
+    assert!(
+        stdout.contains("error  ") && stdout.contains("register address"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("warning") && stdout.contains("output.enabled: looks like it energizes"),
+        "{stdout}"
+    );
+    assert!(text(&output.stderr).contains("1 error(s)"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn driver_lint_strict_fails_on_warnings_only() {
+    let dir = scratch("strict");
+    let source = std::fs::read_to_string(repository("drivers/rigol/dp800.toml")).unwrap();
+    let start = source.find("notes = \"\"\"").unwrap();
+    let end = source[start + 11..].find("\"\"\"").unwrap() + start + 14;
+    let without_notes = format!("{}{}", &source[..start], &source[end..]);
+    std::fs::write(dir.join("dp800.toml"), without_notes).unwrap();
+
+    let lenient = run(&["driver", "lint", dir.to_str().unwrap()]);
+    assert!(lenient.status.success(), "{}", text(&lenient.stdout));
+    assert!(text(&lenient.stdout).contains("warning  ") && text(&lenient.stdout).contains("no notes"));
+    let strict = run(&["driver", "lint", "--strict", dir.to_str().unwrap()]);
+    assert_eq!(strict.status.code(), Some(1));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn driver_coverage_counts_what_recorded_sessions_exercise() {
+    let sessions = repository("drivers");
+    let table = run(&["driver", "coverage", "--sessions", &sessions]);
+    let stdout = text(&table.stdout);
+    assert!(table.status.success(), "{stdout}{}", text(&table.stderr));
+    for id in ["sim.dmm", "sim.scope", "sim.psu", "sim.vna"] {
+        let row = stdout.lines().find(|l| l.starts_with(&format!("{id} "))).unwrap();
+        let sessions: usize = row.split_whitespace().nth(3).unwrap().parse().unwrap();
+        assert!(sessions >= 1, "{row}");
+    }
+    let untested = stdout.lines().find(|l| l.starts_with("rigol.dp800 ")).unwrap();
+    assert!(
+        untested.contains("untested") && untested.contains("0/9"),
+        "{untested}"
+    );
+
+    let dir = scratch("coverage");
+    let reference = dir.join("dp800.txt");
+    std::fs::write(
+        &reference,
+        ":SOURce[<n>]:CURRent[:LEVel] <value>\n:SYSTem:BEEPer {ON|OFF}\n",
+    )
+    .unwrap();
+    let detail = run(&[
+        "driver",
+        "coverage",
+        "--driver",
+        "rigol.dp800",
+        "--reference",
+        reference.to_str().unwrap(),
+    ]);
+    let stdout = text(&detail.stdout);
+    assert!(detail.status.success(), "{}", text(&detail.stderr));
+    assert!(
+        stdout.contains("reference list: 2 commands, 1 mapped by the driver, 1 not mapped"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("not mapped: SYST:BEEP"), "{stdout}");
+
+    let unknown = run(&["driver", "coverage", "--driver", "acme.none"]);
+    assert_eq!(unknown.status.code(), Some(1));
+    assert_eq!(
+        run(&["driver", "coverage", "--reference", "x"]).status.code(),
+        Some(2)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_plugin_defined_twice_is_a_configuration_error() {
+    let dir = scratch("plugins");
+    let config = dir.join("config.toml");
+    std::fs::write(
+        &config,
+        "[[plugin]]\nname = \"a\"\ncommand = [\"true\"]\n[[plugin]]\nname = \"a\"\ncommand = [\"false\"]\n",
+    )
+    .unwrap();
+    let output = run(&["serve", "--config", config.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        text(&output.stderr).contains("defined twice"),
+        "{}",
+        text(&output.stderr)
+    );
+
+    std::fs::write(&config, "[[plugin]]\nname = \"bad name\"\ncommand = [\"true\"]\n").unwrap();
+    let output = run(&["serve", "--config", config.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        text(&output.stderr).contains("plugin name"),
+        "{}",
+        text(&output.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

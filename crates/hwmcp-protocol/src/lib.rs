@@ -1,3 +1,6 @@
-//! Protocol codecs. M0 ships SCPI / IEEE 488.2 text messaging.
+//! Protocol codecs: SCPI / IEEE 488.2 text messaging, and adapters that let
+//! Modbus and serial-shell instruments be driven through the same model.
 
+pub mod modbus;
 pub mod scpi;
+pub mod shell;

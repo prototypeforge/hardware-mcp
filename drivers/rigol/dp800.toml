@@ -1,0 +1,134 @@
+# Rigol DP800 series programmable linear DC power supplies (three-channel models).
+[driver]
+id       = "rigol.dp800"
+name     = "Rigol DP831 / DP832 power supply"
+class    = ["power_supply"]
+protocol = "scpi"
+status   = "untested"
+coverage = "partial"
+idn_examples = [
+  "RIGOL TECHNOLOGIES,DP832,DP8C123456789,00.01.14",
+  "RIGOL TECHNOLOGIES,DP831A,DP8A000001,00.01.01",
+]
+notes = """
+Command syntax checked against the DP800 Programming Guide; never run against
+the hardware. The argument ranges are those of the DP832 channels 1 and 2
+(0 to 32 V, 0 to 3.2 A). Channel 3 of a DP832 stops at 5.3 V, and the DP831
+has different channels: the instrument rejects what a channel cannot do.
+The LAN socket is reported to be port 5555 (tcp://host:5555); this is not in
+the guide.
+Not mapped: timers, delayer, recorder, analyzer, monitor, triggers, tracking,
+stored setups, system and display settings. Use raw for those.
+"""
+
+[[match]]
+idn = { manufacturer = "RIGOL TECHNOLOGIES", model = "DP83[12]A?" }
+
+[topology]
+channel = { count = 3, scpi = "{n}" }
+
+[[capability.measure]]
+quantity = "voltage_dc"
+unit     = "V"
+query    = ":MEASure:VOLTage? CH{channel}"
+doc      = "Voltage at the channel's output terminals."
+
+[[capability.measure]]
+quantity = "current_dc"
+unit     = "A"
+query    = ":MEASure:CURRent? CH{channel}"
+doc      = "Current delivered by the channel."
+
+[[capability.measure]]
+quantity = "power"
+unit     = "W"
+query    = ":MEASure:POWEr? CH{channel}"
+doc      = "Power delivered by the channel."
+
+[[command]]
+id     = "source.voltage"
+doc    = "Voltage setpoint of a channel. Takes effect at once if the output is on."
+safety = "actuate"
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V", min = 0, max = 32 },
+]
+set    = ":SOURce{channel}:VOLTage {value}"
+get    = ":SOURce{channel}:VOLTage?"
+
+[[command]]
+id     = "source.current"
+doc    = "Current limit of a channel. The channel switches to constant current when the load reaches it."
+safety = "actuate"
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "A", min = 0, max = 3.2 },
+]
+set    = ":SOURce{channel}:CURRent {value}"
+get    = ":SOURce{channel}:CURRent?"
+
+[[command]]
+id     = "output.enabled"
+doc    = "Switch a channel's output on or off. Switching it on energizes whatever is connected."
+safety = "actuate"
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "state", type = "bool" },
+]
+set    = ":OUTPut CH{channel},{state}"
+get    = ":OUTPut? CH{channel}"
+
+[[command]]
+id      = "output.mode"
+doc     = "Whether a channel is regulating voltage (cv), limiting current (cc) or unregulated (ur)."
+args    = [
+  { name = "channel", type = "channel" },
+]
+get     = ":OUTPut:MODE? CH{channel}"
+returns = { type = "enum", values = ["CV", "CC", "UR"] }
+
+[[command]]
+id     = "protection.over_voltage"
+doc    = "Over-voltage protection level of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V", min = 0, max = 33 },
+]
+set    = ":SOURce{channel}:VOLTage:PROTection {value}"
+get    = ":SOURce{channel}:VOLTage:PROTection?"
+
+[[command]]
+id     = "protection.over_voltage_enabled"
+doc    = "Whether over-voltage protection switches the channel off."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "state", type = "bool" },
+]
+set    = ":SOURce{channel}:VOLTage:PROTection:STATe {state}"
+get    = ":SOURce{channel}:VOLTage:PROTection:STATe?"
+
+[[command]]
+id     = "protection.over_current"
+doc    = "Over-current protection level of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "A", min = 0, max = 3.3 },
+]
+set    = ":SOURce{channel}:CURRent:PROTection {value}"
+get    = ":SOURce{channel}:CURRent:PROTection?"
+
+[[command]]
+id     = "protection.over_current_enabled"
+doc    = "Whether over-current protection switches the channel off."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "state", type = "bool" },
+]
+set    = ":SOURce{channel}:CURRent:PROTection:STATe {state}"
+get    = ":SOURce{channel}:CURRent:PROTection:STATe?"
+
+[[command]]
+id     = "system.reset"
+doc    = "Restore the factory default setup. Switches all outputs off and overwrites the current setup."
+action = "*RST"
+settle_ms = 2000

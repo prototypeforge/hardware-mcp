@@ -1,0 +1,112 @@
+# NanoVNA vector network analyzer: a text shell on a USB serial port.
+[driver]
+id       = "nanovna.nanovna"
+name     = "NanoVNA vector network analyzer"
+class    = ["vna"]
+protocol = "shell"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["NanoVNA,NanoVNA,,1.0.45"]
+notes = """
+Shell commands checked against the firmware sources (ttrftech/NanoVNA and
+DiSlord/NanoVNA-D); never run against the hardware. The device has no model
+query: anything that shows the "ch> " prompt is taken to be a NanoVNA, so
+connect to it explicitly as shell:///dev/ttyACM0.
+Frequency and point limits are the conservative common ground of the two
+firmwares (50 kHz to 2.7 GHz, 21 to 101 points). The hardware's useful range is
+narrower on some boards, and NanoVNA-D on an H4 can do more points.
+The sweep tool applies the calibration stored in the device.
+Not mapped: calibration, traces, markers, display, save and recall, and the
+binary transfer of NanoVNA-D. Use raw for those.
+"""
+
+[shell]
+prompt       = "ch> "
+terminator   = "\r"
+echo         = true
+error_suffix = "?"
+
+[identify]
+manufacturer = "NanoVNA"
+model        = "NanoVNA"
+firmware     = "version?"
+
+[[match]]
+idn = { manufacturer = "NanoVNA", model = "NanoVNA" }
+
+# "scan" sweeps once and prints, per point, the frequency and the real and
+# imaginary parts of S11 and S21 (output mask 7). It leaves the sweep paused.
+[capability.sweep]
+query          = "scan? {start} {stop} {points} 7"
+decoder        = "frequency_pairs"
+parameters     = ["S11", "S21"]
+min_frequency  = 50000.0
+max_frequency  = 2.7e9
+min_points     = 21
+max_points     = 101
+default_points = 101
+
+[[command]]
+id     = "sweep.start"
+doc    = "Start frequency of the continuous sweep, in hertz."
+args   = [
+  { name = "frequency", type = "int", min = 50000, max = 2700000000 },
+]
+action = "sweep start {frequency}"
+
+[[command]]
+id     = "sweep.stop"
+doc    = "Stop frequency of the continuous sweep, in hertz."
+args   = [
+  { name = "frequency", type = "int", min = 50000, max = 2700000000 },
+]
+action = "sweep stop {frequency}"
+
+[[command]]
+id     = "sweep.center"
+doc    = "Center frequency of the continuous sweep, in hertz."
+args   = [
+  { name = "frequency", type = "int", min = 50000, max = 2700000000 },
+]
+action = "sweep center {frequency}"
+
+[[command]]
+id     = "sweep.span"
+doc    = "Span of the continuous sweep, in hertz."
+args   = [
+  { name = "frequency", type = "int", min = 0, max = 2700000000 },
+]
+action = "sweep span {frequency}"
+
+[[command]]
+id     = "sweep.cw"
+doc    = "Measure at a single frequency, in hertz, instead of sweeping."
+args   = [
+  { name = "frequency", type = "int", min = 50000, max = 2700000000 },
+]
+action = "sweep cw {frequency}"
+
+[[command]]
+id      = "sweep.range"
+doc     = "The continuous sweep as the device reports it: start, stop and number of points."
+get     = "sweep?"
+
+[[command]]
+id     = "sweep.pause"
+doc    = "Stop the continuous sweep; the display keeps the last trace."
+action = "pause"
+
+[[command]]
+id     = "sweep.resume"
+doc    = "Restart the continuous sweep, for example after the sweep tool left it paused."
+action = "resume"
+
+[[command]]
+id      = "system.version"
+doc     = "Firmware version."
+get     = "version?"
+
+[[command]]
+id      = "system.info"
+doc     = "Board, firmware and build information."
+get     = "info?"

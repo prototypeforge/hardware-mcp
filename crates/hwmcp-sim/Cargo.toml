@@ -13,3 +13,6 @@ hwmcp-transport.workspace = true
 hwmcp-protocol.workspace = true
 async-trait.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }

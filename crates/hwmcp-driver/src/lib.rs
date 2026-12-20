@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use hwmcp_core::{DeviceClass, Error, Identity, Result, Waveform};
+use hwmcp_core::{DeviceClass, Error, Identity, Result, SParameter, Sweep, Waveform};
 use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -32,8 +32,30 @@ const BUILTIN: &[(&str, &str)] = &[
         "rigol/ds1000z.toml",
         include_str!("../../../drivers/rigol/ds1000z.toml"),
     ),
+    (
+        "nanovna/nanovna.toml",
+        include_str!("../../../drivers/nanovna/nanovna.toml"),
+    ),
+    (
+        "riden/rd6006.toml",
+        include_str!("../../../drivers/riden/rd6006.toml"),
+    ),
+    (
+        "riden/rd6012-18-24.toml",
+        include_str!("../../../drivers/riden/rd6012-18-24.toml"),
+    ),
+    (
+        "rigol/dg1000z.toml",
+        include_str!("../../../drivers/rigol/dg1000z.toml"),
+    ),
+    (
+        "rigol/dp800.toml",
+        include_str!("../../../drivers/rigol/dp800.toml"),
+    ),
     ("sim/dmm.toml", include_str!("../../../drivers/sim/dmm.toml")),
+    ("sim/psu.toml", include_str!("../../../drivers/sim/psu.toml")),
     ("sim/scope.toml", include_str!("../../../drivers/sim/scope.toml")),
+    ("sim/vna.toml", include_str!("../../../drivers/sim/vna.toml")),
 ];
 
 /// How much a driver can be trusted.
@@ -59,10 +81,55 @@ pub enum Coverage {
     Partial,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+/// The language the instrument speaks. It decides how templates are read:
+/// SCPI text, the Modbus register dialect (`REG? 10 x100`), or shell commands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Protocol {
     Scpi,
+    Modbus,
+    Shell,
+}
+
+/// How an instrument without `*IDN?` is identified. Each field is either a
+/// query in the driver's protocol (its header ends in `?`) or a fixed text.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Identify {
+    pub manufacturer: String,
+    pub model: String,
+    #[serde(default)]
+    pub serial: String,
+    #[serde(default)]
+    pub firmware: String,
+}
+
+impl Identify {
+    /// The fields in `*IDN?` order.
+    pub fn fields(&self) -> [&str; 4] {
+        [&self.manufacturer, &self.model, &self.serial, &self.firmware]
+    }
+}
+
+/// How a serial shell talks; see `hwmcp_protocol::shell`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shell {
+    /// What the device prints when it is ready for a command.
+    pub prompt: String,
+    /// What ends a command line.
+    #[serde(default = "carriage_return")]
+    pub terminator: String,
+    /// Whether the device repeats the command line before its output.
+    #[serde(default)]
+    pub echo: bool,
+    /// A one-line output with this ending means "unknown command".
+    #[serde(default)]
+    pub error_suffix: String,
+}
+
+fn carriage_return() -> String {
+    "\r".into()
 }
 
 #[derive(Debug, Deserialize)]
@@ -71,6 +138,8 @@ struct RawDescriptor {
     driver: RawMeta,
     #[serde(default, rename = "match")]
     matches: Vec<RawMatch>,
+    identify: Option<Identify>,
+    shell: Option<Shell>,
     #[serde(default)]
     topology: RawTopology,
     #[serde(default)]
@@ -126,6 +195,116 @@ struct RawCapabilities {
     measure: Vec<Measure>,
     waveform: Option<RawWaveform>,
     screenshot: Option<Screenshot>,
+    sweep: Option<RawSweep>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawSweep {
+    /// Query that runs one sweep; takes `{start}`, `{stop}` (hertz) and `{points}`.
+    query: String,
+    decoder: SweepDecoder,
+    /// The parameters the query returns, in order: `["S11", "S21"]`.
+    parameters: Vec<String>,
+    min_frequency: f64,
+    max_frequency: f64,
+    #[serde(default = "two")]
+    min_points: u32,
+    max_points: u32,
+    default_points: u32,
+    /// A sweep takes longer than an ordinary reply.
+    #[serde(default = "sweep_timeout")]
+    timeout_ms: u64,
+}
+
+fn two() -> u32 {
+    2
+}
+
+fn sweep_timeout() -> u64 {
+    20_000
+}
+
+/// How the text of a sweep becomes numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SweepDecoder {
+    /// One line per point: the frequency in hertz, then a real and an
+    /// imaginary part for each parameter, separated by spaces.
+    FrequencyPairs,
+}
+
+/// Frequency sweep capability of a network analyzer.
+#[derive(Debug)]
+pub struct SweepCapability {
+    query: Template,
+    pub decoder: SweepDecoder,
+    pub parameters: Vec<String>,
+    pub min_frequency: f64,
+    pub max_frequency: f64,
+    pub min_points: u32,
+    pub max_points: u32,
+    pub default_points: u32,
+    pub timeout: std::time::Duration,
+}
+
+impl SweepCapability {
+    /// The query for one sweep, after checking it against the instrument's range.
+    pub fn query(&self, start: f64, stop: f64, points: Option<u32>) -> Result<String> {
+        let points = points.unwrap_or(self.default_points);
+        let (low, high) = (self.min_frequency, self.max_frequency);
+        if !(start.is_finite() && stop.is_finite()) || start < low || stop > high || start >= stop {
+            return Err(Error::Unsupported(format!(
+                "a sweep needs {low} Hz <= start < stop <= {high} Hz, got {start} to {stop}"
+            )));
+        }
+        if !(self.min_points..=self.max_points).contains(&points) {
+            return Err(Error::Unsupported(format!(
+                "a sweep takes {} to {} points, got {points}",
+                self.min_points, self.max_points
+            )));
+        }
+        Ok(self.query.fill(&[
+            ("start".to_string(), format!("{}", start.round())),
+            ("stop".to_string(), format!("{}", stop.round())),
+            ("points".to_string(), points.to_string()),
+        ]))
+    }
+
+    pub fn decode(&self, text: &str) -> Result<Sweep> {
+        let SweepDecoder::FrequencyPairs = self.decoder;
+        let mut sweep = Sweep {
+            frequencies: Vec::new(),
+            parameters: self
+                .parameters
+                .iter()
+                .map(|name| SParameter {
+                    name: name.clone(),
+                    points: Vec::new(),
+                })
+                .collect(),
+        };
+        for line in text.lines().filter(|l| !l.trim().is_empty()) {
+            let fields: Vec<f64> = line
+                .split_whitespace()
+                .map(|f| f.parse().unwrap_or(f64::NAN))
+                .collect();
+            if fields.len() != 1 + 2 * self.parameters.len() || fields.iter().any(|f| !f.is_finite()) {
+                return Err(Error::Protocol(format!(
+                    "expected a frequency and {} complex values per line, got {line:?}",
+                    self.parameters.len()
+                )));
+            }
+            sweep.frequencies.push(fields[0]);
+            for (parameter, pair) in sweep.parameters.iter_mut().zip(fields[1..].chunks_exact(2)) {
+                parameter.points.push([pair[0], pair[1]]);
+            }
+        }
+        if sweep.frequencies.is_empty() {
+            return Err(Error::Protocol("the sweep returned no points".into()));
+        }
+        Ok(sweep)
+    }
 }
 
 /// One measurable quantity and the query that returns it. The query may
@@ -248,8 +427,12 @@ pub struct Driver {
     pub measures: Vec<Measure>,
     pub waveform: Option<WaveformCapture>,
     pub screenshot: Option<Screenshot>,
+    pub sweep: Option<SweepCapability>,
     pub commands: Vec<Command>,
     pub idn_examples: Vec<String>,
+    /// How to identify the instrument when it has no `*IDN?`.
+    pub identify: Option<Identify>,
+    pub shell: Option<Shell>,
     rules: Vec<IdnRule>,
 }
 
@@ -387,6 +570,96 @@ impl Driver {
             }
         }
 
+        let protocol = raw.driver.protocol;
+        if protocol != Protocol::Scpi && (waveform.is_some() || raw.capability.screenshot.is_some()) {
+            return Err(err(
+                "waveform and screenshot capabilities need binary blocks, which only SCPI has".into(),
+            ));
+        }
+        match (&raw.identify, protocol) {
+            (Some(_), Protocol::Scpi) => {
+                return Err(err("[identify] is for non-SCPI drivers; SCPI uses *IDN?".into()))
+            }
+            (None, Protocol::Modbus | Protocol::Shell) => {
+                return Err(err(
+                    "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
+                ))
+            }
+            (Some(identify), _) => {
+                if raw.driver.fallback {
+                    return Err(err("only a SCPI driver can be the fallback".into()));
+                }
+                if is_query(&identify.manufacturer) || identify.manufacturer.is_empty() {
+                    return Err(err("identify.manufacturer must be fixed text".into()));
+                }
+                if identify.model.is_empty() {
+                    return Err(err("identify.model is required".into()));
+                }
+                for field in identify.fields() {
+                    if field.contains(['{', '}', '\n', '\r']) {
+                        return Err(err(format!(
+                            "identify: {field:?} must be one line without placeholders"
+                        )));
+                    }
+                }
+            }
+            (None, Protocol::Scpi) => {}
+        }
+        let mut shell = raw.shell;
+        match (&mut shell, protocol) {
+            (Some(shell), Protocol::Shell) => {
+                // Accept the escape spelled out, as a TOML literal string ('\r') gives it.
+                shell.terminator = shell.terminator.replace("\\r", "\r").replace("\\n", "\n");
+                if shell.prompt.is_empty() || shell.terminator.is_empty() {
+                    return Err(err("[shell] needs a prompt and a terminator".into()));
+                }
+            }
+            (None, Protocol::Shell) => return Err(err("a shell driver needs a [shell] section".into())),
+            (Some(_), _) => return Err(err("[shell] is only for protocol = \"shell\"".into())),
+            (None, _) => {}
+        }
+        let sweep = match raw.capability.sweep {
+            None => None,
+            Some(s) => {
+                let query = Template::parse(&s.query).map_err(located)?;
+                let wanted: std::collections::BTreeSet<String> =
+                    ["start", "stop", "points"].map(String::from).into();
+                if !query.is_query() || *query.placeholders() != wanted {
+                    return Err(err(
+                        "capability.sweep.query must be a query using {start}, {stop} and {points}".into(),
+                    ));
+                }
+                let valid_name = |n: &String| {
+                    n.len() == 3 && n.starts_with('S') && n[1..].chars().all(|c| c.is_ascii_digit())
+                };
+                if s.parameters.is_empty() || !s.parameters.iter().all(valid_name) {
+                    return Err(err(
+                        "capability.sweep.parameters must list names like \"S11\", \"S21\"".into(),
+                    ));
+                }
+                let frequencies_ok = s.min_frequency > 0.0 && s.min_frequency < s.max_frequency;
+                let points_ok = s.min_points >= 2
+                    && s.min_points <= s.max_points
+                    && (s.min_points..=s.max_points).contains(&s.default_points);
+                if !frequencies_ok || !points_ok || s.timeout_ms == 0 {
+                    return Err(err(
+                        "capability.sweep: the frequency or point limits are inconsistent".into(),
+                    ));
+                }
+                Some(SweepCapability {
+                    query,
+                    decoder: s.decoder,
+                    parameters: s.parameters,
+                    min_frequency: s.min_frequency,
+                    max_frequency: s.max_frequency,
+                    min_points: s.min_points,
+                    max_points: s.max_points,
+                    default_points: s.default_points,
+                    timeout: std::time::Duration::from_millis(s.timeout_ms),
+                })
+            }
+        };
+
         let mut commands: Vec<Command> = Vec::new();
         for raw_command in raw.command {
             let command = Command::from_raw(raw_command, channels.as_ref()).map_err(located)?;
@@ -400,7 +673,7 @@ impl Driver {
             id: raw.driver.id,
             name: raw.driver.name,
             classes: raw.driver.class,
-            protocol: raw.driver.protocol,
+            protocol,
             status: raw.driver.status,
             coverage: raw.driver.coverage,
             notes: raw.driver.notes.trim().to_string(),
@@ -409,8 +682,11 @@ impl Driver {
             measures: raw.capability.measure,
             waveform,
             screenshot: raw.capability.screenshot,
+            sweep,
             commands,
             idn_examples: raw.driver.idn_examples,
+            identify: raw.identify,
+            shell,
             rules,
         };
         if driver.idn_examples.is_empty() && !driver.fallback {
@@ -425,8 +701,76 @@ impl Driver {
                     "idn_examples entry {example:?} is not matched by the [[match]] rules"
                 )));
             }
+            if let Some(identify) = &driver.identify {
+                if identify.manufacturer != identity.manufacturer {
+                    return Err(err(format!(
+                        "idn_examples entry {example:?} does not start with identify.manufacturer"
+                    )));
+                }
+            }
         }
         Ok(driver)
+    }
+
+    /// For a driver with an [identify] section: the queries an instrument
+    /// reporting `identity` would be asked, with its answers.
+    pub fn identify_script(&self, identity: &Identity) -> Vec<(String, String)> {
+        let Some(identify) = &self.identify else {
+            return Vec::new();
+        };
+        let answers = [
+            &identity.manufacturer,
+            &identity.model,
+            &identity.serial,
+            &identity.firmware,
+        ];
+        identify
+            .fields()
+            .into_iter()
+            .zip(answers)
+            .filter(|(field, _)| is_query(field))
+            .map(|(field, answer)| (field.to_string(), answer.clone()))
+            .collect()
+    }
+
+    /// Every protocol message the driver can produce, with sample values
+    /// filled in: what a lint needs to check templates against the protocol.
+    pub fn sample_messages(&self) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        if let Some(identify) = &self.identify {
+            for field in identify.fields().into_iter().filter(|f| is_query(f)) {
+                out.push(("identify".to_string(), field.to_string()));
+            }
+        }
+        let channel = self.channels.as_ref().map(|c| c.render(1)).unwrap_or_default();
+        for measure in &self.measures {
+            out.push((
+                format!("measure {}", measure.quantity),
+                measure.query.replace("{channel}", &channel),
+            ));
+        }
+        if let Some(sweep) = &self.sweep {
+            if let Ok(query) = sweep.query(sweep.min_frequency, sweep.max_frequency, None) {
+                out.push(("sweep".to_string(), query));
+            }
+        }
+        for command in &self.commands {
+            for template in [&command.set, &command.get, &command.action]
+                .into_iter()
+                .flatten()
+            {
+                let args: Map<String, Value> = command
+                    .args
+                    .iter()
+                    .filter(|a| template.placeholders().contains(&a.name))
+                    .map(|a| (a.name.clone(), a.spec.sample()))
+                    .collect();
+                if let Ok(plan) = command.plan(&args, self.channels.as_ref()) {
+                    out.push((format!("command {}", command.id), plan.message));
+                }
+            }
+        }
+        out
     }
 
     pub fn matches(&self, identity: &Identity) -> bool {
@@ -593,6 +937,7 @@ impl Driver {
         json!({
             "driver": self.id,
             "name": self.name,
+            "protocol": self.protocol,
             "status": self.status,
             "coverage": self.coverage,
             "notes": self.notes,
@@ -602,6 +947,13 @@ impl Driver {
                 "measure": measures,
                 "waveform_capture": self.waveform.is_some(),
                 "screenshot": self.screenshot.is_some(),
+                "sweep": self.sweep.as_ref().map(|s| json!({
+                    "parameters": s.parameters,
+                    "min_frequency_hz": s.min_frequency,
+                    "max_frequency_hz": s.max_frequency,
+                    "max_points": s.max_points,
+                    "default_points": s.default_points,
+                })),
             },
             "command_count": self.commands.len(),
             "command_groups": groups.into_iter().map(|(name, ids)| json!({ "group": name, "commands": ids })).collect::<Vec<_>>(),
@@ -660,6 +1012,20 @@ impl Registry {
         &self.drivers
     }
 
+    pub fn get(&self, id: &str) -> Option<Arc<Driver>> {
+        self.drivers.iter().find(|d| d.id == id).cloned()
+    }
+
+    /// The drivers for instruments speaking `protocol`, most recently added first.
+    pub fn speaking(&self, protocol: Protocol) -> Vec<Arc<Driver>> {
+        self.drivers
+            .iter()
+            .rev()
+            .filter(|d| d.protocol == protocol)
+            .cloned()
+            .collect()
+    }
+
     /// Find the driver for a device: a dedicated driver wins over the fallback.
     /// Among dedicated drivers the most recently added wins, so user-supplied
     /// descriptors take precedence over built-in ones.
@@ -667,7 +1033,7 @@ impl Registry {
         self.drivers
             .iter()
             .rev()
-            .find(|d| !d.fallback && d.matches(identity))
+            .find(|d| !d.fallback && d.protocol == Protocol::Scpi && d.matches(identity))
             .or_else(|| self.drivers.iter().rev().find(|d| d.fallback))
             .cloned()
     }

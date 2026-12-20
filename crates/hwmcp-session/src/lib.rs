@@ -4,7 +4,7 @@
 //! strictly one at a time, because instruments are sequential machines.
 //! Frontends (MCP, CLI, later a GUI) only talk to [`SessionManager`].
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
@@ -12,15 +12,21 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 
-use hwmcp_core::{DeviceClass, Error, Identity, Reading, Result, Waveform};
-use hwmcp_driver::{Driver, Operation, Plan, Registry, Status};
+use hwmcp_core::{DeviceClass, Error, Identity, Reading, Result, Sweep, Waveform};
+use hwmcp_driver::{Driver, Operation, Plan, Protocol, Registry, Status};
+use hwmcp_protocol::modbus::{Framing, ModbusClient, ModbusFacade};
 use hwmcp_protocol::scpi::{self, ScpiClient};
+use hwmcp_protocol::shell::{ShellFacade, ShellSettings};
 use hwmcp_sim::SimTransport;
-use hwmcp_transport::{Address, HislipTransport, SerialTransport, TcpTransport, Transport, Vxi11Transport};
+use hwmcp_transport::{
+    open_serial, open_tcp, Address, BoxStream, HislipTransport, SerialTransport, TcpTransport, Transport,
+    Vxi11Transport,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use tokio::sync::{mpsc, oneshot, Mutex};
 
+mod plugin;
 mod policy;
 pub mod transcript;
 
@@ -70,6 +76,8 @@ pub struct DeviceInfo {
     pub commands: usize,
     pub can_capture_waveform: bool,
     pub can_screenshot: bool,
+    /// Whether `sweep` works on this device (network analyzers).
+    pub can_sweep: bool,
     pub policy: PolicySummary,
 }
 
@@ -106,6 +114,12 @@ enum Request {
     Screenshot {
         reply: oneshot::Sender<Result<Vec<u8>>>,
     },
+    Sweep {
+        start: f64,
+        stop: f64,
+        points: Option<u32>,
+        reply: oneshot::Sender<Result<Sweep>>,
+    },
     Raw {
         command: String,
         reply: oneshot::Sender<Result<Option<String>>>,
@@ -126,6 +140,9 @@ impl Request {
             }
             Self::Capture { channel, .. } => json!({ "op": "capture", "channel": channel }),
             Self::Screenshot { .. } => json!({ "op": "screenshot" }),
+            Self::Sweep {
+                start, stop, points, ..
+            } => json!({ "op": "sweep", "start": start, "stop": stop, "points": points }),
             Self::Raw { command, .. } => json!({ "op": "raw", "command": command }),
         }
     }
@@ -194,6 +211,8 @@ pub struct SessionManager {
     sequence: AtomicU32,
     /// Honor the settle times commands declare. Off when replaying.
     settle: bool,
+    /// Bridge programs the operator configured, by the name used in `plugin://name`.
+    plugins: BTreeMap<String, Vec<String>>,
     sessions: Mutex<HashMap<String, Session>>,
 }
 
@@ -206,8 +225,32 @@ impl SessionManager {
             recording: None,
             sequence: AtomicU32::new(1),
             settle: true,
+            plugins: BTreeMap::new(),
             sessions: Mutex::default(),
         }
+    }
+
+    /// Make bridge programs available as `plugin://<name>`. Each is a command
+    /// line; the program speaks line-based SCPI on its standard input and
+    /// output and translates to whatever its instrument needs.
+    pub fn with_plugins(mut self, plugins: BTreeMap<String, Vec<String>>) -> Result<Self> {
+        for (name, command) in &plugins {
+            validate_alias(name).map_err(|_| {
+                Error::Unsupported(format!(
+                    "plugin name {name:?} must be 1-64 characters of letters, digits, '-', '_' or '.'"
+                ))
+            })?;
+            if command.first().is_none_or(|program| program.is_empty()) {
+                return Err(Error::Unsupported(format!("plugin {name:?} has no command")));
+            }
+        }
+        self.plugins = plugins;
+        Ok(self)
+    }
+
+    /// The names of the configured bridge programs.
+    pub fn plugins(&self) -> Vec<String> {
+        self.plugins.keys().cloned().collect()
     }
 
     /// Record every session to a transcript file in `dir`.
@@ -265,6 +308,7 @@ impl SessionManager {
             )));
         }
 
+        let mut known = None;
         let transport: Box<dyn Transport> = match &address {
             Address::Tcp { host, port } => Box::new(TcpTransport::connect(host, *port).await?),
             Address::Hislip {
@@ -281,11 +325,112 @@ impl SessionManager {
                 product,
                 serial,
             } => Box::new(hwmcp_transport::usb::open(*vendor, *product, serial.as_deref()).await?),
+            Address::Plugin { name } => {
+                let command = self.plugins.get(name).ok_or_else(|| {
+                    Error::NotFound(format!(
+                        "plugin {name:?}; plugins are defined by the operator in the configuration file \
+                         (configured: {})",
+                        if self.plugins.is_empty() {
+                            "none".to_string()
+                        } else {
+                            self.plugins().join(", ")
+                        }
+                    ))
+                })?;
+                Box::new(plugin::PluginTransport::spawn(name, command)?)
+            }
+            Address::Modbus { .. } | Address::ModbusTcp { .. } => {
+                let (stream, framing, unit): (BoxStream, _, _) = match &address {
+                    Address::Modbus { path, baud, unit } => {
+                        (Box::new(open_serial(path, *baud)?), Framing::Rtu, *unit)
+                    }
+                    Address::ModbusTcp { host, port, unit } => {
+                        (Box::new(open_tcp(host, *port).await?), Framing::Tcp, *unit)
+                    }
+                    _ => unreachable!("matched above"),
+                };
+                let (transport, found) = self.open_modbus(stream, framing, unit, &address).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "psu" => {
+                let (stream, unit) = (hwmcp_sim::psu::connect(), hwmcp_sim::psu::UNIT);
+                let (transport, found) = self.open_modbus(stream, Framing::Rtu, unit, &address).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Shell { .. } | Address::Sim { .. } if is_shell(&address) => {
+                let (transport, found) = self.open_shell(&address).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Shell { .. } => unreachable!("handled by the guard above"),
             Address::Sim { model } => Box::new(SimTransport::new(hwmcp_sim::create(model)?)),
         };
         let recorder = self.recorder(&address.to_string())?;
-        self.attach(&address.to_string(), transport, alias, recorder)
+        self.attach(&address.to_string(), transport, alias, recorder, known)
             .await
+    }
+
+    /// Wrap a Modbus line and find the driver whose identity registers answer as it expects.
+    async fn open_modbus(
+        &self,
+        stream: BoxStream,
+        framing: Framing,
+        unit: u8,
+        address: &Address,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let modbus = ModbusClient::new(stream, framing, unit)
+            .with_timeout(self.timeout.min(hwmcp_protocol::modbus::DEFAULT_TIMEOUT));
+        let mut client = ScpiClient::new(Box::new(ModbusFacade::new(modbus))).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Modbus) {
+            let identity = identify_as(&mut client, &driver).await.map_err(|e| match e {
+                Error::Timeout(_) => Error::Protocol(format!(
+                    "{address} did not answer Modbus requests as unit {unit}; check the wiring, \
+                     the baud rate and the unit address"
+                )),
+                other => other,
+            })?;
+            if let Some(identity) = identity {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver(format!(
+            "{address} answers Modbus, but no driver recognizes it; Modbus has no generic driver, \
+             so a descriptor for this device is needed"
+        )))
+    }
+
+    /// Open a serial shell with each shell driver's settings until one recognizes the device.
+    async fn open_shell(&self, address: &Address) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let mut last = None;
+        for driver in self.registry.speaking(Protocol::Shell) {
+            let Some(shell) = &driver.shell else { continue };
+            let stream: BoxStream = match address {
+                Address::Shell { path, baud } => Box::new(open_serial(path, *baud)?),
+                _ => hwmcp_sim::vna::connect(),
+            };
+            let settings = ShellSettings {
+                prompt: shell.prompt.clone(),
+                terminator: shell.terminator.clone(),
+                echo: shell.echo,
+                error_suffix: shell.error_suffix.clone(),
+            };
+            let facade = match ShellFacade::connect(stream, settings, self.timeout).await {
+                Ok(facade) => facade,
+                Err(e @ Error::Protocol(_)) => {
+                    last = Some(e);
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
+            let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(last
+            .unwrap_or_else(|| Error::Driver(format!("{address} has a shell, but no driver recognizes it"))))
     }
 
     /// Attach an already opened transport. `address` labels the device in listings.
@@ -300,7 +445,40 @@ impl SessionManager {
             validate_alias(alias)?;
         }
         let recorder = self.recorder(address)?;
-        self.attach(address, transport, alias, recorder).await
+        self.attach(address, transport, alias, recorder, None).await
+    }
+
+    /// Like [`connect_transport`](Self::connect_transport), for a transport
+    /// that speaks the protocol of the driver `driver_id` rather than SCPI:
+    /// the instrument is identified the way that driver describes.
+    pub async fn connect_transport_as(
+        &self,
+        address: &str,
+        transport: Box<dyn Transport>,
+        alias: Option<&str>,
+        driver_id: &str,
+    ) -> Result<DeviceInfo> {
+        if let Some(alias) = alias {
+            validate_alias(alias)?;
+        }
+        let driver = self
+            .registry
+            .get(driver_id)
+            .ok_or_else(|| Error::NotFound(format!("driver {driver_id:?}")))?;
+        let mut known = None;
+        let mut transport = transport;
+        if driver.identify.is_some() {
+            let mut client = ScpiClient::new(transport).with_timeout(self.timeout);
+            let identity = identify_as(&mut client, &driver).await?.ok_or_else(|| {
+                Error::Driver(format!(
+                    "{address} is not a device driver {driver_id:?} recognizes"
+                ))
+            })?;
+            transport = client.into_transport();
+            known = Some((driver, identity));
+        }
+        let recorder = self.recorder(address)?;
+        self.attach(address, transport, alias, recorder, known).await
     }
 
     async fn attach(
@@ -309,26 +487,41 @@ impl SessionManager {
         transport: Box<dyn Transport>,
         alias: Option<&str>,
         recorder: Option<Recorder>,
+        // The driver and identity, where they were established without `*IDN?`.
+        known: Option<(Arc<Driver>, Identity)>,
     ) -> Result<DeviceInfo> {
         let transport: Box<dyn Transport> = match &recorder {
             Some(recorder) => Box::new(Recording::new(transport, recorder.clone())),
             None => transport,
         };
         let mut client = ScpiClient::new(transport).with_timeout(self.timeout);
-        let identity = client.identify().await.map_err(|e| match e {
-            Error::Timeout(_) => Error::Protocol(format!(
-                "{address} did not answer *IDN?; it may not speak SCPI on this port"
-            )),
-            other => other,
-        })?;
-        let driver = self
-            .registry
-            .find(&identity)
-            .ok_or_else(|| Error::Driver("no driver matches and no fallback driver is loaded".into()))?;
+        let (driver, identity) = match known {
+            Some((driver, identity)) => {
+                // Identification happened before recording started; a replay
+                // takes the driver and identity from these header lines.
+                if let Some(recorder) = &recorder {
+                    recorder.comment("driver", &driver.id);
+                    recorder.comment("identity", &idn_text(&identity));
+                }
+                (driver, identity)
+            }
+            None => {
+                let identity = client.identify().await.map_err(|e| match e {
+                    Error::Timeout(_) => Error::Protocol(format!(
+                        "{address} did not answer *IDN?; it may not speak SCPI on this port"
+                    )),
+                    other => other,
+                })?;
+                let driver = self.registry.find(&identity).ok_or_else(|| {
+                    Error::Driver("no driver matches and no fallback driver is loaded".into())
+                })?;
+                if let Some(recorder) = &recorder {
+                    recorder.comment("driver", &driver.id);
+                }
+                (driver, identity)
+            }
+        };
         let policy = self.policy.for_device(address, &identity, &driver)?;
-        if let Some(recorder) = &recorder {
-            recorder.comment("driver", &driver.id);
-        }
 
         let mut sessions = self.sessions.lock().await;
         let alias = match alias {
@@ -351,6 +544,7 @@ impl SessionManager {
             commands: driver.commands.len(),
             can_capture_waveform: driver.waveform.is_some(),
             can_screenshot: driver.screenshot.is_some(),
+            can_sweep: driver.sweep.is_some(),
             policy: PolicySummary {
                 raw: policy.raw,
                 actuate: policy.actuate,
@@ -571,6 +765,21 @@ impl SessionManager {
             .await
     }
 
+    /// Run one frequency sweep on a network analyzer. `points` defaults to
+    /// what the driver suggests.
+    pub async fn sweep(&self, alias: &str, start: f64, stop: f64, points: Option<u32>) -> Result<Sweep> {
+        let driver = self.driver(alias).await?;
+        // Fail on an unsupported device or range before queueing work.
+        sweep_capability(&driver)?.query(start, stop, points)?;
+        self.request(alias, |reply| Request::Sweep {
+            start,
+            stop,
+            points,
+            reply,
+        })
+        .await
+    }
+
     /// Grab the instrument's display as an image file (usually PNG or BMP).
     pub async fn screenshot(&self, alias: &str) -> Result<Vec<u8>> {
         let driver = self.driver(alias).await?;
@@ -686,12 +895,25 @@ pub async fn replay(registry: Registry, transcript: &Transcript) -> Result<Repla
         .map_or("replay://transcript", String::as_str);
     let sink = SharedBuffer::default();
     let recorder = Recorder::new(Box::new(sink.clone()), &[]);
+    // Sessions with instruments that have no *IDN? name their driver and identity up front.
+    let known = match (transcript.header.get("driver"), transcript.header.get("identity")) {
+        (Some(id), Some(identity)) => {
+            let driver = manager.registry.get(id).ok_or_else(|| {
+                Error::Driver(format!(
+                    "the transcript was recorded with driver {id:?}, which is not loaded"
+                ))
+            })?;
+            Some((driver, Identity::parse_idn(identity)?))
+        }
+        _ => None,
+    };
     let info = manager
         .attach(
             address,
             Box::new(Replay::new(transcript)),
             Some("replay"),
             Some(recorder),
+            known,
         )
         .await?;
 
@@ -717,6 +939,13 @@ pub async fn replay(registry: Registry, transcript: &Transcript) -> Result<Repla
             }
             Some("screenshot") => {
                 let _ = manager.screenshot("replay").await;
+            }
+            Some("sweep") => {
+                let frequency = |key: &str| op[key].as_f64().unwrap_or(f64::NAN);
+                let points = op["points"].as_u64().map(|p| p as u32);
+                let _ = manager
+                    .sweep("replay", frequency("start"), frequency("stop"), points)
+                    .await;
             }
             Some("raw") => {
                 let _ = manager.raw("replay", &text(op, "command")).await;
@@ -778,6 +1007,65 @@ impl std::io::Write for SharedBuffer {
     fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
     }
+}
+
+/// An identity in `*IDN?` form.
+fn idn_text(identity: &Identity) -> String {
+    format!(
+        "{},{},{},{}",
+        identity.manufacturer, identity.model, identity.serial, identity.firmware
+    )
+}
+
+/// Whether an address leads to a serial shell rather than a message transport.
+fn is_shell(address: &Address) -> bool {
+    match address {
+        Address::Shell { .. } => true,
+        Address::Sim { model } => model == "vna",
+        _ => false,
+    }
+}
+
+fn sweep_capability(driver: &Driver) -> Result<&hwmcp_driver::SweepCapability> {
+    driver.sweep.as_ref().ok_or_else(|| {
+        Error::Unsupported(format!(
+            "driver {:?} cannot sweep; sweeps are for network analyzers",
+            driver.id
+        ))
+    })
+}
+
+/// Ask an instrument the questions a driver's [identify] section lists.
+/// `Ok(None)` means it answered, but not as a device this driver is for.
+async fn identify_as(client: &mut ScpiClient, driver: &Driver) -> Result<Option<Identity>> {
+    let Some(identify) = &driver.identify else {
+        return Ok(None);
+    };
+    let mut fields = Vec::new();
+    for field in identify.fields() {
+        if !scpi::is_query(field) {
+            fields.push(field.to_string());
+            continue;
+        }
+        match client.query(field).await {
+            Ok(answer) => fields.push(answer.lines().next().unwrap_or_default().trim().to_string()),
+            Err(Error::Timeout(ms)) => {
+                // Silence with a queued error is a refusal: a register this device does not have.
+                return match client.drain_errors().await?.is_empty() {
+                    true => Err(Error::Timeout(ms)),
+                    false => Ok(None),
+                };
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    let identity = Identity {
+        manufacturer: fields[0].clone(),
+        model: fields[1].clone(),
+        serial: fields[2].clone(),
+        firmware: fields[3].clone(),
+    };
+    Ok(driver.matches(&identity).then_some(identity))
 }
 
 fn validate_alias(alias: &str) -> Result<()> {
@@ -890,6 +1178,20 @@ async fn run_actor(
                 let result = screenshot(&mut client, &driver, block_timeout).await;
                 finish(&recorder, reply, result, |image| json!({ "bytes": image.len() }));
             }
+            Request::Sweep {
+                start,
+                stop,
+                points,
+                reply,
+            } => {
+                let result = sweep(&mut client, &driver, start, stop, points).await;
+                finish(&recorder, reply, result, |s| {
+                    json!({
+                        "points": s.frequencies.len(),
+                        "parameters": s.parameters.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
+                    })
+                });
+            }
             Request::Raw { command, reply } => {
                 let result = raw(&mut client, &command).await;
                 finish(&recorder, reply, result, |r| json!(r));
@@ -944,6 +1246,20 @@ async fn screenshot(client: &mut ScpiClient, driver: &Driver, timeout: Duration)
         .ok_or_else(|| Error::Unsupported("no screenshot capability".into()))?;
     let image = client.query_block(&capability.query, timeout).await;
     explain_timeout(client, image).await
+}
+
+async fn sweep(
+    client: &mut ScpiClient,
+    driver: &Driver,
+    start: f64,
+    stop: f64,
+    points: Option<u32>,
+) -> Result<Sweep> {
+    let capability = sweep_capability(driver)?;
+    let query = capability.query(start, stop, points)?;
+    let text = client.query_within(&query, capability.timeout).await;
+    let text = explain_timeout(client, text).await?;
+    capability.decode(&text)
 }
 
 async fn raw(client: &mut ScpiClient, command: &str) -> Result<Option<String>> {

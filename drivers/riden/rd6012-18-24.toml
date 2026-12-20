@@ -1,0 +1,145 @@
+# Riden RD6012 / RD6018 / RD6024 bench power supply, over the Modbus RTU interface on its USB port (or the WiFi module's
+# serial bridge). Templates use the register dialect; see docs/DRIVERS.md.
+[driver]
+id       = "riden.rd6012_18_24"
+name     = "Riden RD6012 / RD6018 / RD6024 bench power supply"
+class    = ["power_supply"]
+protocol = "modbus"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["Riden,RD6018,34567,1.38", "Riden,RD6012,100,1.3", "Riden,RD6024,7,1.4"]
+notes = """
+Written from the register maps of two open-source projects (Baldanos/rd6006 and
+ShayBox/Riden) and a vendor Modbus document; never run against the hardware.
+Default link: 115200 baud, unit address 1 (both can be changed on the device).
+The upper limits of the voltage and current arguments follow the model names
+and were not checked against a datasheet; the supply's own limits also apply,
+and how it answers a value above them is not known.
+Sources disagree on whether power is one register or two; reading 12 and 13 as
+one 32-bit value covers both.
+Not mapped: battery charging values, the clock, calibration, and the stored
+presets' contents.
+One driver for three models: the current limit argument accepts up to 24 A, more than an
+RD6012 or RD6018 can deliver. The RD6012P uses different scaling and is not covered.
+"""
+
+# There is no *IDN?: the identity is read from registers 0 to 3.
+[identify]
+manufacturer = "Riden"
+model        = "REG? 0 map=RD6012:60120,RD6012:60121,RD6012:60122,RD6012:60123,RD6012:60124,RD6018:60180,RD6018:60181,RD6018:60182,RD6018:60183,RD6018:60184,RD6018:60185,RD6018:60186,RD6018:60187,RD6018:60188,RD6018:60189,RD6024:60241,RD6024:60242,RD6024:60243,RD6024:60244,RD6024:60245,RD6024:60246,RD6024:60247,RD6024:60248,RD6024:60249"
+serial       = "REG? 1 u32"
+firmware     = "REG? 3 x100"
+
+[[match]]
+idn = { manufacturer = "Riden", model = "RD6012|RD6018|RD6024" }
+
+[[capability.measure]]
+quantity = "voltage_dc"
+unit     = "V"
+query    = "REG? 10 x100"
+doc      = "Voltage at the output terminals."
+
+[[capability.measure]]
+quantity = "current_dc"
+unit     = "A"
+query    = "REG? 11 x100"
+doc      = "Current delivered to the load."
+
+[[capability.measure]]
+quantity = "power"
+unit     = "W"
+query    = "REG? 12 u32 x100"
+doc      = "Power delivered to the load."
+
+[[capability.measure]]
+quantity = "input_voltage"
+unit     = "V"
+query    = "REG? 14 x100"
+doc      = "Voltage of the supply feeding the module."
+
+[[command]]
+id     = "output.voltage"
+doc    = "Output voltage setpoint. Takes effect at once if the output is on."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "V", min = 0, max = 60 },
+]
+set    = "REG 8 x100 {value}"
+get    = "REG? 8 x100"
+
+[[command]]
+id     = "output.current_limit"
+doc    = "Current limit setpoint. The supply switches to constant current when the load reaches it."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "A", min = 0, max = 24 },
+]
+set    = "REG 9 x100 {value}"
+get    = "REG? 9 x100"
+
+[[command]]
+id     = "output.enabled"
+doc    = "Switch the output on or off. Switching it on energizes whatever is connected."
+safety = "actuate"
+args   = [
+  { name = "state", type = "bool" },
+]
+set    = "REG 18 {state}"
+get    = "REG? 18"
+
+[[command]]
+id      = "output.mode"
+doc     = "Whether the supply is regulating voltage (cv) or limiting current (cc)."
+get     = "REG? 17 map=CV:0,CC:1"
+returns = { type = "enum", values = ["CV", "CC"] }
+
+[[command]]
+id     = "protection.over_voltage"
+doc    = "Over-voltage protection level: the output switches off when the output voltage exceeds it."
+args   = [
+  { name = "value", type = "quantity", unit = "V", min = 0, max = 62 },
+]
+set    = "REG 82 x100 {value}"
+get    = "REG? 82 x100"
+
+[[command]]
+id     = "protection.over_current"
+doc    = "Over-current protection level: the output switches off when the output current exceeds it."
+args   = [
+  { name = "value", type = "quantity", unit = "A", min = 0, max = 24.2 },
+]
+set    = "REG 83 x100 {value}"
+get    = "REG? 83 x100"
+
+[[command]]
+id      = "protection.tripped"
+doc     = "Which protection switched the output off, if any."
+get     = "REG? 16 map=NONE:0,OVP:1,OCP:2"
+returns = { type = "enum", values = ["NONE", "OVP", "OCP"] }
+
+[[command]]
+id     = "memory.recall"
+doc    = "Load a stored preset (voltage, current and protection levels). Changes the output if it is on."
+safety = "actuate"
+args   = [
+  { name = "slot", type = "int", min = 0, max = 9 },
+]
+action = "REG 19 {slot}"
+
+[[command]]
+id     = "panel.locked"
+doc    = "Lock the front panel keys."
+args   = [
+  { name = "state", type = "bool" },
+]
+set    = "REG 15 {state}"
+get    = "REG? 15"
+
+[[command]]
+id     = "panel.backlight"
+doc    = "Display brightness, 0 (dim) to 5 (bright)."
+args   = [
+  { name = "level", type = "int", min = 0, max = 5 },
+]
+set    = "REG 72 {level}"
+get    = "REG? 72"

@@ -13,6 +13,7 @@ use hwmcp_session::{ActuatePolicy, Policy, RawPolicy, SessionManager};
 use rmcp::ServiceExt;
 use serde::Deserialize;
 
+mod lint;
 mod mcp;
 
 /// The operator's configuration file.
@@ -24,6 +25,20 @@ struct Config {
     /// Instruments to connect when the server starts.
     #[serde(default)]
     connect: Vec<Connect>,
+    /// Bridge programs, reachable as `plugin://<name>`.
+    #[serde(default)]
+    plugin: Vec<Plugin>,
+}
+
+/// A program that presents an instrument as line-based SCPI on its standard
+/// input and output. Only this file can define one: a model can connect to a
+/// plugin by name but cannot choose what is run.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Plugin {
+    name: String,
+    /// The program and its arguments; no shell is involved.
+    command: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -42,6 +57,15 @@ impl Config {
             .policy
             .validate()
             .map_err(|e| format!("{}: {e}", path.display()))?;
+        for (i, plugin) in config.plugin.iter().enumerate() {
+            if config.plugin[..i].iter().any(|other| other.name == plugin.name) {
+                return Err(format!(
+                    "{}: plugin {:?} is defined twice",
+                    path.display(),
+                    plugin.name
+                ));
+            }
+        }
         Ok(config)
     }
 }
@@ -97,12 +121,46 @@ enum Command {
         #[arg(long, default_value_t = 2.0, value_name = "SECONDS")]
         wait: f64,
     },
+    /// Tools for writing drivers.
+    Driver {
+        #[command(subcommand)]
+        action: DriverAction,
+    },
     /// Replay recorded session transcripts against the driver library, without hardware.
     /// Fails if a driver would now send different messages or reach different results.
     Replay {
         /// Transcript files, or directories to search for `*.session` files.
         #[arg(required = true, value_name = "PATH")]
         paths: Vec<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum DriverAction {
+    /// Check driver descriptors: that they load, that every template fits the driver's
+    /// protocol, and for habits that make a driver unsafe or hard to trust.
+    Lint {
+        /// Descriptor files, or directories to search for `*.toml`. Without any, the whole
+        /// library (built-in and `--drivers`) is checked.
+        #[arg(value_name = "PATH")]
+        paths: Vec<PathBuf>,
+        /// Fail on warnings too.
+        #[arg(long)]
+        strict: bool,
+    },
+    /// Show how much of each driver is exercised by recorded sessions, and optionally how
+    /// much of an instrument's command list a driver maps.
+    Coverage {
+        /// Directories with `*.session` transcripts.
+        #[arg(long, value_name = "DIR")]
+        sessions: Vec<PathBuf>,
+        /// Show one driver in detail, listing the commands no session exercises.
+        #[arg(long, value_name = "ID")]
+        driver: Option<String>,
+        /// With `--driver`: a text file listing the instrument's SCPI commands, one per line,
+        /// in the manual's notation (`:SOURce[<n>]:VOLTage`). Lists the ones the driver lacks.
+        #[arg(long, value_name = "FILE", requires = "driver")]
+        reference: Option<PathBuf>,
     },
 }
 
@@ -172,8 +230,9 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                     .map(|c| format!("{c:?}").to_lowercase())
                     .collect();
                 println!(
-                    "{:<22} {:<10} {:<14} {}",
+                    "{:<22} {:<7} {:<10} {:<17} {}",
                     d.id,
+                    format!("{:?}", d.protocol).to_lowercase(),
                     format!("{:?}", d.status).to_lowercase(),
                     classes.join(","),
                     d.name
@@ -199,6 +258,58 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             }
             for problem in &report.problems {
                 eprintln!("hardware-mcp: {problem}");
+            }
+        }
+        Command::Driver {
+            action: DriverAction::Lint { paths, strict },
+        } => {
+            let report = if paths.is_empty() {
+                lint::lint_registry(&registry)
+            } else {
+                lint::lint_paths(&paths)?
+            };
+            print!("{}", report.text());
+            let (errors, warnings) = report.counts();
+            if errors > 0 || (strict && warnings > 0) {
+                return Err(format!("{errors} error(s), {warnings} warning(s)").into());
+            }
+        }
+        Command::Driver {
+            action:
+                DriverAction::Coverage {
+                    sessions,
+                    driver,
+                    reference,
+                },
+        } => {
+            let mut files = Vec::new();
+            for path in &sessions {
+                transcripts(path, &mut files).map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+            let mut usage = lint::Usage::default();
+            for file in &files {
+                let transcript = Transcript::load(file)?;
+                // Replaying is how a transcript's driver is established.
+                match hwmcp_session::replay(registry.clone(), &transcript).await {
+                    Ok(report) => usage.add(&report.driver, &transcript),
+                    Err(e) => eprintln!("hardware-mcp: skipping {}: {e}", file.display()),
+                }
+            }
+            match driver {
+                None => print!("{}", lint::coverage_table(&registry, &usage)),
+                Some(id) => {
+                    let driver = registry
+                        .get(&id)
+                        .ok_or_else(|| format!("no driver {id:?}; `hardware-mcp drivers` lists them"))?;
+                    let reference = match &reference {
+                        Some(path) => Some(
+                            std::fs::read_to_string(path)
+                                .map_err(|e| format!("cannot read {}: {e}", path.display()))?,
+                        ),
+                        None => None,
+                    };
+                    print!("{}", lint::coverage_detail(&driver, &usage, reference.as_deref()));
+                }
             }
         }
         Command::Replay { paths } => {
@@ -268,7 +379,15 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                     ActuateArg::Allow => ActuatePolicy::Allow,
                 };
             }
-            let mut manager = SessionManager::new(registry, policy);
+            let plugins = config
+                .plugin
+                .into_iter()
+                .map(|p| (p.name, p.command))
+                .collect::<std::collections::BTreeMap<_, _>>();
+            let mut manager = SessionManager::new(registry, policy).with_plugins(plugins)?;
+            for name in manager.plugins() {
+                eprintln!("hardware-mcp: plugin {name:?} available as plugin://{name}");
+            }
             if let Some(dir) = &record {
                 manager = manager.with_recording(dir);
                 eprintln!("hardware-mcp: recording sessions to {}", dir.display());

@@ -94,8 +94,38 @@ The SCPI codec handles IEEE 488.2 concerns once for all drivers: command composi
 (NR1/NR2/NR3 numerics, strings, booleans, enumerations), definite and indefinite length **block data** for
 waveforms and screenshots, `*OPC?` / `*WAI` synchronization, status byte and `SYST:ERR?` queue draining.
 
-Other protocols (Modbus RTU/TCP, line-oriented serial shells, vendor binary frames) implement the same
-internal interface: "execute this operation with these typed arguments, return typed values".
+### Protocols other than SCPI
+
+Instruments that do not speak SCPI are attached through **adapters that present them as a message
+transport**. An adapter owns the raw byte stream and implements the same `Transport` trait as a TCP
+socket, so everything above it (the command model, policy, the device actor, transcripts, snapshot and
+restore, the conformance suite) is shared and unchanged. What differs is the text in a descriptor's
+templates:
+
+- **Modbus** (RTU with CRC-16 on a serial line, or TCP with an MBAP header). Templates use a register
+  dialect: `REG? <address> [u16|i16|u32|i32] [x<scale>] [map=NAME:value,...]` reads holding registers,
+  `IREG?` input registers, and `REG <address> ... <value>` writes (`ON` / `OFF` are 1 / 0). The adapter
+  converts between register words and scaled decimal text, so a driver author writes `REG 8 x100 {value}`
+  and never handles fixed point.
+- **Serial shells** (NanoVNA and similar): a template whose first word ends in `?` is a query, sent
+  without the `?`, whose output up to the next prompt is the reply. Anything a non-query command prints
+  is treated as its error message, since such shells are silent on success.
+
+Both adapters answer `SYSTem:ERRor?` from a queue of their own. A Modbus exception, a value that does not
+fit a register, a shell's "unknown command" reply all surface exactly like a SCPI instrument error, which
+is what lets the actor's "write, then read the error queue" discipline work for every protocol.
+
+The trade-off is deliberate: the alternative, a typed operation interface per protocol, would have
+multiplied the policy, recording and test machinery by the number of protocols. The cost is that binary
+block data (waveforms, screenshots) is only available over SCPI.
+
+**Bridge plugins** cover everything else. The operator configures a program (`[[plugin]]` in the config
+file); when a session connects to `plugin://name` the server starts it and speaks line-based SCPI with it
+over its standard input and output. The program translates to whatever its instrument needs: a vendor
+library, a binary protocol, an HTTP API. Because only the configuration file can name a program, a model
+can use a plugin but cannot choose what is executed. This settles the plugin question for out-of-tree
+drivers without dynamic loading: a plugin is a process, written in any language, sandboxed by the
+operating system rather than by this project.
 
 ## Drivers
 
@@ -137,13 +167,15 @@ the spirit of the IVI instrument classes:
 | `spectrum_analyzer` | center/span, RBW/VBW, markers, trace capture |
 | `electronic_load` | mode (CC/CV/CR/CP), level, input state |
 
-The portable tools (`measure`, `capture`, `screenshot`) are implemented once per class against these
+The portable tools (`measure`, `capture`, `sweep`, `screenshot`) are implemented once per class against these
 capabilities. A device may belong to several classes (a scope with a built-in generator).
 
 ### Descriptor versus code
 
-- **Descriptor (TOML)**: the default, and the only kind implemented so far. Vendor-specific waveform
-  scaling is handled by named decoders in Rust (`decoder = "rigol"`), selected from the descriptor.
+- **Descriptor (TOML)**: the default, and the only in-process kind implemented so far. Vendor-specific
+  waveform scaling and sweep formats are handled by named decoders in Rust (`decoder = "rigol"`,
+  `decoder = "frequency_pairs"`), selected from the descriptor. Instruments that need real logic can be
+  attached today through a bridge plugin (see Protocols).
    Covers any device whose functions map to request/response templates.
   Easy to review, easy to contribute, and can be drafted from a programming manual and then verified.
 - **Rust driver**: implements the same `Driver` trait directly. For devices needing real logic:
@@ -158,22 +190,37 @@ manufacturer and model, optional firmware range), USB VID/PID, or a protocol-spe
 specific match wins. If nothing matches but the device answers `*IDN?`, the **generic SCPI driver** attaches:
 IEEE 488.2 common commands plus raw access, so an unsupported instrument is still usable.
 
+Instruments without `*IDN?` are identified by their driver: an `[identify]` section gives a fixed
+manufacturer and, for model, serial and firmware, either fixed text or a query in the driver's protocol
+(`REG? 0 map=RD6006:60062`, `version?`). On connect, each driver for the address's protocol asks its
+questions; the first whose answers satisfy its own `match` rules is attached. A refusal (a Modbus
+exception) means "not this driver"; silence means nobody is there, and is reported as such. There is no
+generic driver for these protocols: a Modbus device nobody has described cannot be used safely.
+An instrument is only ever matched against drivers for the protocol of the address it was connected by.
+
 ### Completeness and quality
 
 "Complete" is a property of each driver, so it is made measurable:
 
 - each descriptor declares a `status` (verified, untested, simulated), a `coverage` level and notes on
   what is not mapped,
-- each descriptor lists sample `*IDN?` responses that the loader and the tests check,
+- each descriptor lists sample identities that the loader and the tests check,
 - the loader validates ids, types, units, ranges and templates; a conformance suite then runs every
   measurement, every command in every form and every capture sequence against a scripted instrument and
-  compares the exact messages sent (a standalone `hardware-mcp driver lint` command is planned),
+  compares the exact messages sent,
+- `hardware-mcp driver lint` checks descriptors outside the test suite: that every template fits the
+  protocol (for Modbus, that it parses as the register dialect) and for unsafe habits, such as an output
+  switch classed `configure` or an energizing command without limits,
+- `hardware-mcp driver coverage` reports, per driver, how many commands and measurements recorded
+  sessions exercise, and compares a driver against a list of the instrument's commands taken from its
+  manual, by SCPI header in short form,
 - **record / replay**: a session is recorded as a transcript holding each operation asked for, every
   message exchanged and each outcome. Replaying re-runs the operations against the recorded replies
   through a strict replay transport and records again; any difference from the original (a changed
   message, a changed result) is a failure. Transcripts stored in `drivers/<vendor>/sessions/` are replayed
   by the test suite, so drivers stay verified without hardware in the loop. Today only the simulators have
-  transcripts.
+  transcripts. For instruments without `*IDN?` the transcript's header names the driver and identity,
+  because identification happens before recording starts.
 
 ## Sessions and concurrency
 
@@ -194,7 +241,7 @@ with a command queue:
   breadth is reached through `search_commands` → `invoke`, not through hundreds of tool definitions.
 - **Tool annotations**: `readOnlyHint` / `destructiveHint` are set from the safety class so clients can
   apply their own approval rules.
-- **Resources**: the device list (`hwmcp://devices`) and every saved capture, screenshot and settings
+- **Resources**: the device list (`hwmcp://devices`) and every saved capture, sweep, screenshot and settings
   snapshot (`hwmcp://data/<file>`). Only plain file names inside the data directory are served. The
   rendered documentation of a driver as a resource is planned.
 - **Elicitation**: used where the policy says `confirm`. The question names the instrument and the exact
@@ -262,7 +309,10 @@ get / set pair (or that need a particular order beyond the descriptor's) are out
 
 `hwmcp-sim` provides simulated instruments behind the normal transport trait: a DMM with ranges and
 overload, and a two-channel scope with settings, measurements, synthetic waveforms and a rendered screen
-(a PSU with a load model is planned). A scripted instrument with canned replies backs the driver
+. Two more exist to exercise the non-SCPI paths on the wire rather than in
+the abstract: a power supply that is a real Modbus RTU slave (also served as Modbus TCP) with a resistive
+load, constant-current limiting and protection trips, and a network analyzer with a NanoVNA-style shell
+that measures a band-pass filter. A scripted instrument with canned replies backs the driver
 conformance tests. They make the project usable and testable with no
 hardware, back the examples in the docs, and give CI an end-to-end path through every layer. The
 simulators can also be served over raw TCP, HiSLIP and VXI-11, with deliberately small message sizes so
@@ -281,10 +331,12 @@ The GUI is not built now, but three decisions keep the door open:
 
 - **Descriptor format**: TOML is proposed for readability; very large command sets (500+ commands) may
   read better split across files per subsystem, or generated from a more compact form.
-- **Plugin mechanism** for out-of-tree Rust drivers: compile-time features, dynamic libraries, or WASM
-  components. WASM is the most attractive for sandboxing, but adds complexity; decision deferred to M3.
-- **VXI-11 and HiSLIP** in pure Rust: the available ecosystem needs evaluation; both may have to be
-  implemented in this project.
+- **In-process plugins.** Out-of-tree drivers are bridge programs today. Whether in-process plugins
+  (WASM components) are worth their complexity depends on whether process bridges turn out too slow or
+  too awkward for block data; no evidence yet.
+- **Class tools for sources.** Power supplies and generators are driven through their device commands.
+  A portable `set_output`-style tool would be more convenient but must not weaken the policy, which works
+  per command and per argument.
 - **Dynamic tools**: whether to additionally register per-class tools at connect time
   (`tools/list_changed`) once client support is uniform enough.
 - **Multi-instrument procedures** (sweep a PSU while logging a DMM): leave to the model's own sequencing,
