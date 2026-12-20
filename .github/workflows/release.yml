@@ -15,6 +15,131 @@ on:
   workflow_dispatch:
     inputs:
       publish:
+        description: Publish a GitHub release for the version in Cargo.toml
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Decide whether this run publishes, and under which tag; then open a draft
+  # release so each build can attach its archive.
+  draft:
+    name: Open the draft release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Work out the release tag
+        id: plan
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tag=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag=$GITHUB_REF_NAME
+            [[ "$tag" == "v$version" ]] || {
+              echo "tag $tag does not match Cargo.toml version $version" >&2
+              exit 1
+            }
+          elif [[ "$PUBLISH" == "true" ]]; then
+            tag="v$version"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release tag: ${tag:-none, build only}"
+      - name: Create the draft
+        if: steps.plan.outputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        # A version with a suffix (v0.1.0-alpha.1) is marked as a pre-release.
+        # The tag, if it does not exist yet, is created at this commit on publishing.
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists" >&2
+            exit 1
+          fi
+          flags=()
+          [[ "$TAG" == *-* ]] && flags+=(--prerelease)
+          gh release create "$TAG" --draft --title "$TAG" --target "$GITHUB_SHA" --generate-notes "${flags[@]}"
+
+  build:
+    name: ${{ matrix.name }}
+    needs: draft
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86-64
+            target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          - name: Raspberry Pi 64-bit (aarch64)
+            target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+            qemu: qemu-aarch64
+          - name: Raspberry Pi 32-bit (ARMv7)
+            target: armv7-unknown-linux-musleabihf
+            os: ubuntu-latest
+            qemu: qemu-arm
+          - name: macOS Apple silicon
+            target: aarch64-apple-darwin
+            os: macos-latest
+          - name: macOS Intel
+            target: x86_64-apple-darwin
+            os: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Build and package
+        run: scripts/package.sh ${{ matrix.target }}
+      # Prove the binary starts on its architecture: natively where the runner
+      # can, under emulation for the ARM Linux builds, under Rosetta for Intel macOS.
+      - name: Install the emulator
+        if: matrix.qemu
+        run: sudo apt-get update && sudo apt-get install -y qemu-user
+      - name: Run the binary
+        run: |
+          bin=target/${{ matrix.target }}/release/hardware-mcp
+          file "$bin"
+          ${{ matrix.qemu }} "$bin" --version
+          ${{ matrix.qemu }} "$bin" drivers
+      # A build that is being published goes straight onto the release, so publishing never
+      # depends on the account's artifact storage.
+      - name: Attach to the release
+        if: needs.draft.outputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: gh release upload "$TAG" dist/* --clobber
+      # A build that is not published keeps its archive with the run for a few days.
+      # The build has already been proven by the steps above, so a full
+      # artifact store does not fail it.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !needs.draft.outputs.tag }}
+        continue-on-error: true
+        with:
+          name: hardware-mcp-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 5
+
+  publish:
     name: Publish the release
     # Only when every platform built: a release never goes out with a platform missing.
     needs: [draft, build]
