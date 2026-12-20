@@ -1,6 +1,7 @@
 //! Protocol codecs: SCPI / IEEE 488.2 text messaging, and adapters that let
 //! Modbus and serial-shell instruments be driven through the same model.
 
+pub mod bpio;
 pub mod modbus;
 pub mod nanovna2;
 pub mod scpi;
