@@ -11,3 +11,6 @@ repository.workspace = true
 hwmcp-core.workspace = true
 async-trait.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

@@ -61,6 +61,10 @@ struct RawMeta {
     status: Status,
     #[serde(default)]
     fallback: bool,
+    /// Sample `*IDN?` responses this driver must claim. They make the descriptor
+    /// self-testing: the loader checks them and the test suite replays them.
+    #[serde(default)]
+    idn_examples: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -110,6 +114,7 @@ pub struct Driver {
     pub status: Status,
     pub fallback: bool,
     pub measures: Vec<Measure>,
+    pub idn_examples: Vec<String>,
     rules: Vec<IdnRule>,
 }
 
@@ -168,7 +173,7 @@ impl Driver {
             }
         }
 
-        Ok(Self {
+        let driver = Self {
             id: raw.driver.id,
             name: raw.driver.name,
             classes: raw.driver.class,
@@ -176,8 +181,23 @@ impl Driver {
             status: raw.driver.status,
             fallback: raw.driver.fallback,
             measures: raw.capability.measure,
+            idn_examples: raw.driver.idn_examples,
             rules,
-        })
+        };
+        if driver.idn_examples.is_empty() && !driver.fallback {
+            return Err(err(
+                "a non-fallback driver needs at least one driver.idn_examples entry".into(),
+            ));
+        }
+        for example in &driver.idn_examples {
+            let identity = Identity::parse_idn(example).map_err(|e| err(e.to_string()))?;
+            if !driver.matches(&identity) {
+                return Err(err(format!(
+                    "idn_examples entry {example:?} is not matched by the [[match]] rules"
+                )));
+            }
+        }
+        Ok(driver)
     }
 
     pub fn matches(&self, identity: &Identity) -> bool {
@@ -295,6 +315,7 @@ mod tests {
             class = ["multimeter"]
             protocol = "scpi"
             status = "simulated"
+            idn_examples = ["hardware-mcp,SIM-DMM,1,1"]
             [[match]]
             idn = { manufacturer = "hardware-mcp", model = "SIM-DMM" }
         "#;
@@ -310,7 +331,7 @@ mod tests {
     fn rejects_invalid_descriptors() {
         let base = |extra: &str| {
             format!(
-                "[driver]\nid = \"x.y\"\nname = \"X\"\nclass = [\"multimeter\"]\nprotocol = \"scpi\"\nstatus = \"untested\"\n{extra}"
+                "[driver]\nid = \"x.y\"\nname = \"X\"\nclass = [\"multimeter\"]\nprotocol = \"scpi\"\nstatus = \"untested\"\nidn_examples = [\"A,B,1,1\"]\n{extra}"
             )
         };
         let m = "[[match]]\nidn = { manufacturer = \"A\", model = \"B\" }\n";
@@ -327,6 +348,9 @@ mod tests {
         let not_query =
             format!("{m}[[capability.measure]]\nquantity = \"v\"\nunit = \"V\"\nquery = \"CONF:VOLT\"\n");
         assert!(Driver::from_toml(&base(&not_query), "t").is_err());
+        // An example the rules do not match.
+        let stray = "[[match]]\nidn = { manufacturer = \"A\", model = \"C\" }\n";
+        assert!(Driver::from_toml(&base(stray), "t").is_err());
         // Unknown keys are typos, not extensions.
         assert!(Driver::from_toml(&base(&format!("{m}[oops]\na = 1\n")), "t").is_err());
     }

@@ -228,6 +228,34 @@ docs/               architecture, driver authoring guide
 The core is a library; the MCP server is just one frontend on top of it. A GUI can later attach to the
 same sessions without touching drivers or transports.
 
+## Development
+
+Everything runs without hardware, against simulated and scripted instruments.
+
+| Command | What it does |
+|---|---|
+| `scripts/build.sh [--release]` | Build the workspace |
+| `scripts/test.sh [cargo test args]` | Run the test battery, e.g. `scripts/test.sh -p hwmcp-driver` or `scripts/test.sh overload` |
+| `scripts/smoke.sh` | Build the release binary and read a voltage through the real MCP stdio interface |
+| `scripts/check.sh` | Format check, clippy, tests and smoke test. This is exactly what CI runs |
+
+`make build`, `make release`, `make test`, `make smoke` and `make check` wrap the same scripts.
+
+The tests are layered like the code:
+
+| Suite | Covers |
+|---|---|
+| `hwmcp-transport/tests/tcp.rs` | Framing, split and merged packets, timeouts, dropped and refused connections on a real socket |
+| `hwmcp-protocol/tests/client.rs` | SCPI client against a scripted transport: queries, identification, error queue |
+| `hwmcp-driver/tests/library.rs` | Every descriptor in `drivers/`: valid, built in, unique ids, no two drivers claiming one instrument |
+| `hwmcp-session/tests/drivers.rs` | Conformance: each driver measures every quantity it declares, sending exactly the declared commands |
+| `hwmcp-session/tests/robustness.rs` | Overload, garbage replies, silent or disconnecting instruments, 200 concurrent requests |
+| `hwmcp-session/tests/sessions.rs` | Connect, measure, aliases, raw-access policy |
+| `hwmcp-server/tests/stdio.rs`, `cli.rs` | The real binary: MCP over stdio, tool schemas and safety hints, command line |
+
+A new descriptor dropped into `drivers/` is picked up by the library and conformance suites automatically.
+Each descriptor lists sample `*IDN?` responses (`idn_examples`) that the loader and the tests check.
+
 ## Roadmap
 
 - [x] **M0 — Walking skeleton.** Workspace, core types, TCP SCPI transport, generic SCPI driver, simulator,

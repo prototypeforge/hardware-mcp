@@ -321,8 +321,10 @@ dependencies = [
 name = "hwmcp-protocol"
 version = "0.0.1"
 dependencies = [
+ "async-trait",
  "hwmcp-core",
  "hwmcp-transport",
+ "tokio",
 ]
 
 [[package]]

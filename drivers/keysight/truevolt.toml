@@ -11,6 +11,11 @@ name     = "Keysight Truevolt 3446xA / 34470A"
 class    = ["multimeter"]
 protocol = "scpi"
 status   = "untested"
+idn_examples = [
+  "Keysight Technologies,34465A,MY57501234,A.03.01-03.15-03.01-00.52-04-03",
+  "Keysight Technologies,34470A,MY57701234,A.03.01-03.15-03.01-00.52-04-03",
+  "Agilent Technologies,34461A,MY53201234,A.01.10-02.25-01.10-00.35-01-01",
+]
 
 [[match]]
 idn = { manufacturer = "(Keysight|Agilent) Technologies", model = "344(60|61|65|70)A" }

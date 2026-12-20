@@ -44,7 +44,8 @@ impl Client {
         self.stdin.flush().unwrap();
     }
 
-    fn request(&mut self, method: &str, params: Value) -> Value {
+    /// Send a request and return the whole response message, error or not.
+    fn exchange(&mut self, method: &str, params: Value) -> Value {
         let id = self.next_id;
         self.next_id += 1;
         self.send(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
@@ -56,10 +57,15 @@ impl Client {
             );
             let message: Value = serde_json::from_str(&line).unwrap();
             if message["id"] == id {
-                assert!(message.get("error").is_none(), "{message}");
-                return message["result"].clone();
+                return message;
             }
         }
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        let message = self.exchange(method, params);
+        assert!(message.get("error").is_none(), "{message}");
+        message["result"].clone()
     }
 
     fn call(&mut self, tool: &str, arguments: Value) -> Value {
@@ -136,4 +142,80 @@ fn raw_queries_when_allowed() {
         .contains("SIM-DMM"));
     let write = client.call("raw", json!({ "device": "sim-dmm", "command": "*RST" }));
     assert_eq!(write["isError"], true);
+}
+
+#[test]
+fn tools_describe_their_arguments_and_safety() {
+    let mut client = Client::start(&["serve"]);
+    let tools = client.request("tools/list", json!({}));
+    for tool in tools["tools"].as_array().unwrap() {
+        let name = tool["name"].as_str().unwrap();
+        assert!(
+            tool["description"].as_str().is_some_and(|d| d.len() > 20),
+            "{name} needs a description"
+        );
+        assert_eq!(tool["inputSchema"]["type"], "object", "{name}");
+        if let Some(properties) = tool["inputSchema"]["properties"].as_object() {
+            for (argument, schema) in properties {
+                assert!(
+                    schema["description"].is_string(),
+                    "{name}.{argument} needs a description"
+                );
+            }
+        }
+        // Clients use these hints for their approval rules.
+        let read_only = tool["annotations"]["readOnlyHint"].as_bool().unwrap();
+        assert_eq!(read_only, name == "devices", "{name}");
+        if name == "raw" {
+            assert_eq!(tool["annotations"]["destructiveHint"], true);
+        }
+    }
+}
+
+#[test]
+fn malformed_calls_are_rejected_and_the_server_keeps_running() {
+    let mut client = Client::start(&["serve", "--sim", "dmm"]);
+    // Missing required argument.
+    let missing = client.exchange(
+        "tools/call",
+        json!({ "name": "measure", "arguments": { "device": "sim-dmm" } }),
+    );
+    assert!(
+        missing.get("error").is_some() || missing["result"]["isError"] == true,
+        "{missing}"
+    );
+    // Wrong argument type.
+    let wrong = client.exchange(
+        "tools/call",
+        json!({ "name": "measure", "arguments": { "device": 7, "quantity": [] } }),
+    );
+    assert!(
+        wrong.get("error").is_some() || wrong["result"]["isError"] == true,
+        "{wrong}"
+    );
+    // Unknown tool.
+    let unknown = client.exchange("tools/call", json!({ "name": "self_destruct", "arguments": {} }));
+    assert!(
+        unknown.get("error").is_some() || unknown["result"]["isError"] == true,
+        "{unknown}"
+    );
+    // Still alive and correct afterwards.
+    let reading = client.call(
+        "measure",
+        json!({ "device": "sim-dmm", "quantity": "voltage_dc" }),
+    );
+    assert_eq!(reading["structuredContent"]["unit"], "V");
+}
+
+#[test]
+fn instrument_text_cannot_break_the_protocol_stream() {
+    // Every line on stdout must be one valid JSON-RPC message, whatever tools return.
+    let mut client = Client::start(&["serve", "--sim", "dmm", "--allow-raw", "all"]);
+    let rejected = client.call(
+        "raw",
+        json!({ "device": "sim-dmm", "command": "\"quoted\" {json} ?" }),
+    );
+    assert_eq!(rejected["isError"], true);
+    let idn = client.call("raw", json!({ "device": "sim-dmm", "command": "*IDN?" }));
+    assert_eq!(idn["isError"], false);
 }

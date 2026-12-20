@@ -2,6 +2,7 @@
 //! every layer above the wire is exercised exactly as with real hardware.
 
 use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -160,6 +161,63 @@ impl Instrument for SimDmm {
             .filter_map(|command| self.handle_one(command.trim()))
             .collect();
         (!responses.is_empty()).then(|| responses.join(";"))
+    }
+}
+
+/// A scripted instrument for driver tests: answers exact commands with canned
+/// replies and records everything it was sent, so a test can assert that a
+/// driver emits precisely the commands its descriptor declares.
+pub struct Scripted {
+    idn: String,
+    replies: Vec<(String, String)>,
+    errors: VecDeque<String>,
+    log: Arc<Mutex<Vec<String>>>,
+}
+
+impl Scripted {
+    /// `idn` is the full `*IDN?` response, e.g. `"ACME,X1,123,1.0"`.
+    pub fn new(idn: &str) -> Self {
+        Self {
+            idn: idn.to_string(),
+            replies: Vec::new(),
+            errors: VecDeque::new(),
+            log: Arc::default(),
+        }
+    }
+
+    /// Answer `command` (compared verbatim) with `reply`.
+    pub fn reply(mut self, command: &str, reply: &str) -> Self {
+        self.replies.push((command.to_string(), reply.to_string()));
+        self
+    }
+
+    /// Shared handle to the list of messages received, excluding housekeeping
+    /// (`*IDN?` and error queue reads).
+    pub fn log(&self) -> Arc<Mutex<Vec<String>>> {
+        Arc::clone(&self.log)
+    }
+}
+
+impl Instrument for Scripted {
+    fn handle(&mut self, message: &str) -> Option<String> {
+        if message == "*IDN?" {
+            return Some(self.idn.clone());
+        }
+        if header_matches("SYSTem:ERRor?", message) {
+            return Some(
+                self.errors
+                    .pop_front()
+                    .unwrap_or_else(|| "+0,\"No error\"".into()),
+            );
+        }
+        self.log.lock().unwrap().push(message.to_string());
+        match self.replies.iter().find(|(command, _)| command == message) {
+            Some((_, reply)) => Some(reply.clone()),
+            None => {
+                self.errors.push_back("-113,\"Undefined header\"".into());
+                None
+            }
+        }
     }
 }
 

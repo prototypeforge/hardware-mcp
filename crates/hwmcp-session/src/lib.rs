@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use hwmcp_core::{DeviceClass, Error, Identity, Reading, Result};
 use hwmcp_driver::{Driver, Registry, Status};
@@ -66,6 +67,7 @@ struct Session {
 pub struct SessionManager {
     registry: Arc<Registry>,
     policy: Policy,
+    timeout: Duration,
     sessions: Mutex<HashMap<String, Session>>,
 }
 
@@ -74,8 +76,15 @@ impl SessionManager {
         Self {
             registry: Arc::new(registry),
             policy,
+            timeout: scpi::DEFAULT_TIMEOUT,
             sessions: Mutex::default(),
         }
+    }
+
+    /// How long to wait for an instrument to answer a query.
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
     }
 
     pub fn registry(&self) -> &Registry {
@@ -105,7 +114,30 @@ impl SessionManager {
             Address::Tcp { host, port } => Box::new(TcpTransport::connect(host, *port).await?),
             Address::Sim { model } => Box::new(SimTransport::new(hwmcp_sim::create(model)?)),
         };
-        let mut client = ScpiClient::new(transport);
+        self.attach(&address.to_string(), transport, alias).await
+    }
+
+    /// Attach an already opened transport. `address` labels the device in listings.
+    /// This is the entry point for custom transports and for tests.
+    pub async fn connect_transport(
+        &self,
+        address: &str,
+        transport: Box<dyn Transport>,
+        alias: Option<&str>,
+    ) -> Result<DeviceInfo> {
+        if let Some(alias) = alias {
+            validate_alias(alias)?;
+        }
+        self.attach(address, transport, alias).await
+    }
+
+    async fn attach(
+        &self,
+        address: &str,
+        transport: Box<dyn Transport>,
+        alias: Option<&str>,
+    ) -> Result<DeviceInfo> {
+        let mut client = ScpiClient::new(transport).with_timeout(self.timeout);
         let identity = client.identify().await.map_err(|e| match e {
             Error::Timeout(_) => Error::Protocol(format!(
                 "{address} did not answer *IDN?; it may not speak SCPI on this port"
