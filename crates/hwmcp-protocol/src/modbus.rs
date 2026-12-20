@@ -233,8 +233,10 @@ impl ModbusClient {
         };
         // The first byte is the byte count.
         let words: Vec<u16> = data[1..]
-            .chunks_exact(2)
-            .map(|w| u16::from_be_bytes([w[0], w[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|w| u16::from_be_bytes(*w))
             .collect();
         if words.len() != usize::from(count) {
             return Err(Error::Protocol(format!(

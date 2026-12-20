@@ -28,3 +28,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # The same script contributors run locally.
       - run: scripts/check.sh
+
+  # The oldest Rust the README promises must keep compiling the workspace.
+  msrv:
+    name: minimum Rust (1.88)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --workspace --all-targets --locked

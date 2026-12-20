@@ -296,8 +296,8 @@ impl SweepCapability {
                 )));
             }
             sweep.frequencies.push(fields[0]);
-            for (parameter, pair) in sweep.parameters.iter_mut().zip(fields[1..].chunks_exact(2)) {
-                parameter.points.push([pair[0], pair[1]]);
+            for (parameter, pair) in sweep.parameters.iter_mut().zip(fields[1..].as_chunks::<2>().0) {
+                parameter.points.push(*pair);
             }
         }
         if sweep.frequencies.is_empty() {

@@ -1,9 +1,12 @@
 name: Release
 
 # Builds the binaries for every supported platform.
-#  - Pushing a tag like v0.1.0 builds them and publishes a GitHub release.
-#  - Running it by hand (Actions → Release → Run workflow) only builds them,
-#    as downloadable artifacts of the run, without publishing anything.
+#  - Pushing a tag like v0.1.0 (matching the version in Cargo.toml) builds
+#    them, attaches them to a draft GitHub release and publishes it once
+#    every platform has built.
+#  - Running it by hand (Actions → Release → Run workflow) only builds and
+#    runs them, keeping the archives with the run for a few days. Nothing
+#    is published.
 on:
   push:
     tags: ["v[0-9]+.*"]
@@ -16,9 +19,35 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # On a tag: open a draft release first, so each build can attach its archive.
+  draft:
+    name: Open the draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must match the version in Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [[ "$GITHUB_REF_NAME" == "v$version" ]] || {
+            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+            exit 1
+          }
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+
   build:
     name: ${{ matrix.name }}
+    # Runs after the draft exists on a tag, and on its own when started by hand.
+    needs: draft
+    if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -61,33 +90,36 @@ jobs:
           file "$bin"
           ${{ matrix.qemu }} "$bin" --version
           ${{ matrix.qemu }} "$bin" drivers
+      # A tagged build goes straight onto the release, so publishing never
+      # depends on the account's artifact storage.
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+      # A build run by hand keeps its archive with the run for a few days.
+      # The build has already been proven by the steps above, so a full
+      # artifact store does not fail it.
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
         with:
           name: hardware-mcp-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
+          retention-days: 5
 
   publish:
     name: Publish the release
+    # Only when every platform built: a release never goes out with a platform missing.
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - name: The tag must match the version in Cargo.toml
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          [[ "$GITHUB_REF_NAME" == "v$version" ]] || {
-            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
-            exit 1
-          }
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-      - name: Create the release
+      - name: Publish the draft
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          GH_REPO: ${{ github.repository }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false
