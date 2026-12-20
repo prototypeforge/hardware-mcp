@@ -620,3 +620,49 @@ fn a_real_v2_or_litevna_gets_the_v2_driver_and_a_classic_nanovna_does_not() {
     assert!(claims("nanovna.nanovna", "NanoVNA"));
     assert_eq!(registry.speaking(hwmcp_driver::Protocol::NanovnaV2).len(), 2);
 }
+
+#[tokio::test]
+async fn a_connected_device_can_be_renamed() {
+    let manager = manager();
+    manager.connect("sim://dmm", None).await.unwrap();
+    manager.connect("sim://scope", Some("scope")).await.unwrap();
+    let (_, mut events) = manager.subscribe();
+
+    let info = manager.rename("sim-dmm", "rail-meter").await.unwrap();
+    assert_eq!(
+        (info.alias.as_str(), info.address.as_str()),
+        ("rail-meter", "sim://dmm")
+    );
+    // The session is the same one: it answers under the new name only.
+    assert_eq!(
+        manager.measure("rail-meter", "voltage_dc").await.unwrap().unit,
+        "V"
+    );
+    assert!(matches!(
+        manager.measure("sim-dmm", "voltage_dc").await,
+        Err(Error::NotFound(_))
+    ));
+    let names: Vec<String> = manager.devices().await.into_iter().map(|d| d.alias).collect();
+    assert_eq!(names, ["rail-meter", "scope"]);
+    // Watchers see the old name leave and the new one arrive.
+    let gone = events.recv().await.unwrap();
+    let here = events.recv().await.unwrap();
+    assert_eq!(gone.device, "sim-dmm");
+    assert_eq!(here.device, "rail-meter");
+
+    // Renaming to itself is a no-op; a taken, invalid or unknown name is refused and changes nothing.
+    assert_eq!(manager.rename("scope", "scope").await.unwrap().alias, "scope");
+    for (from, to, why) in [
+        ("rail-meter", "scope", "already in use"),
+        ("rail-meter", "my meter", "must be 1-64 characters"),
+        ("nope", "x", "no connected device"),
+    ] {
+        let said = manager.rename(from, to).await.unwrap_err().to_string();
+        assert!(said.contains(why), "{said}");
+    }
+    assert_eq!(manager.devices().await.len(), 2);
+    assert_eq!(
+        manager.measure("rail-meter", "voltage_dc").await.unwrap().unit,
+        "V"
+    );
+}

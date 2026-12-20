@@ -27,6 +27,7 @@ impl Daemon {
             .arg(&dir)
             .args(args)
             .env_remove("HARDWARE_MCP_TOKEN")
+            .env("HARDWARE_MCP_BENCH", dir.join("bench.toml"))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -272,7 +273,10 @@ fn clients_share_the_bench() {
         "measure",
         json!({ "device": "shared-scope", "quantity": "frequency", "channel": 1 }),
     );
-    assert!(failed && text.contains("not found"), "{text}");
+    assert!(
+        failed && text.contains("no device named \"shared-scope\""),
+        "{text}"
+    );
     alice.ok(
         "measure",
         json!({ "device": "sim-dmm", "quantity": "voltage_dc" }),

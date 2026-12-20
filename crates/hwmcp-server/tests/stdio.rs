@@ -25,6 +25,13 @@ impl Client {
     fn start_with(args: &[&str], capabilities: Value) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"))
             .args(args)
+            // Tests never read or write the real bench of whoever runs them; `--bench` overrides this.
+            .env(
+                "HARDWARE_MCP_BENCH",
+                std::env::temp_dir()
+                    .join(format!("hwmcp-test-bench-{}", std::process::id()))
+                    .join("none.toml"),
+            )
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -117,9 +124,11 @@ fn lists_the_tool_surface() {
             "devices",
             "disconnect",
             "discover",
+            "forget",
             "invoke",
             "measure",
             "raw",
+            "remember",
             "restore",
             "screenshot",
             "search_commands",
@@ -934,4 +943,263 @@ fn a_configured_plugin_is_reachable_by_name_and_nothing_else_is() {
         let refused = client.call("connect", json!({ "address": address }));
         assert_eq!(refused["isError"], true, "{address}: {refused}");
     }
+}
+
+/// A bench file in a fresh directory, with the given contents.
+fn bench_file(name: &str, contents: &str) -> std::path::PathBuf {
+    let path = scratch(name).join("bench.toml");
+    if !contents.is_empty() {
+        std::fs::write(&path, contents).unwrap();
+    }
+    path
+}
+
+#[test]
+fn a_saved_device_is_used_by_name_without_connecting_first() {
+    let bench = bench_file(
+        "bench-lazy",
+        "[[device]]\nname = \"vna\"\naddress = \"sim://vna2\"\ndescription = \"LiteVNA on the RF bench, port 1 to the filter\"\n",
+    );
+    let mut client = Client::start(&["serve", "--bench", bench.to_str().unwrap()]);
+
+    // Nothing is connected, and the saved device is offered with its description.
+    let listed = client.call("devices", json!({}));
+    let listed = &listed["structuredContent"];
+    assert_eq!(listed["devices"], json!([]));
+    assert_eq!(listed["saved"][0]["name"], "vna");
+    assert_eq!(listed["saved"][0]["connected"], false);
+    assert_eq!(
+        listed["saved"][0]["description"],
+        "LiteVNA on the RF bench, port 1 to the filter"
+    );
+
+    // The user says "sweep with the VNA": no address, no connect call.
+    let sweep = client.call(
+        "sweep",
+        json!({ "device": "VNA", "start_hz": 50e6, "stop_hz": 150e6, "points": 11 }),
+    );
+    let sweep = &sweep["structuredContent"];
+    assert_eq!(sweep["device"], "vna", "{sweep}");
+    assert_eq!(sweep["points"], 11);
+
+    // Now it is connected, under its saved name and with its description.
+    let listed = client.call("devices", json!({}));
+    let listed = &listed["structuredContent"];
+    assert_eq!(listed["saved"], json!([]));
+    assert_eq!(listed["devices"][0]["alias"], "vna");
+    assert_eq!(listed["devices"][0]["driver"], "sim.vna2");
+    assert_eq!(
+        listed["devices"][0]["description"],
+        "LiteVNA on the RF bench, port 1 to the filter"
+    );
+
+    // What it turned out to be is written back, so the next run can find it by kind.
+    let text = std::fs::read_to_string(&bench).unwrap();
+    assert!(text.contains("classes = [\"vna\"]"), "{text}");
+    assert!(text.contains("kind = "), "{text}");
+    assert!(
+        text.contains("description = \"LiteVNA on the RF bench, port 1 to the filter\""),
+        "{text}"
+    );
+
+    // Disconnected, it is offered as saved again, and comes back when asked for by kind.
+    client.call("disconnect", json!({ "device": "vna" }));
+    let listed = client.call("devices", json!({}));
+    assert_eq!(listed["structuredContent"]["saved"][0]["classes"], json!(["vna"]));
+    let again = client.call("describe", json!({ "device": "network analyzer" }));
+    assert_eq!(again["isError"], json!(false), "{again}");
+    let listed = client.call("devices", json!({}));
+    assert_eq!(listed["structuredContent"]["devices"][0]["alias"], "vna");
+}
+
+#[test]
+fn a_device_is_found_by_its_kind_when_there_is_only_one() {
+    let bench = bench_file("bench-kind", "");
+    let mut client = Client::start(&["serve", "--sim", "dmm,scope", "--bench", bench.to_str().unwrap()]);
+    for wanted in ["multimeter", "DMM", "the multimeter"] {
+        let reading = client.call("measure", json!({ "device": wanted, "quantity": "voltage_dc" }));
+        assert_eq!(reading["structuredContent"]["unit"], "V", "{wanted}: {reading}");
+    }
+    let reading = client.call(
+        "measure",
+        json!({ "device": "scope", "quantity": "frequency", "channel": 1 }),
+    );
+    assert_eq!(reading["structuredContent"]["unit"], "Hz", "{reading}");
+
+    // Nothing of that kind: the answer says what there is.
+    let none = error_text(&client.call(
+        "sweep",
+        json!({ "device": "vna", "start_hz": 1e6, "stop_hz": 2e6 }),
+    ));
+    assert!(none.contains("no device named \"vna\""), "{none}");
+    assert!(none.contains("sim-dmm") && none.contains("sim-scope"), "{none}");
+
+    // Two of a kind: it does not guess, and says how to tell them apart.
+    let mut two = Client::start(&[
+        "serve",
+        "--sim",
+        "dmm,vna,vna2",
+        "--bench",
+        bench.to_str().unwrap(),
+    ]);
+    let which = error_text(&two.call(
+        "sweep",
+        json!({ "device": "vna", "start_hz": 50e6, "stop_hz": 150e6 }),
+    ));
+    assert!(which.contains("could be any of"), "{which}");
+    assert!(which.contains("Ask the user which one"), "{which}");
+    // By name it still works.
+    let listed = two.call("devices", json!({}));
+    let names: Vec<&str> = listed["structuredContent"]["devices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["classes"] == json!(["vna"]))
+        .map(|d| d["alias"].as_str().unwrap())
+        .collect();
+    assert_eq!(names.len(), 2, "{listed}");
+    let sweep = two.call(
+        "sweep",
+        json!({ "device": names[0], "start_hz": 50e6, "stop_hz": 150e6, "points": 5 }),
+    );
+    assert_eq!(sweep["structuredContent"]["points"], 5, "{sweep}");
+}
+
+#[test]
+fn a_remembered_device_is_known_by_its_name_after_a_restart() {
+    let bench = bench_file("bench-remember", "");
+    let arg = bench.to_str().unwrap();
+    {
+        let mut client = Client::start(&["serve", "--bench", arg]);
+        client.call("connect", json!({ "address": "sim://dmm" }));
+        // The user says: "call this one bench-dmm, it sits on the 3.3 V rail".
+        let saved = client.call(
+            "remember",
+            json!({ "device": "sim-dmm", "name": "bench-dmm", "description": "on the 3.3 V rail of the test board" }),
+        );
+        let saved = &saved["structuredContent"];
+        assert_eq!(saved["remembered"]["name"], "bench-dmm", "{saved}");
+        assert_eq!(saved["remembered"]["address"], "sim://dmm");
+        assert_eq!(saved["remembered"]["classes"], json!(["multimeter"]));
+        assert_eq!(saved["saved_to"], arg);
+
+        // The connected device carries the new name at once; the old one is gone.
+        let reading = client.call(
+            "measure",
+            json!({ "device": "bench-dmm", "quantity": "voltage_dc" }),
+        );
+        assert_eq!(reading["structuredContent"]["unit"], "V");
+        let old = error_text(&client.call(
+            "measure",
+            json!({ "device": "sim-dmm", "quantity": "voltage_dc" }),
+        ));
+        assert!(
+            old.contains("bench-dmm (on the 3.3 V rail of the test board)"),
+            "{old}"
+        );
+
+        // Changing only the description keeps the name.
+        let saved = client.call(
+            "remember",
+            json!({ "device": "bench-dmm", "description": "moved to the 5 V rail" }),
+        );
+        assert_eq!(saved["structuredContent"]["remembered"]["name"], "bench-dmm");
+        // A name that cannot be an alias is refused, and nothing changes.
+        let bad = error_text(&client.call("remember", json!({ "device": "bench-dmm", "name": "my meter" })));
+        assert!(bad.contains("must be 1-64 characters"), "{bad}");
+    }
+
+    // A new server process: the device is there by name, with nothing connected.
+    let mut client = Client::start(&["serve", "--bench", arg]);
+    let listed = client.call("devices", json!({}));
+    let listed = &listed["structuredContent"];
+    assert_eq!(listed["devices"], json!([]));
+    assert_eq!(listed["saved"].as_array().unwrap().len(), 1, "{listed}");
+    assert_eq!(listed["saved"][0]["name"], "bench-dmm");
+    assert_eq!(listed["saved"][0]["description"], "moved to the 5 V rail");
+    let reading = client.call(
+        "measure",
+        json!({ "device": "bench-dmm", "quantity": "voltage_dc" }),
+    );
+    assert!((reading["structuredContent"]["value"].as_f64().unwrap() - 3.3).abs() < 0.01);
+
+    // A saved device can be renamed while it is not connected, and forgotten.
+    client.call("disconnect", json!({ "device": "bench-dmm" }));
+    let renamed = client.call("remember", json!({ "device": "bench-dmm", "name": "rail-meter" }));
+    assert_eq!(
+        renamed["structuredContent"]["remembered"]["name"], "rail-meter",
+        "{renamed}"
+    );
+    assert_eq!(
+        renamed["structuredContent"]["remembered"]["description"],
+        "moved to the 5 V rail"
+    );
+    let listed = client.call("devices", json!({}));
+    assert_eq!(listed["structuredContent"]["saved"].as_array().unwrap().len(), 1);
+    let gone = client.call("forget", json!({ "device": "rail-meter" }));
+    assert_eq!(gone["structuredContent"]["forgotten"], "rail-meter");
+    let listed = client.call("devices", json!({}));
+    assert_eq!(listed["structuredContent"]["saved"], json!([]));
+    let missing = error_text(&client.call("forget", json!({ "device": "rail-meter" })));
+    assert!(missing.contains("no saved device"), "{missing}");
+    assert!(!std::fs::read_to_string(&bench).unwrap().contains("[[device]]"));
+}
+
+#[test]
+fn a_saved_device_that_is_not_there_says_so_plainly() {
+    // Nothing listens on port 1.
+    let bench = bench_file(
+        "bench-absent",
+        "[[device]]\nname = \"scope\"\naddress = \"tcp://127.0.0.1:1\"\ndescription = \"the Rigol on the left\"\n",
+    );
+    let mut client = Client::start(&["serve", "--bench", bench.to_str().unwrap()]);
+    let said = error_text(&client.call(
+        "measure",
+        json!({ "device": "scope", "quantity": "frequency", "channel": 1 }),
+    ));
+    assert!(
+        said.contains("the saved device \"scope\" at tcp://127.0.0.1:1 could not be connected"),
+        "{said}"
+    );
+    assert!(said.contains("plugged in and switched on"), "{said}");
+    // Disconnecting something that is only saved does not connect it first.
+    let said = error_text(&client.call("disconnect", json!({ "device": "scope" })));
+    assert!(said.contains("\"scope\" is not connected"), "{said}");
+    // The file is exactly as the user wrote it.
+    assert!(!std::fs::read_to_string(&bench).unwrap().contains("kind"));
+}
+
+#[test]
+fn connecting_a_saved_address_uses_its_saved_name() {
+    let bench = bench_file(
+        "bench-address",
+        "[[device]]\nname = \"left-scope\"\naddress = \"sim://scope\"\ndescription = \"probes on the clock line\"\n",
+    );
+    let mut client = Client::start(&["serve", "--bench", bench.to_str().unwrap()]);
+    let connected = client.call("connect", json!({ "address": "sim://scope" }));
+    let connected = &connected["structuredContent"];
+    assert_eq!(connected["alias"], "left-scope", "{connected}");
+    assert_eq!(connected["description"], "probes on the clock line");
+    assert!(std::fs::read_to_string(&bench)
+        .unwrap()
+        .contains("classes = [\"oscilloscope\"]"));
+}
+
+#[test]
+fn a_broken_bench_file_stops_the_server_with_a_reason() {
+    let bench = bench_file(
+        "bench-broken",
+        "[[device]]\nname = \"a b\"\naddress = \"sim://dmm\"\n",
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"))
+        .args(["serve", "--bench", bench.to_str().unwrap()])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let said = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(
+        said.contains("bench.toml") && said.contains("must be 1-64 characters"),
+        "{said}"
+    );
 }

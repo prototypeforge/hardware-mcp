@@ -50,6 +50,7 @@ struct Shared {
 pub async fn run(
     manager: Arc<SessionManager>,
     data_dir: PathBuf,
+    bench: Arc<tokio::sync::Mutex<crate::bench::Bench>>,
     listen: SocketAddr,
     token: Option<String>,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -71,7 +72,7 @@ pub async fn run(
         .await
         .map_err(|e| format!("cannot listen on {listen}: {e}"))?;
     let address = listener.local_addr()?;
-    let app = router(manager, data_dir, token.clone(), loopback);
+    let app = router(manager, data_dir, bench, token.clone(), loopback);
     // Tests and supervisors read this line to learn the port.
     eprintln!("hardware-mcp: listening on http://{address}");
     eprintln!("hardware-mcp: MCP endpoint http://{address}/mcp, live view http://{address}/");
@@ -102,7 +103,13 @@ async fn interrupted() {
     let _ = tokio::signal::ctrl_c().await;
 }
 
-fn router(manager: Arc<SessionManager>, data_dir: PathBuf, token: Option<String>, loopback: bool) -> Router {
+fn router(
+    manager: Arc<SessionManager>,
+    data_dir: PathBuf,
+    bench: Arc<tokio::sync::Mutex<crate::bench::Bench>>,
+    token: Option<String>,
+    loopback: bool,
+) -> Router {
     let shared = Arc::new(Shared {
         manager: Arc::clone(&manager),
         token,
@@ -117,7 +124,7 @@ fn router(manager: Arc<SessionManager>, data_dir: PathBuf, token: Option<String>
         config = config.disable_allowed_hosts();
     }
     // One prototype, cloned per client session, so saved files are numbered together.
-    let prototype = mcp::Server::new(manager, data_dir);
+    let prototype = mcp::Server::new(manager, data_dir, bench);
     let mcp = StreamableHttpService::new(
         move || Ok(prototype.clone()),
         Arc::new(LocalSessionManager::default()),

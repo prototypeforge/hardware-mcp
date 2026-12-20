@@ -264,6 +264,29 @@ with a command queue:
 
 Implementation uses the official Rust MCP SDK (`rmcp`): stdio for `serve`, streamable HTTP for `daemon`.
 
+### The bench: devices by name
+
+Addresses are for machines. The server keeps a *bench*: the instruments the user has named, each with an
+address and a description in the user's words, stored in `bench.toml` in the user's configuration directory
+(`--bench` / `HARDWARE_MCP_BENCH` to move it; `hardware-mcp bench add | list | remove | path` to edit it).
+
+Every tool that takes a `device` resolves it in this order:
+
+1. the alias of a connected device (exact, then without regard to case);
+2. the name of a saved device, which is connected under that name on first use;
+3. a kind of instrument ("vna", "scope", "multimeter", "power supply", ...) when exactly one connected or
+   saved device has that class. With several candidates the call fails with their names and descriptions:
+   the server never guesses between instruments.
+
+`remember` saves a connected device (renaming the live session if asked) or edits a saved one; `forget`
+removes it. `devices` returns connected devices with their descriptions and, separately, saved devices that
+are not connected. After each connection the server writes what the device identified as (`kind`,
+`classes`) back to the file, so matching by kind works before the device is connected next time.
+
+The bench lives in the MCP frontend, not in the session manager: sessions know aliases only. A daemon's
+clients share one bench. The policy is unaffected: a saved name is a way to say which device, never a way
+around what may be done to it.
+
 ## Safety policy
 
 Evaluated in the core, not in the frontend, so it applies equally to MCP, CLI and GUI.

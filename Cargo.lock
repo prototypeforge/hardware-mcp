@@ -544,6 +544,7 @@ dependencies = [
  "hwmcp-driver",
  "hwmcp-protocol",
  "hwmcp-session",
+ "hwmcp-transport",
  "rmcp",
  "schemars",
  "serde",

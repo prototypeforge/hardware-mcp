@@ -13,6 +13,9 @@ use hwmcp_session::{ActuatePolicy, Policy, RawPolicy, SessionManager};
 use rmcp::ServiceExt;
 use serde::Deserialize;
 
+use crate::bench::{Bench, Entry};
+
+mod bench;
 mod daemon;
 mod lint;
 mod mcp;
@@ -112,10 +115,48 @@ struct BenchArgs {
     /// in the system's temporary directory.
     #[arg(long, value_name = "DIR")]
     data_dir: Option<PathBuf>,
+    /// The file that remembers the instruments you have named. Defaults to `hardware-mcp/bench.toml`
+    /// in your configuration directory; `hardware-mcp bench path` prints it.
+    #[arg(long = "bench", env = "HARDWARE_MCP_BENCH", value_name = "FILE")]
+    bench_file: Option<PathBuf>,
+}
+
+/// What to do with the saved instruments.
+#[derive(Subcommand)]
+enum BenchCommand {
+    /// List the saved instruments.
+    List,
+    /// Save an instrument under a name, or replace the one with that name.
+    Add {
+        /// What you will call it, e.g. `vna`.
+        name: String,
+        /// Where it is, e.g. `nanovna2:///dev/ttyACM0` or `tcp://192.168.1.50`.
+        address: String,
+        /// What it is and what it is wired to; models read this to pick the right device.
+        #[arg(long, short, default_value = "")]
+        description: String,
+    },
+    /// Forget a saved instrument.
+    Remove { name: String },
+    /// Print where the bench file is.
+    Path,
 }
 
 #[derive(Subcommand)]
 enum Command {
+    /// Manage the instruments saved by name: `bench list`, `bench add`, `bench remove`.
+    Bench {
+        /// The bench file, if not the default one.
+        #[arg(
+            long = "bench",
+            env = "HARDWARE_MCP_BENCH",
+            value_name = "FILE",
+            global = true
+        )]
+        bench_file: Option<PathBuf>,
+        #[command(subcommand)]
+        action: BenchCommand,
+    },
     /// Run the MCP server on stdio, for one client that starts it.
     Serve {
         #[command(flatten)]
@@ -248,6 +289,48 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     match cli.command {
+        Command::Bench { bench_file, action } => {
+            let mut bench = Bench::load(&bench_file.unwrap_or_else(Bench::default_path))?;
+            match action {
+                BenchCommand::Path => println!("{}", bench.path().display()),
+                BenchCommand::List => {
+                    for e in bench.entries() {
+                        println!("{:<16} {}", e.name, e.address);
+                        if let Some(kind) = &e.kind {
+                            println!("{:<16}   {kind}", "");
+                        }
+                        if !e.description.is_empty() {
+                            println!("{:<16}   {}", "", e.description);
+                        }
+                    }
+                    println!(
+                        "{} saved device(s) in {}",
+                        bench.entries().len(),
+                        bench.path().display()
+                    );
+                }
+                BenchCommand::Add {
+                    name,
+                    address,
+                    description,
+                } => {
+                    // What the server learned about a device stays when only its description changes.
+                    let known = bench.get(&name).filter(|e| e.address == address).cloned();
+                    bench.put(Entry {
+                        name: name.clone(),
+                        address,
+                        description,
+                        kind: known.as_ref().and_then(|e| e.kind.clone()),
+                        classes: known.map(|e| e.classes).unwrap_or_default(),
+                    })?;
+                    println!("saved {name:?} in {}", bench.path().display());
+                }
+                BenchCommand::Remove { name } => {
+                    let entry = bench.remove(&name)?;
+                    println!("removed {:?} ({})", entry.name, entry.address);
+                }
+            }
+        }
         Command::Drivers => {
             for d in registry.drivers() {
                 let classes: Vec<_> = d
@@ -378,16 +461,16 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         Command::Serve { bench } => {
-            let (manager, data_dir) = bench.open(registry).await?;
+            let (manager, data_dir, saved) = bench.open(registry).await?;
             // stdout carries the protocol; anything human-readable goes to stderr.
-            let service = mcp::Server::new(manager, data_dir)
+            let service = mcp::Server::new(manager, data_dir, saved)
                 .serve(rmcp::transport::stdio())
                 .await?;
             service.waiting().await?;
         }
         Command::Daemon { bench, listen, token } => {
-            let (manager, data_dir) = bench.open(registry).await?;
-            daemon::run(manager, data_dir, listen, token).await?;
+            let (manager, data_dir, saved) = bench.open(registry).await?;
+            daemon::run(manager, data_dir, saved, listen, token).await?;
         }
     }
     Ok(())
@@ -398,7 +481,8 @@ impl BenchArgs {
     async fn open(
         self,
         registry: Registry,
-    ) -> Result<(Arc<SessionManager>, PathBuf), Box<dyn std::error::Error>> {
+    ) -> Result<(Arc<SessionManager>, PathBuf, Arc<tokio::sync::Mutex<Bench>>), Box<dyn std::error::Error>>
+    {
         let Self {
             sim,
             config,
@@ -406,7 +490,16 @@ impl BenchArgs {
             allow_actuate,
             record,
             data_dir,
+            bench_file,
         } = self;
+        let bench = Bench::load(&bench_file.unwrap_or_else(Bench::default_path))?;
+        if !bench.entries().is_empty() {
+            eprintln!(
+                "hardware-mcp: {} saved device(s) in {}",
+                bench.entries().len(),
+                bench.path().display()
+            );
+        }
         let config = match &config {
             Some(path) => Config::load(path)?,
             None => Config::default(),
@@ -453,6 +546,6 @@ impl BenchArgs {
             }
         }
         let data_dir = data_dir.unwrap_or_else(|| std::env::temp_dir().join("hardware-mcp"));
-        Ok((manager, data_dir))
+        Ok((manager, data_dir, Arc::new(tokio::sync::Mutex::new(bench))))
     }
 }

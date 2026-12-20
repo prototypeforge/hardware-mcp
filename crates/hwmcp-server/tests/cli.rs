@@ -5,6 +5,7 @@ use std::process::{Command, Output, Stdio};
 fn run(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_hardware-mcp"))
         .args(args)
+        .env_remove("HARDWARE_MCP_BENCH")
         .stdin(Stdio::null())
         .output()
         .unwrap()
@@ -286,4 +287,80 @@ fn a_plugin_defined_twice_is_a_configuration_error() {
         text(&output.stderr)
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn bench_adds_lists_and_removes_saved_devices() {
+    let dir = std::env::temp_dir().join(format!("hwmcp-cli-bench-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let file = dir.join("bench.toml");
+    let file = file.to_str().unwrap();
+
+    let empty = run(&["bench", "list", "--bench", file]);
+    assert!(empty.status.success());
+    assert!(text(&empty.stdout).contains("0 saved device(s)"));
+    assert_eq!(
+        text(&run(&["bench", "path", "--bench", file]).stdout).trim(),
+        file
+    );
+
+    let added = run(&[
+        "bench",
+        "add",
+        "vna",
+        "nanovna2:///dev/ttyACM0",
+        "--description",
+        "LiteVNA on the RF bench",
+        "--bench",
+        file,
+    ]);
+    assert!(added.status.success(), "{}", text(&added.stderr));
+    assert!(run(&["bench", "add", "dmm", "tcp://10.0.0.5", "--bench", file])
+        .status
+        .success());
+
+    let listed = text(&run(&["bench", "list", "--bench", file]).stdout);
+    assert!(
+        listed.contains("vna") && listed.contains("nanovna2:///dev/ttyACM0"),
+        "{listed}"
+    );
+    assert!(listed.contains("LiteVNA on the RF bench"), "{listed}");
+    assert!(listed.contains("2 saved device(s)"), "{listed}");
+
+    // Bad input is refused with a reason and changes nothing.
+    let bad: [(&[&str], &str); 3] = [
+        (
+            &["bench", "add", "my vna", "sim://vna", "--bench", file],
+            "must be 1-64 characters",
+        ),
+        (&["bench", "add", "x", "nowhere", "--bench", file], "address"),
+        (&["bench", "remove", "nope", "--bench", file], "no saved device"),
+    ];
+    for (args, why) in bad {
+        let output = run(args);
+        assert!(!output.status.success(), "{args:?}");
+        assert!(text(&output.stderr).contains(why), "{}", text(&output.stderr));
+    }
+    assert!(text(&run(&["bench", "list", "--bench", file]).stdout).contains("2 saved device(s)"));
+
+    let removed = run(&["bench", "remove", "VNA", "--bench", file]);
+    assert!(
+        text(&removed.stdout).contains("removed \"vna\""),
+        "{}",
+        text(&removed.stdout)
+    );
+    assert!(text(&run(&["bench", "list", "--bench", file]).stdout).contains("1 saved device(s)"));
+
+    // Without --bench the file comes from the environment, or the configuration directory.
+    let from_env = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"))
+        .args(["bench", "path"])
+        .env("HARDWARE_MCP_BENCH", file)
+        .output()
+        .unwrap();
+    assert_eq!(text(&from_env.stdout).trim(), file);
+    let default = text(&run(&["bench", "path"]).stdout);
+    assert!(
+        default.trim().ends_with("bench.toml") && default.contains("hardware-mcp"),
+        "{default}"
+    );
 }

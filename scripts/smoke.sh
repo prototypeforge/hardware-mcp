@@ -13,6 +13,8 @@ bin="${CARGO_TARGET_DIR:-target}/release/hardware-mcp"
 
 data_dir=$(mktemp -d)
 trap 'rm -rf "$data_dir"' EXIT
+# The smoke test keeps its own list of saved devices, away from the user's.
+export HARDWARE_MCP_BENCH="$data_dir/bench.toml"
 # A bridge program: presents some instrument as line-based SCPI on stdin/stdout.
 cat >"$data_dir/bridge.sh" <<'SH'
 while IFS= read -r line; do
@@ -128,6 +130,21 @@ touchstone=$(find "$data_dir" -name '*-sim-vna-sweep.s2p')
 csv=$(find "$data_dir" -name '*-sim-scope-ch1.csv')
 [[ -n "$csv" && $(wc -l <"$csv") -eq 1201 ]] || fail "the captured waveform was not saved as a 1200-sample CSV"
 
+# Saved devices: one saved from the command line is used by name, with no address and no connect call.
+"$bin" bench add rail-meter sim://dmm --description "on the 3.3 V rail" >/dev/null || fail "could not save a device"
+named=(
+  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}'
+  '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"devices","arguments":{}}}'
+  '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"measure","arguments":{"device":"rail-meter","quantity":"voltage_dc"}}}'
+  '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"measure","arguments":{"device":"multimeter","quantity":"voltage_dc"}}}'
+)
+output=$( { for request in "${named[@]}"; do printf '%s\n' "$request"; sleep 0.15; done; sleep 1; } | "$bin" serve 2>/dev/null )
+expect "the saved device was not listed with its description" '"id":2,.*"description":"on the 3.3 V rail".*"name":"rail-meter"'
+expect "the saved device was not used by its name"            '"id":3,.*"unit":"V","value":3\.[0-9]+'
+expect "the device was not found by its kind"                 '"id":4,.*"unit":"V","value":3\.[0-9]+'
+grep -q 'classes = \["multimeter"\]' "$HARDWARE_MCP_BENCH" || fail "what the saved device is was not written back"
+
 # The daemon: two MCP clients over HTTP share one bench, and the live view's API reports it.
 daemon_log="$data_dir/daemon.log"
 "$bin" daemon --listen 127.0.0.1:0 --sim dmm --data-dir "$data_dir/data" 2>"$daemon_log" &
@@ -173,4 +190,4 @@ output=$(web -o /dev/null -w '%{http_code}' -H 'Origin: http://elsewhere.example
 [[ "$output" == 403 ]] || fail "a request from another web origin was not refused"
 kill "$daemon_pid"
 
-echo "smoke test passed: $("$bin" --version) read a voltage, captured a waveform, drove a Modbus supply, swept a network analyzer, used a bridge plugin, enforced the policy, replayed the recorded sessions, linted the drivers and shared the bench between two HTTP clients"
+echo "smoke test passed: $("$bin" --version) read a voltage, captured a waveform, drove a Modbus supply, swept a network analyzer, used a bridge plugin, enforced the policy, replayed the recorded sessions, linted the drivers, used a saved device by name and shared the bench between two HTTP clients"

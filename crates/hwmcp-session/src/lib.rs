@@ -628,6 +628,35 @@ impl SessionManager {
         Ok(info)
     }
 
+    /// Give a connected device another name. Everything about the session stays as it is.
+    pub async fn rename(&self, alias: &str, new: &str) -> Result<DeviceInfo> {
+        validate_alias(new)?;
+        let mut sessions = self.sessions.lock().await;
+        if alias == new {
+            return sessions
+                .get(alias)
+                .map(|s| s.info.clone())
+                .ok_or_else(|| not_connected(alias));
+        }
+        if sessions.contains_key(new) {
+            return Err(Error::Unsupported(format!("alias {new:?} is already in use")));
+        }
+        let mut session = sessions.remove(alias).ok_or_else(|| not_connected(alias))?;
+        session.info.alias = new.to_string();
+        let info = session.info.clone();
+        sessions.insert(new.to_string(), session);
+        drop(sessions);
+        // Watchers know devices by name: the old one is gone and a new one is here.
+        self.events.publish(alias, EventKind::Disconnected);
+        self.events.publish(
+            new,
+            EventKind::Connected {
+                info: Box::new(info.clone()),
+            },
+        );
+        Ok(info)
+    }
+
     /// Recent events, oldest first, and a receiver for everything after them.
     /// A receiver that falls behind is told how many events it lost.
     pub fn subscribe(&self) -> (Vec<Event>, tokio::sync::broadcast::Receiver<Event>) {

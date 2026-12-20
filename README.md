@@ -98,7 +98,8 @@ scale, so the surface is layered:
 |---|---|
 | `discover` | Look for instruments on the local network (mDNS), USB and serial ports. Listens and enumerates only |
 | `connect` / `disconnect` | Open or close a session, optionally under an alias (`"bench-dmm"`) |
-| `devices` | List connected devices with class, measurable quantities and capabilities |
+| `devices` | List connected devices with class, measurable quantities, capabilities and your description, plus the saved devices that are not connected |
+| `remember` / `forget` | Save a device under a name with a description of what it is and what it is wired to, or remove it |
 | `describe` | Overview of one device: channels, capabilities, commands grouped by area |
 | `search_commands` | Find device commands by keyword (`"trigger holdoff"`), with argument types, units and ranges |
 | `invoke` | Run one device command: set a value, read it back, or execute an action. Arguments are typed, unit-aware (`"200mV"`) and range-checked before anything is sent |
@@ -305,7 +306,8 @@ Any other MCP client:
 
 Then ask the model to *measure the DC voltage*, or to *show what is on channel 1 of the scope*.
 
-To use a real instrument, drop `--sim` and ask the model to connect to its address:
+To use a real instrument, drop `--sim` and ask the model to connect to its address once; give it a name and
+you will [not need the address again](#name-your-devices):
 
 | Address | Transport |
 |---|---|
@@ -335,7 +337,51 @@ network, USB test and measurement devices and USB serial adapters, with the addr
 | `--allow-actuate[=deny\|confirm\|allow]` | Commands that energize or switch hardware. Bare flag means `allow`. Overrides the config file's default |
 | `--record <dir>` | Record every session to a transcript file, see [Record and replay](#record-and-replay) |
 | `--data-dir <dir>` | Where captures, sweeps, screenshots and snapshots are saved. Default: `hardware-mcp` in the system temp directory |
+| `--bench <file>` | The file with your [named devices](#name-your-devices). Default: `hardware-mcp/bench.toml` in your configuration directory |
 | `--drivers <dir>` | Load additional driver descriptors; they override built-in ones with the same id |
+
+### Name your devices
+
+You should not have to recite an address every time. Tell the model once what a device is, and from then
+on ask for it by name, or just by what it is:
+
+> **You:** Connect to `nanovna2:///dev/ttyACM0`. Call it "vna": it is the LiteVNA on the RF bench, port 1
+> goes to the antenna under test.<br>
+> *(later, in a new conversation, after a restart)*<br>
+> **You:** Sweep the antenna from 400 to 500 MHz with the VNA.
+
+How it works:
+
+- **Names and descriptions are saved** in a small file, `bench.toml`, in your configuration directory
+  (`hardware-mcp bench path` prints where). The model saves a device with the `remember` tool when you name
+  it; you can also do it yourself:
+
+  ```sh
+  hardware-mcp bench add vna nanovna2:///dev/ttyACM0 --description "LiteVNA on the RF bench, port 1 to the antenna under test"
+  hardware-mcp bench list
+  hardware-mcp bench remove vna
+  ```
+
+- **A saved device connects on first use.** Any tool accepts its name; nothing is connected until then, so
+  an instrument that is switched off does not get in the way.
+- **The kind of instrument is enough when there is only one.** "the VNA", "scope", "multimeter", "power
+  supply" and similar words find the one device of that kind. With two of a kind the server does not guess:
+  it lists them with their descriptions, and the model picks from what you said or asks you.
+- **Descriptions are for the model.** `devices` returns them, so "measure the 3.3 V rail" can land on the
+  meter you described as sitting on that rail.
+
+```toml
+# bench.toml
+[[device]]
+name = "vna"
+address = "nanovna2:///dev/serial/by-id/usb-..."
+description = "LiteVNA on the RF bench, port 1 to the antenna under test"
+```
+
+On Linux, `remember` saves a USB serial device by its `/dev/serial/by-id/...` link where there is one, so
+the name still works when `/dev/ttyACM0` becomes `/dev/ttyACM1` after replugging. On Windows a COM port
+number is saved as it is; Windows normally keeps it for the same device on the same USB port. Use `--bench
+<file>` (or `HARDWARE_MCP_BENCH`) to keep the list somewhere else.
 
 ### Record and replay
 
@@ -421,7 +467,7 @@ Who is let in:
 | Discovery | mDNS for the LXI service types, USB test and measurement devices, USB serial adapters |
 | Protocol | SCPI: identification, queries, block data, error queue handling. Modbus RTU and TCP (holding and input registers). Serial shells |
 | Drivers | Descriptor format with identity matching (by `*IDN?` or by declared queries), channels, typed commands, measure / waveform / sweep / screenshot capabilities |
-| Tools | `discover`, `connect`, `disconnect`, `devices`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `screenshot`, `snapshot`, `restore`, `raw` |
+| Tools | `discover`, `connect`, `disconnect`, `devices`, `remember`, `forget`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `screenshot`, `snapshot`, `restore`, `raw` |
 | Driver tools | `driver lint`, `driver coverage` |
 | Daemon | MCP over streamable HTTP for several clients sharing one bench; event stream; read-only live view; host, origin and token checks |
 | Resources | Saved captures, sweeps, screenshots and snapshots, and the device list |
