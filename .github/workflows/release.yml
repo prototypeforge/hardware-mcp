@@ -1,0 +1,93 @@
+name: Release
+
+# Builds the binaries for every supported platform.
+#  - Pushing a tag like v0.1.0 builds them and publishes a GitHub release.
+#  - Running it by hand (Actions → Release → Run workflow) only builds them,
+#    as downloadable artifacts of the run, without publishing anything.
+on:
+  push:
+    tags: ["v[0-9]+.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86-64
+            target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          - name: Raspberry Pi 64-bit (aarch64)
+            target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+            qemu: qemu-aarch64-static
+          - name: Raspberry Pi 32-bit (ARMv7)
+            target: armv7-unknown-linux-musleabihf
+            os: ubuntu-latest
+            qemu: qemu-arm-static
+          - name: macOS Apple silicon
+            target: aarch64-apple-darwin
+            os: macos-latest
+          - name: macOS Intel
+            target: x86_64-apple-darwin
+            os: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Build and package
+        run: scripts/package.sh ${{ matrix.target }}
+      # Prove the binary starts on its architecture: natively where the runner
+      # can, under emulation for the ARM Linux builds, under Rosetta for Intel macOS.
+      - name: Install the emulator
+        if: matrix.qemu
+        run: sudo apt-get update && sudo apt-get install -y qemu-user-static
+      - name: Run the binary
+        run: |
+          bin=target/${{ matrix.target }}/release/hardware-mcp
+          file "$bin"
+          ${{ matrix.qemu }} "$bin" --version
+          ${{ matrix.qemu }} "$bin" drivers
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hardware-mcp-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must match the version in Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [[ "$GITHUB_REF_NAME" == "v$version" ]] || {
+            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+            exit 1
+          }
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
