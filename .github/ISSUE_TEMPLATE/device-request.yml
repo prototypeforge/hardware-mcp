@@ -1,0 +1,53 @@
+name: Device request
+description: Ask for support for an instrument, or offer to help add it
+title: "Device request: <manufacturer> <model>"
+labels: ["device request"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Instrument
+      description: Manufacturer and exact model.
+      placeholder: Siglent SDS1104X-E
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of instrument
+      options:
+        - Oscilloscope
+        - Multimeter
+        - Power supply
+        - Signal generator
+        - Network analyzer
+        - Spectrum analyzer
+        - Electronic load
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: connection
+    attributes:
+      label: How it connects
+      description: USB, LAN, serial port, and the protocol if you know it (SCPI, Modbus, something else).
+    validations:
+      required: true
+  - type: input
+    id: manual
+    attributes:
+      label: Programming manual or protocol description
+      description: A link to the command reference, register map or an open-source project that talks to it.
+  - type: textarea
+    id: identity
+    attributes:
+      label: What the instrument says about itself
+      description: Its reply to `*IDN?`, or the output of `hardware-mcp discover`, if you have the device.
+      render: text
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I own this instrument and can record a session
+        - label: I can write the driver definition

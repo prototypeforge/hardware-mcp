@@ -18,7 +18,8 @@ instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators
 > discovery, a typed command model, measurements, waveform capture, frequency sweeps, screenshots, an
 > operator safety policy with confirmations, session record / replay, driver lint and coverage tools, and
 > a daemon that shares the bench between several clients over HTTP, with a live view in the browser.
-> **No driver has been verified on real hardware yet.** See [what works today](#what-works-today) and the
+> **Verified on real hardware so far: the LiteVNA and the NanoVNA.** Every other driver is still untested;
+> [add or request your instrument](#contributing). See [what works today](#what-works-today) and the
 > [roadmap](#roadmap); parts of this page marked *planned* describe the design being built towards.
 
 ```text
@@ -171,15 +172,19 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | untested on hardware | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
 | `riden.rd6006` | Riden RD6006 (Modbus) | untested on hardware | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
 | `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
-| `nanovna.v2` | NanoVNA V2 family and LiteVNA 62 / 64 (binary protocol) | untested on hardware | S11 / S21 sweeps, **uncalibrated**; sweep settings, battery voltage (LiteVNA), hand the screen back |
-| `nanovna.nanovna` | NanoVNA-H / -H4 (serial shell; not the V2 or LiteVNA) | untested on hardware | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
+| `nanovna.v2` | NanoVNA V2 family and LiteVNA 62 / 64 (binary protocol) | **verified** on a LiteVNA | S11 / S21 sweeps, **uncalibrated**; sweep settings, battery voltage (LiteVNA), hand the screen back |
+| `nanovna.nanovna` | NanoVNA-H / -H4 (serial shell; not the V2 or LiteVNA) | **verified** on a NanoVNA | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
 | `generic.scpi` | anything that answers `*IDN?` | n/a | identification and policy-gated `raw` only |
 | `sim.dmm`, `sim.scope`, `sim.psu`, `sim.vna` | built-in simulators | simulated | everything their descriptors declare |
 
-"Untested on hardware" means written from the manufacturer's programming guide (for the Riden and NanoVNA
+"Verified" means the maintainer has run the driver against the real instrument. "Untested on hardware" means written from the manufacturer's programming guide (for the Riden and NanoVNA
 drivers: from open-source register maps and firmware sources) and checked for internal consistency, but
 never run against the real instrument. Each descriptor's `notes` say what it was written from and what it
 leaves out. Reports and recorded sessions are very welcome.
+
+**Is your instrument missing?** A driver is one TOML file: [write a definition](docs/DRIVERS.md) for it, or
+[open a request](https://github.com/prototypeforge/hardware-mcp/issues/new?template=device-request.yml) and
+someone with the same device may pick it up.
 
 *Planned*: more multimeters and scopes (Siglent), LibreVNA, the Riden "P" models, electronic loads. The
 order follows the hardware contributors have on the bench.
@@ -260,7 +265,7 @@ alias   = "bench-psu"
 ## Quick start
 
 Prebuilt binaries are attached to each [release](https://github.com/prototypeforge/hardware-mcp/releases)
-(none has been published yet; the builds also exist as artifacts of the `Release` workflow runs):
+:
 
 | Platform | Archive |
 |---|---|
@@ -425,10 +430,11 @@ Who is let in:
 
 What has **not** been exercised on real hardware:
 
-- any instrument driver: Rigol DS1000Z, DP800 and DG1000Z, Keysight Truevolt, Riden RD60xx, NanoVNA,
-  NanoVNA V2 / LiteVNA;
-- Modbus, the serial shell and the NanoVNA V2 binary protocol against a real device. They have only talked to this project's own
-  simulators, which were written from the same understanding of the protocols as the clients;
+- every instrument driver except the two analyzers: Rigol DS1000Z, DP800 and DG1000Z, Keysight Truevolt,
+  Riden RD60xx. The NanoVNA and LiteVNA drivers have been run on the real devices, but no recorded session
+  from them is in the repository yet, so CI still tests those two against simulators only;
+- Modbus against a real device. It has only talked to this project's own
+  simulator, which was written from the same understanding of the protocol as the client;
 - HiSLIP and VXI-11. Their message layouts and constants were checked against the IVI-6.1 specification
   and the pyvisa-py and python-vxi11 implementations, but they have only talked to this project's own
   simulated servers;
@@ -522,17 +528,25 @@ A transcript dropped into `drivers/<vendor>/sessions/` is replayed automatically
 - [x] **M3 — Breadth.** Modbus (RTU and TCP) and serial-shell instruments, power supply, generator and
       network analyzer drivers, frequency `sweep` with Touchstone output, driver lint and coverage tools,
       bridge plugins for other protocols.
-      Open: every one of these on real hardware; class-level tools for power supplies and generators.
+      Open: all of these on real hardware except the NanoVNA and LiteVNA; class-level tools for power supplies and generators.
 - [x] **M4 — Daemon and GUI.** Long-running daemon over HTTP shared by several clients, event stream,
       read-only live view in the browser.
       Open: a real MCP client against the daemon; controls in the live view; TLS.
 
 ## Contributing
 
-The most valuable contribution is a **driver for the instrument on your desk**. A descriptor plus a recorded
-session transcript is enough for CI to keep it working without the hardware. The
-[driver authoring guide](docs/DRIVERS.md) walks through both. If you own one of the instruments with an
-`untested` driver, a recorded session is the single most useful thing you can send.
+The most valuable contribution is a **definition for the instrument on your desk**. Support for a device is
+a TOML descriptor, not Rust code, and a descriptor plus a recorded session transcript is enough for CI to
+keep it working without the hardware. Three ways to help, easiest first:
+
+- **Request a device.** Open a
+  [device request](https://github.com/prototypeforge/hardware-mcp/issues/new?template=device-request.yml)
+  with the model, how it connects and a link to its programming manual.
+- **Record a session.** If you own an instrument with an `untested` driver, run
+  `hardware-mcp serve --record ./sessions` and send the transcript. It shows exactly where the driver is
+  wrong and then becomes its permanent test.
+- **Add a definition.** The [driver authoring guide](docs/DRIVERS.md) walks through writing a descriptor and
+  checking it with `hardware-mcp driver lint`. A partial driver that says what it leaves out is welcome.
 
 ## Prior art
 
