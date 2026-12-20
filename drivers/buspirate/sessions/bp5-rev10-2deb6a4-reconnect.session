@@ -1,0 +1,8 @@
+# hardware-mcp session transcript v1
+# address: bpio2://COM1
+# driver: buspirate.5
+# identity: Dangerous Prototypes,Bus Pirate 5 REV10,,2deb6a4
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[61,66,69,64,72,69,69,70],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":41,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[61,66,69,64,72,69,69,70],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":41,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}

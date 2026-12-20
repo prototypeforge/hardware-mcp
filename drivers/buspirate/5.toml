@@ -8,9 +8,11 @@ coverage = "partial"
 notes = """
 Based on the Dangerous Prototypes BPIO2 schema and firmware. Use the binary
 USB port with BPIO2 already selected. Status only. No raw access, configuration,
-power control or bus transfers. sim://bp5 is synthetic. No hardware verification.
+power control or bus transfers. sim://bp5 is synthetic.
+Physical check: REV10 firmware 2deb6a4 on Windows x64, BPIO2 2.0, HiZ.
+Only connect, status.device and reconnect were exercised on hardware.
 """
-idn_examples = ["Dangerous Prototypes,Bus Pirate 5 REV10,,SIMULATED"]
+idn_examples = ["Dangerous Prototypes,Bus Pirate 5 REV10,,2deb6a4"]
 
 [identify]
 manufacturer = "Dangerous Prototypes"

@@ -213,7 +213,14 @@ error with the exception code. Coils and discrete inputs are not supported yet.
 
 ### Bus Pirate 5 BPIO2
 
-The built-in `buspirate.5` driver is **untested on hardware**. Run
+On 2026-12-20 a USB-only Bus Pirate 5 REV10 running firmware `2deb6a4`
+(BPIO2 2.0, HiZ, PSU off) passed connect, 11 sequential `status.device`
+queries, disconnect, reconnect and one further query on Windows x64.
+The [recordings](../drivers/buspirate/sessions/) use COM1 as a placeholder.
+The descriptor remains marked untested because the three individual views
+and other firmware versions have only partial or simulated coverage.
+
+Run
 `hardware-mcp driver lint` and `hardware-mcp serve --record ./sessions`.
 With an MCP client connected over stdio, call these tools in order.
 
