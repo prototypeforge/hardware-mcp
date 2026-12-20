@@ -58,11 +58,11 @@ jobs:
           - name: Raspberry Pi 64-bit (aarch64)
             target: aarch64-unknown-linux-musl
             os: ubuntu-latest
-            qemu: qemu-aarch64-static
+            qemu: qemu-aarch64
           - name: Raspberry Pi 32-bit (ARMv7)
             target: armv7-unknown-linux-musleabihf
             os: ubuntu-latest
-            qemu: qemu-arm-static
+            qemu: qemu-arm
           - name: macOS Apple silicon
             target: aarch64-apple-darwin
             os: macos-latest
@@ -83,7 +83,7 @@ jobs:
       # can, under emulation for the ARM Linux builds, under Rosetta for Intel macOS.
       - name: Install the emulator
         if: matrix.qemu
-        run: sudo apt-get update && sudo apt-get install -y qemu-user-static
+        run: sudo apt-get update && sudo apt-get install -y qemu-user
       - name: Run the binary
         run: |
           bin=target/${{ matrix.target }}/release/hardware-mcp
