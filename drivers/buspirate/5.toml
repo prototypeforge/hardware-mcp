@@ -10,7 +10,8 @@ Based on the Dangerous Prototypes BPIO2 schema and firmware. Use the binary
 USB port with BPIO2 already selected. Status only. No raw access, configuration,
 power control or bus transfers. sim://bp5 is synthetic.
 Physical check: REV10 firmware 2deb6a4 on Windows x64, BPIO2 2.0, HiZ.
-Only connect, status.device and reconnect were exercised on hardware.
+A contributor tested connect, reconnect and all four status commands on one
+USB-only board. Maintainer verification is pending. No electrical calibration.
 """
 idn_examples = ["Dangerous Prototypes,Bus Pirate 5 REV10,,2deb6a4"]
 

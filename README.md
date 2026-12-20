@@ -18,8 +18,9 @@ instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators
 > discovery, a typed command model, measurements, waveform capture, frequency sweeps, screenshots, an
 > operator safety policy with confirmations, session record / replay, driver lint and coverage tools, and
 > a daemon that shares the bench between several clients over HTTP, with a live view in the browser.
-> **Verified on real hardware so far: the LiteVNA and the NanoVNA.** Every other driver is still untested;
-> [add or request your instrument](#contributing). See [what works today](#what-works-today) and the
+> **Maintainer-verified hardware includes the LiteVNA and NanoVNA.** A contributor also tested all four
+> [Bus Pirate 5 status commands](docs/DRIVERS.md#bus-pirate-5-bpio2) on a REV10 board.
+> [Add or request your instrument](#contributing). See [what works today](#what-works-today) and the
 > [roadmap](#roadmap); parts of this page marked *planned* describe the design being built towards.
 
 ```text
@@ -173,6 +174,7 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | untested on hardware | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
 | `riden.rd6006` | Riden RD6006 (Modbus) | untested on hardware | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
 | `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
+| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 read-only device, protocol, pins and power status |
 | `nanovna.v2` | NanoVNA V2 family and LiteVNA 62 / 64 (binary protocol) | **verified** on a LiteVNA | S11 / S21 sweeps, **uncalibrated**; sweep settings, battery voltage (LiteVNA), hand the screen back |
 | `nanovna.nanovna` | NanoVNA-H / -H4 (serial shell; not the V2 or LiteVNA) | **verified** on a NanoVNA | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
 | `generic.scpi` | anything that answers `*IDN?` | n/a | identification and policy-gated `raw` only |
@@ -478,9 +480,9 @@ Who is let in:
 
 What has **not** been exercised on real hardware:
 
-- every instrument driver except the two analyzers: Rigol DS1000Z, DP800 and DG1000Z, Keysight Truevolt,
-  Riden RD60xx. The NanoVNA and LiteVNA drivers have been run on the real devices, but no recorded session
-  from them is in the repository yet, so CI still tests those two against simulators only;
+- Rigol DS1000Z, DP800 and DG1000Z, Keysight Truevolt and Riden RD60xx. The NanoVNA and LiteVNA
+  drivers have been run on the real devices, but no recorded session from them is in the repository yet,
+  so CI still tests those two against simulators only;
 - Modbus against a real device. It has only talked to this project's own
   simulator, which was written from the same understanding of the protocol as the client;
 - HiSLIP and VXI-11. Their message layouts and constants were checked against the IVI-6.1 specification

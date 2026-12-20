@@ -213,15 +213,26 @@ error with the exception code. Coils and discrete inputs are not supported yet.
 
 ### Bus Pirate 5 BPIO2
 
-On 2026-12-20 a USB-only Bus Pirate 5 REV10 running firmware `2deb6a4`
-(BPIO2 2.0, HiZ, PSU off) passed connect, 11 sequential `status.device`
-queries, disconnect, reconnect and one further query on Windows x64.
-The [recordings](../drivers/buspirate/sessions/) use COM1 as a placeholder.
-The descriptor remains marked untested because the three individual views
-and other firmware versions have only partial or simulated coverage.
+A contributor tested all four read-only commands on 2026-12-20 using one
+USB-only Bus Pirate 5 REV10 on Windows x64, firmware `2deb6a4`, BPIO2 2.0.
+The board stayed in HiZ with the PSU and pull-ups off. The descriptor keeps
+`status = "untested"` pending maintainer verification and `coverage = "partial"`
+because the driver supports status only.
 
-Run
-`hardware-mcp driver lint` and `hardware-mcp serve --record ./sessions`.
+| Physical test | Result | Evidence |
+| --- | --- | --- |
+| MCP over stdio | 11 consecutive `status.device` calls and one after reconnect passed | [Two replayable sessions](../drivers/buspirate/sessions/) with COM1 as a placeholder |
+| MCP over HTTP | All five calls passed in order: `status.device`, `status.protocol`, `status.pins`, `status.power`, `status.device` | [Sanitized HTTP results](../drivers/buspirate/evidence/bp5-rev10-2deb6a4-http.jsonl) |
+
+The protocol query returned 2.0. The pins query returned eight ADC readings
+(66–74 mV), zero direction and value masks, and pull-ups off. The power query
+reported the PSU off, no error, 41 mV and 4 mA. The two full snapshots agreed
+on the logical state. Electrical accuracy was not independently checked.
+
+The HTTP log contains decoded results and client timings in milliseconds.
+Only the 12 stdio calls are covered by `hardware-mcp replay drivers/buspirate/sessions`.
+
+Run `hardware-mcp driver lint` and `hardware-mcp serve --record ./sessions`.
 With an MCP client connected over stdio, call these tools in order.
 
 | Tool | Arguments |
