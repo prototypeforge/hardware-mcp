@@ -259,6 +259,16 @@ fn is_query(text: &str) -> bool {
         .is_some_and(|header| header.ends_with('?'))
 }
 
+/// A setting that can be read and written back.
+#[derive(Debug)]
+pub struct SettingSpec<'a> {
+    pub command: &'a Command,
+    /// The argument sets that select each instance: one per channel, or a single empty set.
+    pub selections: Vec<Map<String, Value>>,
+    /// The argument that carries the value when writing.
+    pub value_arg: &'a str,
+}
+
 impl Driver {
     /// Parse and validate a descriptor. `origin` only labels error messages.
     pub fn from_toml(source: &str, origin: &str) -> Result<Self> {
@@ -501,6 +511,44 @@ impl Driver {
     }
 
     /// Interpret the response to a `get`.
+    /// The settings that can be read and written back, in descriptor order:
+    /// the command, the argument sets that select each instance (one per
+    /// channel, or a single empty set), and the argument that carries the value.
+    pub fn settings(&self) -> Vec<SettingSpec<'_>> {
+        let mut settings = Vec::new();
+        for command in &self.commands {
+            let (Some(set), Some(get)) = (&command.set, &command.get) else {
+                continue;
+            };
+            let selectors: Vec<_> = command
+                .args
+                .iter()
+                .filter(|a| get.placeholders().contains(&a.name))
+                .collect();
+            let mut written = command
+                .args
+                .iter()
+                .filter(|a| set.placeholders().contains(&a.name) && !get.placeholders().contains(&a.name));
+            let (Some(value), None) = (written.next(), written.next()) else {
+                continue;
+            };
+            let selections = match (selectors.as_slice(), &self.channels) {
+                ([], _) => vec![Map::new()],
+                ([only], Some(channels)) if only.spec.kind == value::Kind::Channel => (1..=channels.count)
+                    .map(|n| Map::from_iter([(only.name.clone(), Value::from(n))]))
+                    .collect(),
+                // Settings selected by anything else cannot be enumerated.
+                _ => continue,
+            };
+            settings.push(SettingSpec {
+                command,
+                selections,
+                value_arg: &value.name,
+            });
+        }
+        settings
+    }
+
     pub fn parse_response(&self, id: &str, response: &str) -> Result<Value> {
         Ok(self.command(id)?.returns.parse(response, self.channels.as_ref()))
     }
@@ -562,7 +610,7 @@ impl Driver {
 }
 
 /// The driver library.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Registry {
     drivers: Vec<Arc<Driver>>,
 }

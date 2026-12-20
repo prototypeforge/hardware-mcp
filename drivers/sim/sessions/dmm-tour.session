@@ -1,0 +1,78 @@
+# hardware-mcp session transcript v1
+# address: sim://dmm
+> *IDN?
+< hardware-mcp,SIM-DMM,SIM0001,0.1
+# driver: sim.dmm
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEASure:VOLTage:DC?
+< +3.30050836E0
+> SYSTem:ERRor?
+< +0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":3.30050836}}
+@ {"channel":null,"op":"measure","quantity":"voltage_ac"}
+> MEASure:VOLTage:AC?
+< +2.11074968E-3
+> SYSTem:ERRor?
+< +0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_ac","unit":"V","value":0.00211074968}}
+@ {"channel":null,"op":"measure","quantity":"current_dc"}
+> MEASure:CURRent:DC?
+< +1.23351516E-1
+> SYSTem:ERRor?
+< +0,"No error"
+= {"ok":{"overload":false,"quantity":"current_dc","unit":"A","value":0.123351516}}
+@ {"channel":null,"op":"measure","quantity":"resistance"}
+> MEASure:RESistance?
+< +9.98519358E3
+> SYSTem:ERRor?
+< +0,"No error"
+= {"ok":{"overload":false,"quantity":"resistance","unit":"Ohm","value":9985.19358}}
+@ {"channel":null,"op":"measure","quantity":"frequency"}
+> MEASure:FREQuency?
+< +9.99999731E2
+> SYSTem:ERRor?
+< +0,"No error"
+= {"ok":{"overload":false,"quantity":"frequency","unit":"Hz","value":999.999731}}
+@ {"args":{"value":100},"command":"sense.voltage_dc.range","op":"invoke"}
+> SENSe:VOLTage:DC:RANGe 100
+> SYSTem:ERRor?
+< +0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"sense.voltage_dc.range","op":"invoke"}
+> SENSe:VOLTage:DC:RANGe?
+< +1.00000000E2
+= {"ok":"+1.00000000E2"}
+@ {"args":{"value":1},"command":"sense.voltage_dc.range","op":"invoke"}
+> SENSe:VOLTage:DC:RANGe 1
+> SYSTem:ERRor?
+< +0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"read","op":"invoke"}
+> READ?
+< +9.90000000E+37
+= {"ok":"+9.90000000E+37"}
+@ {"command":"NOT:A:COMMAND?","op":"raw"}
+> NOT:A:COMMAND?
+<! timeout 5000
+> SYSTem:ERRor?
+< -113,"Undefined header"
+> SYSTem:ERRor?
+< +0,"No error"
+= {"error":"instrument reported an error: -113 \"Undefined header\""}
+@ {"args":{"value":true},"command":"sense.voltage_dc.autorange","op":"invoke"}
+> SENSe:VOLTage:DC:RANGe:AUTO ON
+> SYSTem:ERRor?
+< +0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"sense.voltage_dc.range","op":"invoke"}
+> SENSe:VOLTage:DC:RANGe?
+< +1.00000000E1
+= {"ok":"+1.00000000E1"}
+@ {"args":{},"command":"sense.voltage_dc.autorange","op":"invoke"}
+> SENSe:VOLTage:DC:RANGe:AUTO?
+< 1
+= {"ok":"1"}
+@ {"args":{},"command":"sense.voltage_dc.nplc","op":"invoke"}
+> SENSe:VOLTage:DC:NPLC?
+< +1.00000000E1
+= {"ok":"+1.00000000E1"}

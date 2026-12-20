@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use hwmcp_core::Error;
 use hwmcp_driver::Registry;
-use hwmcp_session::{Policy, RawPolicy, SessionManager};
+use hwmcp_session::{ActuatePolicy, Policy, RawPolicy, SessionManager};
 use hwmcp_sim::{Scripted, SimTransport};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -15,10 +15,7 @@ const DMM_IDN: &str = "hardware-mcp,SIM-DMM,SIM0001,0.1";
 fn manager() -> SessionManager {
     SessionManager::new(
         Registry::builtin().unwrap(),
-        Policy {
-            raw: RawPolicy::All,
-            actuate: false,
-        },
+        Policy::new(RawPolicy::All, ActuatePolicy::Deny),
     )
     .with_timeout(Duration::from_millis(200))
 }

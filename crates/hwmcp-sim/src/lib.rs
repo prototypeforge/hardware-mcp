@@ -13,10 +13,12 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
 mod dmm;
+mod lan;
 mod png;
 mod scope;
 
 pub use dmm::SimDmm;
+pub use lan::{serve_hislip, serve_vxi11};
 pub use scope::SimScope;
 
 /// Models available as `sim://<model>`.

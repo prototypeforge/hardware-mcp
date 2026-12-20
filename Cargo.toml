@@ -16,13 +16,14 @@ hwmcp-protocol = { path = "crates/hwmcp-protocol" }
 hwmcp-driver = { path = "crates/hwmcp-driver" }
 hwmcp-session = { path = "crates/hwmcp-session" }
 hwmcp-sim = { path = "crates/hwmcp-sim" }
+hwmcp-discovery = { path = "crates/hwmcp-discovery" }
 
 async-trait = "0.1"
 base64 = "0.22"
 clap = { version = "4", features = ["derive"] }
 nusb = { version = "0.2", features = ["tokio"] }
 regex = "1"
-rmcp = { version = "3.16", default-features = false, features = ["base64", "macros", "server", "schemars", "transport-io"] }
+rmcp = { version = "3.16", default-features = false, features = ["base64", "elicitation", "macros", "server", "schemars", "transport-io"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

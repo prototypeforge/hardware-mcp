@@ -44,7 +44,7 @@ pub struct InstrumentError {
 }
 
 /// Who a device says it is, as reported by `*IDN?`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Identity {
     pub manufacturer: String,
     pub model: String,

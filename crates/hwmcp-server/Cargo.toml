@@ -11,6 +11,8 @@ repository.workspace = true
 hwmcp-core.workspace = true
 hwmcp-driver.workspace = true
 hwmcp-session.workspace = true
+hwmcp-discovery.workspace = true
+async-trait.workspace = true
 base64.workspace = true
 clap.workspace = true
 rmcp.workspace = true
@@ -18,6 +20,7 @@ schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+toml.workspace = true
 
 [[bin]]
 name = "hardware-mcp"

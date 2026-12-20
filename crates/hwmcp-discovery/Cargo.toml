@@ -1,0 +1,22 @@
+[package]
+name = "hwmcp-discovery"
+description = "Finds instruments on the network, USB and serial ports for hardware-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["usb"]
+# USB enumeration. Disable to build without the nusb dependency.
+usb = ["dep:nusb"]
+
+[dependencies]
+serde.workspace = true
+tokio.workspace = true
+tokio-serial.workspace = true
+nusb = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio.workspace = true

@@ -3,7 +3,7 @@
 
 use hwmcp_core::Error;
 use hwmcp_driver::{Driver, Operation, Registry};
-use hwmcp_session::{Policy, RawPolicy, SessionManager};
+use hwmcp_session::{ActuatePolicy, Policy, RawPolicy, SessionManager};
 use hwmcp_sim::{Scripted, SimTransport};
 use serde_json::{json, Map, Value};
 use tokio::net::TcpListener;
@@ -337,20 +337,16 @@ fn supply() -> Registry {
     registry
 }
 
-async fn connect_supply(actuate: bool) -> (SessionManager, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+async fn connect_supply(
+    actuate: ActuatePolicy,
+) -> (SessionManager, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
     let instrument = Scripted::new("ACME,PSU1,1,1")
         .accept("VOLT 5")
         .reply("VOLT?", "5.000")
         .accept("DISP:BRIG 3")
         .accept("CAL:STOR");
     let log = instrument.log();
-    let m = SessionManager::new(
-        supply(),
-        Policy {
-            raw: RawPolicy::Deny,
-            actuate,
-        },
-    );
+    let m = SessionManager::new(supply(), Policy::new(RawPolicy::Deny, actuate));
     m.connect_transport(
         "test://psu",
         Box::new(SimTransport::new(Box::new(instrument))),
@@ -363,7 +359,7 @@ async fn connect_supply(actuate: bool) -> (SessionManager, std::sync::Arc<std::s
 
 #[tokio::test]
 async fn energizing_commands_are_denied_by_default() {
-    let (m, log) = connect_supply(false).await;
+    let (m, log) = connect_supply(ActuatePolicy::Deny).await;
     let denied = m
         .invoke("psu", "output.voltage", &args(json!({ "value": 5 })))
         .await
@@ -385,7 +381,7 @@ async fn energizing_commands_are_denied_by_default() {
 
 #[tokio::test]
 async fn energizing_commands_run_when_the_operator_allows_them() {
-    let (m, log) = connect_supply(true).await;
+    let (m, log) = connect_supply(ActuatePolicy::Allow).await;
     m.invoke("psu", "output.voltage", &args(json!({ "value": 5 })))
         .await
         .unwrap();
@@ -399,7 +395,7 @@ async fn energizing_commands_run_when_the_operator_allows_them() {
 
 #[tokio::test]
 async fn dangerous_commands_are_never_run() {
-    for actuate in [false, true] {
+    for actuate in [ActuatePolicy::Deny, ActuatePolicy::Allow] {
         let (m, log) = connect_supply(actuate).await;
         let denied = m.invoke("psu", "calibration.store", &Map::new()).await;
         assert!(matches!(denied, Err(Error::PolicyDenied(_))));

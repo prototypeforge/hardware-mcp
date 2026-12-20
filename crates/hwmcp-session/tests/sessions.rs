@@ -3,11 +3,14 @@
 
 use hwmcp_core::{DeviceClass, Error};
 use hwmcp_driver::Registry;
-use hwmcp_session::{Policy, RawPolicy, SessionManager};
+use hwmcp_session::{ActuatePolicy, Policy, RawPolicy, SessionManager};
 use tokio::net::TcpListener;
 
 fn manager(raw: RawPolicy) -> SessionManager {
-    SessionManager::new(Registry::builtin().unwrap(), Policy { raw, actuate: false })
+    SessionManager::new(
+        Registry::builtin().unwrap(),
+        Policy::new(raw, ActuatePolicy::Deny),
+    )
 }
 
 #[tokio::test]

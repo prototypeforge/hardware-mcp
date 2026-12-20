@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use hwmcp_driver::value::{Kind, TypeSpec};
 use hwmcp_driver::{Driver, Operation, Registry};
-use hwmcp_session::{Policy, RawPolicy, SessionManager};
+use hwmcp_session::{ActuatePolicy, Policy, RawPolicy, SessionManager};
 use hwmcp_sim::{Scripted, SimTransport};
 use serde_json::{json, Map, Value};
 
@@ -16,10 +16,7 @@ fn manager() -> SessionManager {
     // Everything allowed: this suite checks drivers, not policy.
     SessionManager::new(
         Registry::builtin().unwrap(),
-        Policy {
-            raw: RawPolicy::All,
-            actuate: true,
-        },
+        Policy::new(RawPolicy::All, ActuatePolicy::Allow),
     )
 }
 

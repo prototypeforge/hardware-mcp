@@ -10,10 +10,19 @@ struct Client {
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
     next_id: u64,
+    /// How to answer when the server asks the user to confirm something.
+    answer: &'static str,
+    /// The confirmation questions the server asked.
+    asked: Vec<String>,
 }
 
 impl Client {
     fn start(args: &[&str]) -> Self {
+        Self::start_with(args, json!({}))
+    }
+
+    /// Start with the given client capabilities, e.g. `{"elicitation": {}}`.
+    fn start_with(args: &[&str], capabilities: Value) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"))
             .args(args)
             .stdin(Stdio::piped())
@@ -28,10 +37,12 @@ impl Client {
             stdin,
             stdout,
             next_id: 1,
+            answer: "accept",
+            asked: Vec::new(),
         };
         let init = client.request(
             "initialize",
-            json!({ "protocolVersion": "2025-06-18", "capabilities": {},
+            json!({ "protocolVersion": "2025-06-18", "capabilities": capabilities,
                     "clientInfo": { "name": "test", "version": "0" } }),
         );
         assert_eq!(init["serverInfo"]["name"], "hardware-mcp");
@@ -56,7 +67,13 @@ impl Client {
                 "server closed stdout"
             );
             let message: Value = serde_json::from_str(&line).unwrap();
-            if message["id"] == id {
+            if message["method"] == "elicitation/create" {
+                self.asked
+                    .push(message["params"]["message"].as_str().unwrap().to_string());
+                assert_eq!(message["params"]["requestedSchema"]["type"], "object");
+                let result = json!({ "action": self.answer, "content": {} });
+                self.send(json!({ "jsonrpc": "2.0", "id": message["id"], "result": result }));
+            } else if message["id"] == id && message.get("method").is_none() {
                 return message;
             }
         }
@@ -99,11 +116,14 @@ fn lists_the_tool_surface() {
             "describe",
             "devices",
             "disconnect",
+            "discover",
             "invoke",
             "measure",
             "raw",
+            "restore",
             "screenshot",
-            "search_commands"
+            "search_commands",
+            "snapshot"
         ]
     );
 }
@@ -179,7 +199,18 @@ fn tools_describe_their_arguments_and_safety() {
         }
         // Clients use these hints for their approval rules.
         let read_only = tool["annotations"]["readOnlyHint"].as_bool().unwrap();
-        let expected = ["devices", "describe", "search_commands", "screenshot"].contains(&name);
+        let expected = [
+            "devices",
+            "describe",
+            "discover",
+            "search_commands",
+            "screenshot",
+            "snapshot",
+        ]
+        .contains(&name);
+        if name == "restore" {
+            assert_eq!(tool["annotations"]["destructiveHint"], true);
+        }
         assert_eq!(read_only, expected, "{name}");
         if name == "raw" {
             assert_eq!(tool["annotations"]["destructiveHint"], true);
@@ -394,4 +425,341 @@ fn several_simulated_instruments_at_once() {
     assert_eq!(aliases, ["sim-dmm", "sim-scope"]);
     assert_eq!(devices[1]["channels"], 2);
     assert!(devices[0].get("channels").is_none());
+}
+
+/// A fresh directory under the system's temporary directory.
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("hwmcp-stdio-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn error_text(result: &Value) -> String {
+    assert_eq!(result["isError"], true, "{result}");
+    result["content"][0]["text"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn raw_writes_ask_the_user_when_the_policy_says_confirm() {
+    let args = ["serve", "--sim", "dmm", "--allow-raw", "confirm"];
+    let mut client = Client::start_with(&args, json!({ "elicitation": {} }));
+
+    // Queries pass without a question.
+    let idn = client.call("raw", json!({ "device": "sim-dmm", "command": "*IDN?" }));
+    assert!(idn["structuredContent"]["response"]
+        .as_str()
+        .unwrap()
+        .contains("SIM-DMM"));
+    assert!(client.asked.is_empty());
+
+    // A write is put to the user, naming the instrument and the exact command.
+    let range = |client: &mut Client| {
+        let reply = client.call(
+            "raw",
+            json!({ "device": "sim-dmm", "command": "SENS:VOLT:DC:RANG?" }),
+        );
+        reply["structuredContent"]["response"]
+            .as_str()
+            .unwrap()
+            .parse::<f64>()
+            .unwrap()
+    };
+    assert_eq!(range(&mut client), 10.0);
+    let sent = client.call(
+        "raw",
+        json!({ "device": "sim-dmm", "command": "SENS:VOLT:DC:RANG 100" }),
+    );
+    assert_eq!(sent["isError"], false, "{sent}");
+    assert_eq!(client.asked.len(), 1);
+    assert!(client.asked[0].contains("sim-dmm") && client.asked[0].contains("SENS:VOLT:DC:RANG 100"));
+    assert_eq!(range(&mut client), 100.0);
+
+    // Declined: nothing is sent.
+    client.answer = "decline";
+    let declined = client.call(
+        "raw",
+        json!({ "device": "sim-dmm", "command": "SENS:VOLT:DC:RANG 1" }),
+    );
+    assert!(error_text(&declined).contains("declined"));
+    assert_eq!(client.asked.len(), 2);
+    assert_eq!(range(&mut client), 100.0);
+}
+
+#[test]
+fn confirmation_fails_closed_for_clients_that_cannot_ask() {
+    let mut client = Client::start(&["serve", "--sim", "dmm", "--allow-raw", "confirm"]);
+    let refused = client.call(
+        "raw",
+        json!({ "device": "sim-dmm", "command": "SENS:VOLT:DC:RANG 100" }),
+    );
+    assert!(error_text(&refused).contains("elicitation"));
+    assert!(client.asked.is_empty());
+    let reply = client.call(
+        "raw",
+        json!({ "device": "sim-dmm", "command": "SENS:VOLT:DC:RANG?" }),
+    );
+    let range: f64 = reply["structuredContent"]["response"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(range, 10.0, "the write was not sent");
+}
+
+#[test]
+fn a_config_file_sets_policy_limits_and_startup_connections() {
+    let dir = scratch("config");
+    let config = dir.join("hardware-mcp.toml");
+    std::fs::write(
+        &config,
+        r#"
+        [policy]
+        raw = "queries"
+        [policy.limits]
+        "timebase.scale" = { max = "10ms" }
+
+        [[policy.device]]
+        model = "SIM-DMM"
+        raw = "deny"
+
+        [[connect]]
+        address = "sim://scope"
+        alias = "bench-scope"
+        [[connect]]
+        address = "sim://dmm"
+        alias = "bench-dmm"
+        [[connect]]
+        address = "tcp://127.0.0.1:1"
+        alias = "switched-off"
+        "#,
+    )
+    .unwrap();
+    let mut client = Client::start(&["serve", "--config", config.to_str().unwrap()]);
+
+    // The unreachable instrument did not keep the server from starting.
+    let devices = client.call("devices", json!({}));
+    let devices = devices["structuredContent"]["devices"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let aliases: Vec<_> = devices.iter().map(|d| d["alias"].as_str().unwrap()).collect();
+    assert_eq!(aliases, ["bench-dmm", "bench-scope"]);
+    assert_eq!(devices[0]["policy"]["raw"], "deny");
+    assert_eq!(
+        devices[1]["policy"],
+        json!({ "raw": "queries", "actuate": "deny", "limits": 1 })
+    );
+
+    // The operator's limit is tighter than the instrument's own range.
+    let ok = client.call(
+        "invoke",
+        json!({ "device": "bench-scope", "command": "timebase.scale", "args": { "value": "5ms" } }),
+    );
+    assert_eq!(ok["isError"], false, "{ok}");
+    let over = client.call(
+        "invoke",
+        json!({ "device": "bench-scope", "command": "timebase.scale", "args": { "value": "20ms" } }),
+    );
+    assert!(error_text(&over).contains("operator's limit"));
+    let scale = client.call(
+        "invoke",
+        json!({ "device": "bench-scope", "command": "timebase.scale" }),
+    );
+    assert_eq!(scale["structuredContent"]["value"]["value"], 0.005);
+
+    // Per-device raw rules.
+    let allowed = client.call("raw", json!({ "device": "bench-scope", "command": "*IDN?" }));
+    assert_eq!(allowed["isError"], false);
+    let denied = client.call("raw", json!({ "device": "bench-dmm", "command": "*IDN?" }));
+    assert!(error_text(&denied).contains("model \"SIM-DMM\""));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn snapshot_then_restore_brings_a_setup_back() {
+    let dir = scratch("snapshot");
+    let mut client = Client::start(&["serve", "--sim", "scope,dmm", "--data-dir", dir.to_str().unwrap()]);
+    let set = |client: &mut Client, value: &str| {
+        let done = client.call(
+            "invoke",
+            json!({ "device": "sim-scope", "command": "timebase.scale", "args": { "value": value } }),
+        );
+        assert_eq!(done["isError"], false, "{done}");
+    };
+    set(&mut client, "5ms");
+    let snapshot = client.call("snapshot", json!({ "device": "sim-scope" }));
+    let snapshot = &snapshot["structuredContent"];
+    assert!(snapshot["settings"].as_u64().unwrap() >= 8, "{snapshot}");
+    let name = snapshot["name"].as_str().unwrap().to_string();
+    assert!(name.ends_with("-sim-scope-snapshot.json"));
+    assert!(std::path::Path::new(snapshot["file"].as_str().unwrap()).is_file());
+
+    set(&mut client, "1us");
+    let restored = client.call("restore", json!({ "device": "sim-scope", "snapshot": name }));
+    assert_eq!(restored["structuredContent"]["applied"], snapshot["settings"]);
+    let scale = client.call(
+        "invoke",
+        json!({ "device": "sim-scope", "command": "timebase.scale" }),
+    );
+    assert_eq!(scale["structuredContent"]["value"]["value"], 0.005);
+
+    // The resource URI works as well as the name; other paths and other instruments do not.
+    let by_uri = client.call(
+        "restore",
+        json!({ "device": "sim-scope", "snapshot": snapshot["resource"] }),
+    );
+    assert_eq!(by_uri["isError"], false, "{by_uri}");
+    let wrong_device = client.call("restore", json!({ "device": "sim-dmm", "snapshot": name }));
+    assert!(error_text(&wrong_device).contains("driver"));
+    for outside in ["../../etc/passwd", "/etc/passwd", "missing.json"] {
+        let refused = client.call("restore", json!({ "device": "sim-scope", "snapshot": outside }));
+        assert_eq!(refused["isError"], true, "{outside}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn saved_data_is_offered_as_resources() {
+    let dir = scratch("resources");
+    std::fs::write(dir.join(".hidden"), "secret").unwrap();
+    let mut client = Client::start(&["serve", "--sim", "scope", "--data-dir", dir.to_str().unwrap()]);
+    let init_capabilities = client.request("resources/list", json!({}));
+    assert_eq!(
+        init_capabilities["resources"].as_array().unwrap().len(),
+        1,
+        "only the device list"
+    );
+
+    let capture = client.call("capture", json!({ "device": "sim-scope", "channel": 1 }));
+    let csv_uri = capture["structuredContent"]["resource"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(csv_uri.starts_with("hwmcp://data/") && csv_uri.ends_with("-sim-scope-ch1.csv"));
+    client.call("screenshot", json!({ "device": "sim-scope" }));
+
+    let listed = client.request("resources/list", json!({}));
+    let listed = listed["resources"].as_array().unwrap();
+    assert_eq!(listed.len(), 3);
+    assert_eq!(listed[0]["uri"], "hwmcp://devices");
+    let types: Vec<_> = listed.iter().map(|r| r["mimeType"].as_str().unwrap()).collect();
+    assert!(
+        types.contains(&"text/csv") && types.contains(&"image/png"),
+        "{types:?}"
+    );
+    assert!(listed
+        .iter()
+        .all(|r| !r["uri"].as_str().unwrap().contains("hidden")));
+
+    let csv = client.request("resources/read", json!({ "uri": csv_uri }));
+    let text = csv["contents"][0]["text"].as_str().unwrap();
+    assert_eq!(text.lines().count(), 1201);
+    assert_eq!(csv["contents"][0]["mimeType"], "text/csv");
+
+    let png_uri = listed
+        .iter()
+        .find(|r| r["mimeType"] == "image/png")
+        .map(|r| r["uri"].as_str().unwrap().to_string())
+        .unwrap();
+    let png = client.request("resources/read", json!({ "uri": png_uri }));
+    let blob = png["contents"][0]["blob"].as_str().unwrap();
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(blob).unwrap();
+    assert!(bytes.starts_with(b"\x89PNG"));
+
+    let devices = client.request("resources/read", json!({ "uri": "hwmcp://devices" }));
+    let devices: Value = serde_json::from_str(devices["contents"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(devices["devices"][0]["alias"], "sim-scope");
+
+    for bad in [
+        "hwmcp://data/.hidden",
+        "hwmcp://data/../../etc/passwd",
+        "hwmcp://data/missing.csv",
+        "file:///etc/passwd",
+    ] {
+        let refused = client.exchange("resources/read", json!({ "uri": bad }));
+        assert!(refused.get("error").is_some(), "{bad}: {refused}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn discover_answers_even_when_nothing_is_found() {
+    let mut client = Client::start(&["serve", "--sim", "dmm"]);
+    let report = client.call("discover", json!({ "wait_seconds": 0.2 }));
+    let report = &report["structuredContent"];
+    assert!(report["found"].is_array(), "{report}");
+    assert_eq!(report["already_connected"], json!(["sim://dmm"]));
+}
+
+#[test]
+fn a_recorded_session_replays_and_a_changed_one_fails() {
+    let dir = scratch("record");
+    let sessions = dir.join("sessions");
+    {
+        let args = [
+            "serve",
+            "--sim",
+            "dmm,scope",
+            "--record",
+            sessions.to_str().unwrap(),
+        ];
+        let data = dir.join("data");
+        let mut args = args.to_vec();
+        args.extend(["--data-dir", data.to_str().unwrap()]);
+        let mut client = Client::start(&args);
+        client.call(
+            "measure",
+            json!({ "device": "sim-dmm", "quantity": "voltage_dc" }),
+        );
+        client.call("capture", json!({ "device": "sim-scope", "channel": 1 }));
+        client.call(
+            "invoke",
+            json!({ "device": "sim-scope", "command": "timebase.scale", "args": { "value": "1ms" } }),
+        );
+    }
+    let files: Vec<_> = std::fs::read_dir(&sessions)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(files.len(), 2, "one transcript per device: {files:?}");
+
+    let replay = |path: &std::path::Path| {
+        Command::new(env!("CARGO_BIN_EXE_hardware-mcp"))
+            .args(["replay", path.to_str().unwrap()])
+            .output()
+            .unwrap()
+    };
+    let ok = replay(&sessions);
+    let stdout = String::from_utf8_lossy(&ok.stdout).into_owned();
+    assert!(ok.status.success(), "{stdout}");
+    assert_eq!(stdout.matches("ok ").count(), 2, "{stdout}");
+    assert!(stdout.contains("sim.scope") && stdout.contains("sim.dmm"));
+
+    // The instrument "used to" be sent a different command: the driver has drifted.
+    let scope = files
+        .iter()
+        .find(|f| f.to_str().unwrap().contains("scope"))
+        .unwrap();
+    let text = std::fs::read_to_string(scope).unwrap();
+    assert!(text.contains("> :TIMebase:MAIN:SCALe 0.001"), "{text}");
+    std::fs::write(
+        scope,
+        text.replace("> :TIMebase:MAIN:SCALe 0.001", "> :TIM:SCAL 0.001"),
+    )
+    .unwrap();
+    let failed = replay(&sessions);
+    let stdout = String::from_utf8_lossy(&failed.stdout).into_owned();
+    assert!(!failed.status.success());
+    assert!(
+        stdout.contains("FAILED") && stdout.contains(":TIM:SCAL 0.001"),
+        "{stdout}"
+    );
+    assert_eq!(
+        stdout.matches("ok ").count(),
+        1,
+        "the other transcript still replays: {stdout}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }

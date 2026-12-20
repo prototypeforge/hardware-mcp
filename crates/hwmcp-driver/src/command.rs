@@ -1,7 +1,7 @@
 //! The command model: every device function as a typed, documented command
 //! that can be searched, validated and rendered to protocol text.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use hwmcp_core::{Error, Result, SafetyClass};
@@ -204,6 +204,9 @@ pub struct Plan {
     pub message: String,
     pub safety: SafetyClass,
     pub settle: Duration,
+    /// The numeric arguments (quantities in their base unit, integers) by
+    /// name, so operator limits can be checked against what will be sent.
+    pub numbers: BTreeMap<String, f64>,
 }
 
 impl Command {
@@ -376,15 +379,19 @@ impl Command {
                 ))
             })?;
         let mut rendered = Vec::new();
+        let mut numbers = BTreeMap::new();
         for arg in self
             .args
             .iter()
             .filter(|a| template.placeholders().contains(&a.name))
         {
-            rendered.push((
-                arg.name.clone(),
-                arg.spec.render(&arg.name, &args[&arg.name], channels)?,
-            ));
+            let text = arg.spec.render(&arg.name, &args[&arg.name], channels)?;
+            if matches!(arg.spec.kind, Kind::Quantity | Kind::Int) {
+                if let Ok(number) = text.parse() {
+                    numbers.insert(arg.name.clone(), number);
+                }
+            }
+            rendered.push((arg.name.clone(), text));
         }
         Ok(Plan {
             command: self.id.clone(),
@@ -400,6 +407,7 @@ impl Command {
             } else {
                 self.settle
             },
+            numbers,
         })
     }
 
