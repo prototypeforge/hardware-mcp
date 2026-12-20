@@ -98,6 +98,14 @@ jobs:
           - name: macOS Intel
             target: x86_64-apple-darwin
             os: macos-latest
+          - name: Windows x86-64
+            target: x86_64-pc-windows-msvc
+            os: windows-latest
+            exe: .exe
+    # The scripts are bash; on Windows that is Git Bash.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -115,8 +123,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y qemu-user
       - name: Run the binary
         run: |
-          bin=target/${{ matrix.target }}/release/hardware-mcp
-          file "$bin"
+          bin=target/${{ matrix.target }}/release/hardware-mcp${{ matrix.exe }}
+          file "$bin" || true
           ${{ matrix.qemu }} "$bin" --version
           ${{ matrix.qemu }} "$bin" drivers
       # A build that is being published goes straight onto the release, so publishing never

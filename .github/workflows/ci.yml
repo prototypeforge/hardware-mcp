@@ -29,6 +29,16 @@ jobs:
       # The same script contributors run locally.
       - run: scripts/check.sh
 
+  # Windows has its own paths, pipes and process handling; the tests run there too.
+  windows:
+    name: tests on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+
   # The oldest Rust the README promises must keep compiling the workspace.
   msrv:
     name: minimum Rust (1.88)

@@ -7,7 +7,7 @@
 [![Status: alpha](https://img.shields.io/badge/status-alpha-yellow)](#what-works-today)
 [![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-93450a?logo=rust)](https://www.rust-lang.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Platforms: Linux, Raspberry Pi, macOS](https://img.shields.io/badge/platforms-Linux%20%7C%20Raspberry%20Pi%20%7C%20macOS-informational)](#quick-start)
+[![Platforms: Linux, Raspberry Pi, macOS, Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20Raspberry%20Pi%20%7C%20macOS%20%7C%20Windows-informational)](#quick-start)
 [![MCP](https://img.shields.io/badge/protocol-MCP-6f42c1)](https://modelcontextprotocol.io)
 
 An [MCP](https://modelcontextprotocol.io) server, written in Rust, that connects LLMs to test & measurement
@@ -274,6 +274,7 @@ Prebuilt binaries are attached to each [release](https://github.com/prototypefor
 | Raspberry Pi 2 and later, 32-bit OS | `hardware-mcp-<version>-armv7-unknown-linux-musleabihf.tar.gz` |
 | macOS, Apple silicon | `hardware-mcp-<version>-aarch64-apple-darwin.tar.gz` |
 | macOS, Intel | `hardware-mcp-<version>-x86_64-apple-darwin.tar.gz` |
+| Windows, x86-64 | `hardware-mcp-<version>-x86_64-pc-windows-msvc.zip` |
 
 The Linux binaries are static and do not depend on the system's C library. The original Raspberry Pi
 and the Pi Zero / Zero W (ARMv6) are not built. On Linux, add yourself to the group that owns serial
