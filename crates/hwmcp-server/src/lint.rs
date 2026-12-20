@@ -75,6 +75,13 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
                 Ok(None) => Some("is not in the register dialect (REG, REG?, IREG?)".to_string()),
                 Err(why) => Some(why),
             },
+            Protocol::NanovnaV2 => match hwmcp_protocol::nanovna2::Command::parse(&message) {
+                Ok(Some(_)) => None,
+                Ok(None) => {
+                    Some("is not in the NanoVNA V2 dialect (MODEL?, FW?, REG, REG?, SWEEP?)".to_string())
+                }
+                Err(why) => Some(why),
+            },
             // A second line would be a second command the driver never declared.
             Protocol::Scpi | Protocol::Shell => message
                 .contains(';')

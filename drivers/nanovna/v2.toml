@@ -1,0 +1,88 @@
+# NanoVNA V2 (S-A-A-2) and LiteVNA: a binary register protocol on a USB serial port.
+[driver]
+id       = "nanovna.v2"
+name     = "NanoVNA V2 / LiteVNA vector network analyzer"
+class    = ["vna"]
+protocol = "nanovna_v2"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["NanoVNA,V2 rev 2,,2.2", "NanoVNA,V2 rev 4,,1.1"]
+notes = """
+For the NanoVNA V2 family (S-A-A-2, V2 Plus, V2 Plus4) and the LiteVNA 62 / 64,
+which use the same protocol. Written from the NanoVNA V2 firmware and manual,
+the LiteVNA user guide and the nanovna-saver host software; never run against
+the hardware. Connect explicitly: nanovna2:///dev/ttyACM0. A classic NanoVNA
+(-H, -H4) has a text shell instead; use shell:// for it.
+SWEEP DATA IS NOT CALIBRATED. These devices do not apply their stored
+calibration to what they send over USB, and this driver does not correct the
+data either. S11 and S21 are the raw received waves divided by the reference
+wave: good for seeing the shape of a response, not for accurate magnitude or
+phase. Treat every number as approximate and say so.
+The limits below are the widest of the family (LiteVNA: 50 kHz to 6.3 GHz).
+A NanoVNA V2 stops at 3 GHz (V2 Plus4: 4.4 GHz); what it does when asked for
+more is not known. More than 1024 points per sweep is not attempted.
+While a sweep runs the device's own screen is frozen; it is handed back after
+each sweep. The battery voltage register exists on the LiteVNA only.
+Not mapped: averaging, output power, the LiteVNA screenshot, firmware update.
+"""
+
+[identify]
+manufacturer = "NanoVNA"
+model        = "MODEL?"
+firmware     = "FW?"
+
+# Every known member of the family reports device variant 2.
+[[match]]
+idn = { manufacturer = "NanoVNA", model = "V2 rev [0-9]+" }
+
+[capability.sweep]
+query          = "SWEEP? {start} {stop} {points}"
+decoder        = "frequency_pairs"
+parameters     = ["S11", "S21"]
+min_frequency  = 50000.0
+max_frequency  = 6.3e9
+min_points     = 2
+max_points     = 1024
+default_points = 101
+calibrated     = false
+timeout_ms     = 60000
+
+[[command]]
+id      = "sweep.start"
+doc     = "Start frequency of the device's current sweep, in hertz, as last set by a sweep."
+get     = "REG? 0x00 u64"
+returns = { type = "int" }
+
+[[command]]
+id      = "sweep.step"
+doc     = "Frequency step of the device's current sweep, in hertz."
+get     = "REG? 0x10 u64"
+returns = { type = "int" }
+
+[[command]]
+id      = "sweep.points"
+doc     = "Number of points of the device's current sweep."
+get     = "REG? 0x20 u16"
+returns = { type = "int" }
+
+[[command]]
+id     = "display.release"
+doc    = "Hand the screen back to the device's own interface, in case a sweep left it frozen."
+action = "REG 0x26 u8 2"
+
+[[command]]
+id      = "system.hardware_revision"
+doc     = "Hardware revision number the device reports."
+get     = "REG? 0xF2"
+returns = { type = "int" }
+
+[[command]]
+id      = "system.version"
+doc     = "Firmware version, major.minor."
+get     = "FW?"
+
+[[command]]
+id      = "system.battery"
+doc     = "Battery voltage in millivolts. LiteVNA only; other devices report a meaningless number."
+get     = "REG? 0x5C u16"
+returns = { type = "int" }

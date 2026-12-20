@@ -2,5 +2,6 @@
 //! Modbus and serial-shell instruments be driven through the same model.
 
 pub mod modbus;
+pub mod nanovna2;
 pub mod scpi;
 pub mod shell;

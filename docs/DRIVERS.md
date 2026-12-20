@@ -211,6 +211,24 @@ specific: with `map=`, a model number the driver does not list stays a number an
 Options go between the address and the value. A Modbus exception from the device becomes an instrument
 error with the exception code. Coils and discrete inputs are not supported yet.
 
+### NanoVNA V2 binary protocol
+
+`protocol = "nanovna_v2"` is for analyzers of the NanoVNA V2 (S-A-A-2) family, the LiteVNA included.
+Connect with `nanovna2:///dev/ttyACM0`. Templates use the adapter's dialect:
+
+| Template | Meaning |
+|---|---|
+| `MODEL?` | `V2 rev <n>` for the known device variant, otherwise `variant <v> rev <n>` |
+| `FW?` | firmware version, `major.minor` |
+| `REG? <address> [u8\|u16\|u32\|u64]` | read a register (`u8` unless given); addresses may be hex (`0xF2`) |
+| `REG <address> [u8\|u16\|u32\|u64] <value>` | write a register |
+| `SWEEP? {start} {stop} {points}` | one sweep; a line `frequency s11re s11im s21re s21im` per point |
+
+The sweep sets start, step and point count, clears the device's FIFO, reads the records in batches of
+at most 255, orders them by the point index each record carries, divides the received waves by the
+reference wave, and hands the screen back to the device. Declare `calibrated = false` in
+`[capability.sweep]`: these devices do not apply their stored calibration to USB data.
+
 ### Serial shells
 
 `protocol = "shell"`, plus how the shell talks. Connect with `shell:///dev/ttyACM0`.

@@ -163,7 +163,7 @@ fn driver_lint_passes_the_library_and_fails_a_bad_descriptor() {
     let files = run(&["driver", "lint", "--strict", &repository("drivers")]);
     assert!(files.status.success(), "{}", text(&files.stdout));
     assert!(
-        text(&files.stdout).contains("12 descriptor(s) checked"),
+        text(&files.stdout).contains("14 descriptor(s) checked"),
         "{}",
         text(&files.stdout)
     );

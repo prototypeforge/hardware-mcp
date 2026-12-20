@@ -67,6 +67,8 @@ pub enum Address {
     ModbusTcp { host: String, port: u16, unit: u8 },
     /// An instrument with a text shell on a serial port: `shell:///dev/ttyACM0?baud=115200`.
     Shell { path: String, baud: u32 },
+    /// A NanoVNA V2 or LiteVNA (binary protocol) on a serial port: `nanovna2:///dev/ttyACM0`.
+    NanovnaV2 { path: String, baud: u32 },
     /// A bridge program the operator configured: `plugin://name`.
     Plugin { name: String },
     /// Built-in simulated instrument: `sim://dmm`.
@@ -178,6 +180,10 @@ impl Address {
                 let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
                 Ok(Self::Shell { path, baud })
             }
+            "nanovna2" => {
+                let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
+                Ok(Self::NanovnaV2 { path, baud })
+            }
             "modbus" => {
                 let (path, baud, unit) = with_options(DEFAULT_USB_BAUD, true)?;
                 Ok(Self::Modbus { path, baud, unit })
@@ -241,6 +247,7 @@ impl std::fmt::Display for Address {
             }
             Self::Serial { path, baud } => write!(f, "serial://{path}?baud={baud}"),
             Self::Shell { path, baud } => write!(f, "shell://{path}?baud={baud}"),
+            Self::NanovnaV2 { path, baud } => write!(f, "nanovna2://{path}?baud={baud}"),
             Self::Modbus { path, baud, unit } => write!(f, "modbus://{path}?baud={baud}&unit={unit}"),
             Self::ModbusTcp { host, port, unit } => {
                 write!(f, "modbus-tcp://{}:{port}?unit={unit}", bracket(host))
@@ -354,6 +361,17 @@ mod tests {
                 port: 502,
                 unit: 7
             }
+        );
+        assert_eq!(
+            parse("nanovna2:///dev/ttyACM0"),
+            Address::NanovnaV2 {
+                path: "/dev/ttyACM0".into(),
+                baud: 115_200
+            }
+        );
+        assert_eq!(
+            parse("nanovna2:///dev/ttyACM0").to_string(),
+            "nanovna2:///dev/ttyACM0?baud=115200"
         );
         assert_eq!(
             parse("shell://COM7"),

@@ -256,9 +256,9 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                     .map(|c| format!("{c:?}").to_lowercase())
                     .collect();
                 println!(
-                    "{:<22} {:<7} {:<10} {:<17} {}",
+                    "{:<22} {:<10} {:<10} {:<17} {}",
                     d.id,
-                    format!("{:?}", d.protocol).to_lowercase(),
+                    d.protocol.name(),
                     format!("{:?}", d.status).to_lowercase(),
                     classes.join(","),
                     d.name

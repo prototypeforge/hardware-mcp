@@ -56,6 +56,11 @@ const BUILTIN: &[(&str, &str)] = &[
     ("sim/psu.toml", include_str!("../../../drivers/sim/psu.toml")),
     ("sim/scope.toml", include_str!("../../../drivers/sim/scope.toml")),
     ("sim/vna.toml", include_str!("../../../drivers/sim/vna.toml")),
+    ("sim/vna2.toml", include_str!("../../../drivers/sim/vna2.toml")),
+    (
+        "nanovna/v2.toml",
+        include_str!("../../../drivers/nanovna/v2.toml"),
+    ),
 ];
 
 /// How much a driver can be trusted.
@@ -89,6 +94,20 @@ pub enum Protocol {
     Scpi,
     Modbus,
     Shell,
+    /// The binary register protocol of the NanoVNA V2 family, through its text façade.
+    NanovnaV2,
+}
+
+impl Protocol {
+    /// The name descriptors use for it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Scpi => "scpi",
+            Self::Modbus => "modbus",
+            Self::Shell => "shell",
+            Self::NanovnaV2 => "nanovna_v2",
+        }
+    }
 }
 
 /// How an instrument without `*IDN?` is identified. Each field is either a
@@ -215,6 +234,14 @@ struct RawSweep {
     /// A sweep takes longer than an ordinary reply.
     #[serde(default = "sweep_timeout")]
     timeout_ms: u64,
+    /// Whether the data comes with the instrument's calibration applied.
+    /// Set to false for devices that hand out raw, uncorrected measurements.
+    #[serde(default = "yes")]
+    calibrated: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn two() -> u32 {
@@ -246,6 +273,8 @@ pub struct SweepCapability {
     pub max_points: u32,
     pub default_points: u32,
     pub timeout: std::time::Duration,
+    /// False when the instrument hands out raw data without its calibration.
+    pub calibrated: bool,
 }
 
 impl SweepCapability {
@@ -580,7 +609,7 @@ impl Driver {
             (Some(_), Protocol::Scpi) => {
                 return Err(err("[identify] is for non-SCPI drivers; SCPI uses *IDN?".into()))
             }
-            (None, Protocol::Modbus | Protocol::Shell) => {
+            (None, Protocol::Modbus | Protocol::Shell | Protocol::NanovnaV2) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
                 ))
@@ -656,6 +685,7 @@ impl Driver {
                     max_points: s.max_points,
                     default_points: s.default_points,
                     timeout: std::time::Duration::from_millis(s.timeout_ms),
+                    calibrated: s.calibrated,
                 })
             }
         };
@@ -953,6 +983,7 @@ impl Driver {
                     "max_frequency_hz": s.max_frequency,
                     "max_points": s.max_points,
                     "default_points": s.default_points,
+                    "calibrated": s.calibrated,
                 })),
             },
             "command_count": self.commands.len(),

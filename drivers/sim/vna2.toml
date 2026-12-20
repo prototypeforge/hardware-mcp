@@ -1,0 +1,75 @@
+# Simulated network analyzer speaking the NanoVNA V2 binary protocol.
+[driver]
+id       = "sim.vna2"
+name     = "Simulated vector network analyzer (NanoVNA V2 protocol)"
+class    = ["vna"]
+protocol = "nanovna_v2"
+status   = "simulated"
+coverage = "partial"
+idn_examples = ["hardware-mcp,variant 83 rev 1,,0.1"]
+
+[identify]
+manufacturer = "hardware-mcp"
+model        = "MODEL?"
+firmware     = "FW?"
+
+# The simulator reports variant 0x53, which no real device does.
+[[match]]
+idn = { manufacturer = "hardware-mcp", model = "variant 83 rev [0-9]+" }
+
+[capability.sweep]
+query          = "SWEEP? {start} {stop} {points}"
+decoder        = "frequency_pairs"
+parameters     = ["S11", "S21"]
+min_frequency  = 50000.0
+max_frequency  = 6.3e9
+min_points     = 2
+max_points     = 1024
+default_points = 101
+calibrated     = false
+
+[[command]]
+id      = "sweep.start"
+doc     = "Start frequency of the device's current sweep, in hertz, as last set by a sweep."
+get     = "REG? 0x00 u64"
+returns = { type = "int" }
+
+[[command]]
+id      = "sweep.step"
+doc     = "Frequency step of the device's current sweep, in hertz."
+get     = "REG? 0x10 u64"
+returns = { type = "int" }
+
+[[command]]
+id      = "sweep.points"
+doc     = "Number of points of the device's current sweep."
+get     = "REG? 0x20 u16"
+returns = { type = "int" }
+
+[[command]]
+id     = "display.release"
+doc    = "Hand the screen back to the device's own interface."
+action = "REG 0x26 u8 2"
+
+[[command]]
+id      = "display.mode"
+doc     = "The mode register: 2 after the screen was handed back."
+get     = "REG? 0x26"
+returns = { type = "int" }
+
+[[command]]
+id      = "system.hardware_revision"
+doc     = "Hardware revision number the device reports."
+get     = "REG? 0xF2"
+returns = { type = "int" }
+
+[[command]]
+id      = "system.version"
+doc     = "Firmware version, major.minor."
+get     = "FW?"
+
+[[command]]
+id      = "system.battery"
+doc     = "Battery voltage in millivolts."
+get     = "REG? 0x5C u16"
+returns = { type = "int" }

@@ -16,6 +16,7 @@ use async_trait::async_trait;
 use hwmcp_core::{DeviceClass, Error, Identity, Reading, Result, Sweep, Waveform};
 use hwmcp_driver::{Driver, Operation, Plan, Protocol, Registry, Status};
 use hwmcp_protocol::modbus::{Framing, ModbusClient, ModbusFacade};
+use hwmcp_protocol::nanovna2::V2Facade;
 use hwmcp_protocol::scpi::{self, ScpiClient};
 use hwmcp_protocol::shell::{ShellFacade, ShellSettings};
 use hwmcp_sim::SimTransport;
@@ -370,6 +371,18 @@ impl SessionManager {
                 transport
             }
             Address::Shell { .. } => unreachable!("handled by the guard above"),
+            Address::NanovnaV2 { path, baud } => {
+                let (transport, found) = self
+                    .open_v2(Box::new(open_serial(path, *baud)?), &address)
+                    .await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "vna2" => {
+                let (transport, found) = self.open_v2(hwmcp_sim::vna2::connect(), &address).await?;
+                known = Some(found);
+                transport
+            }
             Address::Sim { model } => Box::new(SimTransport::new(hwmcp_sim::create(model)?)),
         };
         let recorder = self.recorder(&address.to_string())?;
@@ -436,6 +449,24 @@ impl SessionManager {
         }
         Err(last
             .unwrap_or_else(|| Error::Driver(format!("{address} has a shell, but no driver recognizes it"))))
+    }
+
+    /// Wrap a serial line to a NanoVNA V2 family analyzer and find the driver that recognizes it.
+    async fn open_v2(
+        &self,
+        stream: BoxStream,
+        address: &Address,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = V2Facade::connect(stream, self.timeout).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::NanovnaV2) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver(format!(
+            "{address} speaks the NanoVNA V2 protocol, but no driver recognizes it"
+        )))
     }
 
     /// Attach an already opened transport. `address` labels the device in listings.

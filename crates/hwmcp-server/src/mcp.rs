@@ -182,8 +182,10 @@ struct ConnectArgs {
     /// `usbtmc://1ab1:04ce`. `serial:///dev/ttyUSB0?baud=115200` for serial ports.
     /// `modbus:///dev/ttyUSB0?baud=115200&unit=1` and `modbus-tcp://host?unit=1` for Modbus
     /// devices such as bench power supplies. `shell:///dev/ttyACM0` for devices with a text
-    /// shell, such as a NanoVNA. `plugin://name` for a bridge program the operator configured.
-    /// `sim://dmm`, `sim://scope`, `sim://psu` or `sim://vna` for the built-in simulated instruments.
+    /// shell, such as a classic NanoVNA. `nanovna2:///dev/ttyACM0` for a NanoVNA V2 or LiteVNA.
+    /// `plugin://name` for a bridge program the operator configured.
+    /// `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna` or `sim://vna2` for the built-in simulated
+    /// instruments.
     address: String,
     /// Optional short name for the device, e.g. "bench-dmm". Defaults to one derived from the model.
     alias: Option<String>,
@@ -571,7 +573,12 @@ impl Server {
                 summary
             })
             .collect();
-        reply(Ok(json!({
+        // Some analyzers hand out raw data; a model must not present that as a measurement.
+        let calibrated = match self.manager.describe(&args.device).await {
+            Ok(overview) => overview["capabilities"]["sweep"]["calibrated"] != json!(false),
+            Err(_) => true,
+        };
+        let mut summary = json!({
             "device": args.device,
             "points": sweep.frequencies.len(),
             "start_hz": sweep.frequencies.first(),
@@ -580,7 +587,16 @@ impl Server {
             "file": file,
             "resource": resource,
             "format": "Touchstone, real/imaginary, 50 ohm; parameters that were not measured are written as zero",
-        })))
+            "calibrated": calibrated,
+        });
+        if !calibrated {
+            summary["caution"] = json!(
+                "UNCALIBRATED: this instrument sends raw data without its calibration, and no \
+                 correction was applied here. The shape of the response is meaningful; absolute \
+                 magnitude, phase and VSWR are not. Tell the user."
+            );
+        }
+        reply(Ok(summary))
     }
 
     #[tool(

@@ -110,8 +110,15 @@ templates:
 - **Serial shells** (NanoVNA and similar): a template whose first word ends in `?` is a query, sent
   without the `?`, whose output up to the next prompt is the reply. Anything a non-query command prints
   is treated as its error message, since such shells are silent on success.
+- **NanoVNA V2 binary protocol** (NanoVNA V2 family, LiteVNA): one-byte opcodes that read and write
+  registers, and a FIFO of 32-byte records with the raw reference and received waves per frequency.
+  The adapter turns `SWEEP? start stop points` into the whole exchange and returns the same text a
+  NanoVNA shell prints for `scan`, so one decoder serves both. The data is uncorrected: these devices
+  keep their calibration to themselves, and correcting on the host (a calibration procedure with
+  open, short, load and through standards, stored per device) is not built yet. Drivers declare
+  `calibrated = false`, and the sweep tool passes that on with every result.
 
-Both adapters answer `SYSTem:ERRor?` from a queue of their own. A Modbus exception, a value that does not
+All adapters answer `SYSTem:ERRor?` from a queue of their own. A Modbus exception, a value that does not
 fit a register, a shell's "unknown command" reply all surface exactly like a SCPI instrument error, which
 is what lets the actor's "write, then read the error queue" discipline work for every protocol.
 

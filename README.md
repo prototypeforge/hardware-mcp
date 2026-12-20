@@ -1,20 +1,14 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
-    <img src="docs/assets/logo-light.svg" alt="hardware-mcp" width="388">
-  </picture>
-</p>
+# ![hardware-mcp](docs/assets/logo.svg)
 
-<p align="center"><strong>Give AI models hands on the lab bench.</strong></p>
+**Give AI models hands on the lab bench.**
 
-<p align="center">
-  <a href="https://github.com/prototypeforge/hardware-mcp/actions/workflows/ci.yml"><img src="https://github.com/prototypeforge/hardware-mcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/prototypeforge/hardware-mcp/actions/workflows/release.yml"><img src="https://github.com/prototypeforge/hardware-mcp/actions/workflows/release.yml/badge.svg" alt="Release builds"></a>
-  <img src="https://img.shields.io/badge/status-pre--alpha-orange" alt="Status: pre-alpha">
-  <img src="https://img.shields.io/badge/rust-1.88%2B-93450a?logo=rust" alt="Rust 1.88 or newer">
-  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT or Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Raspberry%20Pi%20%7C%20macOS-informational" alt="Platforms: Linux, Raspberry Pi, macOS">
-</p>
+[![CI](https://github.com/prototypeforge/hardware-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/prototypeforge/hardware-mcp/actions/workflows/ci.yml)
+[![Release builds](https://github.com/prototypeforge/hardware-mcp/actions/workflows/release.yml/badge.svg)](https://github.com/prototypeforge/hardware-mcp/actions/workflows/release.yml)
+[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](#what-works-today)
+[![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-93450a?logo=rust)](https://www.rust-lang.org)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
+[![Platforms: Linux, Raspberry Pi, macOS](https://img.shields.io/badge/platforms-Linux%20%7C%20Raspberry%20Pi%20%7C%20macOS-informational)](#quick-start)
+[![MCP](https://img.shields.io/badge/protocol-MCP-6f42c1)](https://modelcontextprotocol.io)
 
 An [MCP](https://modelcontextprotocol.io) server, written in Rust, that connects LLMs to test & measurement
 instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators, spectrum analyzers and more.
@@ -177,6 +171,7 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | untested on hardware | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
 | `riden.rd6006` | Riden RD6006 (Modbus) | untested on hardware | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
 | `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
+| `nanovna.v2` | NanoVNA V2 family and LiteVNA 62 / 64 (binary protocol) | untested on hardware | S11 / S21 sweeps, **uncalibrated**; sweep settings, battery voltage (LiteVNA), hand the screen back |
 | `nanovna.nanovna` | NanoVNA-H / -H4 (serial shell; not the V2 or LiteVNA) | untested on hardware | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
 | `generic.scpi` | anything that answers `*IDN?` | n/a | identification and policy-gated `raw` only |
 | `sim.dmm`, `sim.scope`, `sim.psu`, `sim.vna` | built-in simulators | simulated | everything their descriptors declare |
@@ -197,6 +192,10 @@ The command model is the same for every instrument; only the text in a descripto
   register dialect: `REG? 10 x100` reads holding register 10 and divides by 100, `REG 8 x100 {value}`
   writes one. Modbus exceptions come back as instrument errors.
 - **Serial shells** (`protocol = "shell"`), as on a NanoVNA: a command line, its output, a prompt.
+- **NanoVNA V2 binary protocol** (`protocol = "nanovna_v2"`), which the LiteVNA speaks too: register
+  reads and writes and a sweep, written as `REG? 0x20 u16`, `REG 0x26 u8 2` and `SWEEP? {start} {stop} {points}`.
+  These devices send raw data: their stored calibration is not applied, and host-side correction is not
+  implemented yet, so every sweep result is marked `"calibrated": false` with a caution for the model.
 - **Anything else**, through a **bridge plugin**: a program the operator configures that presents its
   instrument as line-based SCPI on standard input and output. The server starts it when a model connects
   to `plugin://name`; a model can never choose what is run. Add a descriptor for the bridged instrument
@@ -311,9 +310,10 @@ To use a real instrument, drop `--sim` and ask the model to connect to its addre
 | `serial:///dev/ttyUSB0?baud=115200` | Serial port, 8N1. `serial://COM3?baud=9600` on Windows |
 | `modbus:///dev/ttyUSB0?baud=115200&unit=1` | Modbus RTU on a serial port. `unit` is the device's Modbus address (default 1) |
 | `modbus-tcp://192.168.1.70?unit=1` | Modbus TCP, port 502 unless given |
-| `shell:///dev/ttyACM0` | A text shell on a serial port (NanoVNA) |
+| `shell:///dev/ttyACM0` | A text shell on a serial port (classic NanoVNA: -H, -H4) |
+| `nanovna2:///dev/ttyACM0` | NanoVNA V2 family or LiteVNA, binary protocol on a serial port |
 | `plugin://oven` | A bridge program defined in the config file |
-| `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna` | Built-in simulators: multimeter, oscilloscope, Modbus power supply, shell network analyzer |
+| `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2` | Built-in simulators: multimeter, oscilloscope, Modbus power supply, shell network analyzer, NanoVNA V2 protocol network analyzer |
 
 On Linux, USB access needs permission to open the device; add a udev rule for your instrument or you will
 get "permission denied".
@@ -323,7 +323,7 @@ network, USB test and measurement devices and USB serial adapters, with the addr
 
 | Option | Meaning |
 |---|---|
-| `--sim dmm,scope,psu,vna` | Pre-connect simulated instruments |
+| `--sim dmm,scope,psu,vna,vna2` | Pre-connect simulated instruments |
 | `--config <file>` | Policy, startup connections and bridge plugins, see [Safety](#safety) |
 | `--allow-raw deny\|queries\|confirm\|all` | What the `raw` tool may send. Overrides the config file's default |
 | `--allow-actuate[=deny\|confirm\|allow]` | Commands that energize or switch hardware. Bare flag means `allow`. Overrides the config file's default |
@@ -421,12 +421,13 @@ Who is let in:
 | Resources | Saved captures, sweeps, screenshots and snapshots, and the device list |
 | Safety | Safety class per command; config file with global defaults, per-device rules and argument limits; confirmation through elicitation; `dangerous` always denied |
 | Record / replay | Session transcripts, replay without hardware, stored transcripts replayed in CI |
-| Simulators | Multimeter and two-channel oscilloscope, reachable in-process and over raw TCP, HiSLIP and VXI-11; a Modbus power supply with a resistive load (RTU and TCP); a network analyzer with a NanoVNA-style shell measuring a band-pass filter |
+| Simulators | Multimeter and two-channel oscilloscope, reachable in-process and over raw TCP, HiSLIP and VXI-11; a Modbus power supply with a resistive load (RTU and TCP); a network analyzer with a NanoVNA-style shell measuring a band-pass filter, and one speaking the NanoVNA V2 binary protocol |
 
 What has **not** been exercised on real hardware:
 
-- any instrument driver: Rigol DS1000Z, DP800 and DG1000Z, Keysight Truevolt, Riden RD60xx, NanoVNA;
-- Modbus and the serial shell against a real device. They have only talked to this project's own
+- any instrument driver: Rigol DS1000Z, DP800 and DG1000Z, Keysight Truevolt, Riden RD60xx, NanoVNA,
+  NanoVNA V2 / LiteVNA;
+- Modbus, the serial shell and the NanoVNA V2 binary protocol against a real device. They have only talked to this project's own
   simulators, which were written from the same understanding of the protocols as the clients;
 - HiSLIP and VXI-11. Their message layouts and constants were checked against the IVI-6.1 specification
   and the pyvisa-py and python-vxi11 implementations, but they have only talked to this project's own
@@ -441,8 +442,8 @@ Not implemented: HiSLIP and VXI-11 locking, service requests and device clear; H
 mDNS on more than the default network interface; GPIB; Modbus coils and discrete inputs; class-level
 tools for power supplies and generators beyond `measure` (their functions are device commands);
 discovery of Modbus and shell devices (connect to them by address); TLS in the daemon; controls in
-the live view (it is read-only by design for now); the NanoVNA V2 binary protocol, which the LiteVNA
-and NanoVNA V2 use instead of the text shell.
+the live view (it is read-only by design for now); calibration (error correction) of NanoVNA V2 and
+LiteVNA sweeps, which those devices leave to the host.
 
 ## Repository layout
 
@@ -489,6 +490,7 @@ The tests are layered like the code:
 | `hwmcp-protocol/tests/client.rs` | SCPI client against a scripted transport: queries, blocks, identification, error queue |
 | `hwmcp-driver/tests/library.rs` | Every descriptor in `drivers/`: valid, built in, unique ids, no two drivers claiming one instrument |
 | `hwmcp-driver/tests/protocols.rs` | Descriptors for non-SCPI instruments: identification rules, shell settings, sweep limits and decoding |
+| `hwmcp-sim/tests/nanovna2.rs` | The NanoVNA V2 / LiteVNA adapter on the wire: handshake, exact opcodes, records out of order, batched reads, incomplete sweeps, a classic NanoVNA on the port |
 | `hwmcp-sim/tests/facades.rs` | Modbus and shell adapters on the wire: frames, damaged, late and misdirected responses, exceptions, devices that are not the expected shell |
 | `hwmcp-driver/tests/commands.rs` | Command model: argument validation, rendering, response parsing, search, descriptor mistakes |
 | `hwmcp-session/tests/drivers.rs` | Conformance: every measurement, every command in every form and every capture sequence of every driver, checking the exact messages sent; simulators against their descriptors |

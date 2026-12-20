@@ -838,6 +838,34 @@ fn sweep_returns_a_summary_and_saves_a_touchstone_file() {
     assert_eq!(sweep["parameters"][1]["max_db"], 0.0);
     assert!(sweep["parameters"][1].get("best_vswr").is_none());
     assert!(result.to_string().len() < 2000, "the reply stays small");
+    // This analyzer applies its own calibration, so there is nothing to warn about.
+    assert_eq!(sweep["calibrated"], true);
+    assert!(sweep.get("caution").is_none());
+
+    // One that hands out raw data says so with every result.
+    let mut raw = Client::start(&["serve", "--sim", "vna2", "--data-dir", data.arg()]);
+    let alias = raw.call("devices", json!({}))["structuredContent"]["devices"][0]["alias"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let overview = raw.call("describe", json!({ "device": alias }));
+    assert_eq!(overview["structuredContent"]["protocol"], "nanovna_v2");
+    assert_eq!(
+        overview["structuredContent"]["capabilities"]["sweep"]["calibrated"],
+        false
+    );
+    let result = raw.call(
+        "sweep",
+        json!({ "device": alias, "start_hz": 80e6, "stop_hz": 120e6, "points": 41 }),
+    );
+    let sweep = &result["structuredContent"];
+    assert_eq!(sweep["isError"], serde_json::Value::Null);
+    assert_eq!(
+        (&sweep["points"], &sweep["calibrated"]),
+        (&json!(41), &json!(false))
+    );
+    assert!(sweep["caution"].as_str().unwrap().starts_with("UNCALIBRATED"));
+    assert_eq!(sweep["parameters"][1]["max_db_at_hz"], 100e6);
 
     let path = sweep["file"].as_str().unwrap();
     assert!(path.ends_with(".s2p"), "{path}");

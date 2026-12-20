@@ -1,0 +1,41 @@
+# hardware-mcp session transcript v1
+# address: sim://vna2
+# driver: sim.vna2
+# identity: hardware-mcp,variant 83 rev 1,,0.1
+@ {"args":{},"command":"system.version","op":"invoke"}
+> FW?
+< 0.1
+= {"ok":"0.1"}
+@ {"args":{},"command":"system.hardware_revision","op":"invoke"}
+> REG? 0xF2
+< 1
+= {"ok":"1"}
+@ {"args":{},"command":"system.battery","op":"invoke"}
+> REG? 0x5C u16
+< 4100
+= {"ok":"4100"}
+@ {"op":"sweep","points":5,"start":90000000.0,"stop":110000000.0}
+> SWEEP? 90000000 110000000 5
+<~ OTAwMDAwMDAgMC44MTY3NDIwNzYgLTAuMzg2ODc3ODMyIDAuMTgzMjU3OTI0IDAuMzg2ODc3ODMyCjk1MDAwMDAwIDAuNTEyOTg0ODI0IC0wLjQ5OTgzMTM2OCAwLjQ4NzAxNTE3NiAwLjQ5OTgzMTM2OAoxMDAwMDAwMDAgMCAwIDEgMAoxMDUwMDAwMDAgMC40ODc5NTM1NDggMC40OTk4NTQ4NjQgMC41MTIwNDY0NTIgLTAuNDk5ODU0ODY0CjExMDAwMDAwMCAwLjc4NDY5NzUxMiAwLjQxMTAzMjAxNiAwLjIxNTMwMjQ4OCAtMC40MTEwMzIwMTY=
+= {"ok":{"parameters":["S11","S21"],"points":5}}
+@ {"args":{},"command":"sweep.start","op":"invoke"}
+> REG? 0x00 u64
+< 90000000
+= {"ok":"90000000"}
+@ {"args":{},"command":"sweep.step","op":"invoke"}
+> REG? 0x10 u64
+< 5000000
+= {"ok":"5000000"}
+@ {"args":{},"command":"sweep.points","op":"invoke"}
+> REG? 0x20 u16
+< 5
+= {"ok":"5"}
+@ {"args":{},"command":"display.mode","op":"invoke"}
+> REG? 0x26
+< 2
+= {"ok":"2"}
+@ {"args":{},"command":"display.release","op":"invoke"}
+> REG 0x26 u8 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
