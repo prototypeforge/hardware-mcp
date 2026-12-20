@@ -4,120 +4,21 @@ name: Release
 #  - Pushing a tag like v0.1.0 (matching the version in Cargo.toml) builds
 #    them, attaches them to a draft GitHub release and publishes it once
 #    every platform has built.
-#  - Running it by hand (Actions → Release → Run workflow) only builds and
-#    runs them, keeping the archives with the run for a few days. Nothing
-#    is published.
+#  - Running it by hand (Actions → Release → Run workflow) with "publish"
+#    ticked does the same for the version in Cargo.toml, creating the tag
+#    v<version> at the commit it runs on.
+#  - Running it by hand without "publish" only builds and runs them,
+#    keeping the archives with the run for a few days.
 on:
   push:
     tags: ["v[0-9]+.*"]
   workflow_dispatch:
-
-permissions:
-  contents: read
-
-env:
-  CARGO_TERM_COLOR: always
-
-jobs:
-  # On a tag: open a draft release first, so each build can attach its archive.
-  draft:
-    name: Open the draft release
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: The tag must match the version in Cargo.toml
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          [[ "$GITHUB_REF_NAME" == "v$version" ]] || {
-            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
-            exit 1
-          }
-      - name: Create the draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # A version with a suffix (v0.1.0-alpha.1) is marked as a pre-release.
-        run: |
-          flags=()
-          [[ "$GITHUB_REF_NAME" == *-* ]] && flags+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --generate-notes --verify-tag "${flags[@]}"
-
-  build:
-    name: ${{ matrix.name }}
-    # Runs after the draft exists on a tag, and on its own when started by hand.
-    needs: draft
-    if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Linux x86-64
-            target: x86_64-unknown-linux-musl
-            os: ubuntu-latest
-          - name: Raspberry Pi 64-bit (aarch64)
-            target: aarch64-unknown-linux-musl
-            os: ubuntu-latest
-            qemu: qemu-aarch64
-          - name: Raspberry Pi 32-bit (ARMv7)
-            target: armv7-unknown-linux-musleabihf
-            os: ubuntu-latest
-            qemu: qemu-arm
-          - name: macOS Apple silicon
-            target: aarch64-apple-darwin
-            os: macos-latest
-          - name: macOS Intel
-            target: x86_64-apple-darwin
-            os: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.target }}
-      - name: Build and package
-        run: scripts/package.sh ${{ matrix.target }}
-      # Prove the binary starts on its architecture: natively where the runner
-      # can, under emulation for the ARM Linux builds, under Rosetta for Intel macOS.
-      - name: Install the emulator
-        if: matrix.qemu
-        run: sudo apt-get update && sudo apt-get install -y qemu-user
-      - name: Run the binary
-        run: |
-          bin=target/${{ matrix.target }}/release/hardware-mcp
-          file "$bin"
-          ${{ matrix.qemu }} "$bin" --version
-          ${{ matrix.qemu }} "$bin" drivers
-      # A tagged build goes straight onto the release, so publishing never
-      # depends on the account's artifact storage.
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-      # A build run by hand keeps its archive with the run for a few days.
-      # The build has already been proven by the steps above, so a full
-      # artifact store does not fail it.
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
-        continue-on-error: true
-        with:
-          name: hardware-mcp-${{ matrix.target }}
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 5
-
-  publish:
+    inputs:
+      publish:
     name: Publish the release
     # Only when every platform built: a release never goes out with a platform missing.
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [draft, build]
+    if: needs.draft.outputs.tag
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -126,4 +27,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: gh release edit "$TAG" --draft=false
