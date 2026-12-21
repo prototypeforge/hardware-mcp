@@ -15,6 +15,8 @@ pub enum Kind {
     /// One of a fixed set of keywords.
     Enum,
     String,
+    /// Raw bytes, written in hex (`"0A FF"`). `min` / `max` bound how many.
+    Bytes,
     /// An instrument channel number, 1-based.
     Channel,
 }
@@ -216,6 +218,7 @@ impl TypeSpec {
             Kind::Bool => json!(true),
             Kind::Enum => json!(self.keywords.first().map(|k| k.name.clone()).unwrap_or_default()),
             Kind::String => json!("TEST"),
+            Kind::Bytes => json!("00".repeat(self.min.unwrap_or(1.0).max(1.0) as usize)),
             Kind::Channel => json!(1),
         }
     }
@@ -272,6 +275,26 @@ impl TypeSpec {
                 }
                 Ok(format!("\"{text}\""))
             }
+            Kind::Bytes => {
+                let text = value.as_str().ok_or_else(|| wrong("a string of hex bytes"))?;
+                let hex: String = text.chars().filter(|c| *c != ' ').collect();
+                if hex.is_empty()
+                    || !hex.len().is_multiple_of(2)
+                    || !hex.bytes().all(|b| b.is_ascii_hexdigit())
+                {
+                    return Err(wrong("bytes in hex, two digits each, like \"0A FF\""));
+                }
+                let count = (hex.len() / 2) as f64;
+                if self.min.is_some_and(|min| count < min) || self.max.is_some_and(|max| count > max) {
+                    let bound = |b: Option<f64>| b.map_or("any number of".to_string(), |b| b.to_string());
+                    return Err(Error::Unsupported(format!(
+                        "{name} has {count} bytes; allowed are {} to {}",
+                        bound(self.min),
+                        bound(self.max)
+                    )));
+                }
+                Ok(hex.to_ascii_uppercase())
+            }
             Kind::Channel => {
                 let channels = channels.ok_or_else(|| {
                     Error::Driver("channel argument used but the driver declares no channels".into())
@@ -313,6 +336,7 @@ impl TypeSpec {
                 None => json!(text),
             },
             Kind::String => json!(text.trim_matches('"')),
+            Kind::Bytes => json!(text),
             Kind::Channel => channels
                 .and_then(|c| (1..=c.count).find(|&n| Keyword::new(&c.render(n)).matches(text)))
                 .map_or(json!(text), |n| json!(n)),
@@ -446,6 +470,24 @@ mod tests {
 
     #[test]
     fn strings_cannot_smuggle_commands() {
+        let bytes = TypeSpec {
+            min: Some(1.0),
+            max: Some(2.0),
+            ..spec(Kind::Bytes)
+        };
+        assert_eq!(bytes.render("data", &json!("0a fF"), None).unwrap(), "0AFF");
+        assert_eq!(bytes.sample(), json!("00"));
+        for bad in [
+            json!(""),
+            json!("0"),
+            json!("0x0A"),
+            json!("GG"),
+            json!("00 11 22"),
+            json!(10),
+        ] {
+            assert!(bytes.render("data", &bad, None).is_err(), "{bad}");
+        }
+
         let text = spec(Kind::String);
         assert_eq!(
             text.render("label", &json!("VCC 3V3"), None).unwrap(),

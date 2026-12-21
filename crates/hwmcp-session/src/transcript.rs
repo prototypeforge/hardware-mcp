@@ -242,6 +242,10 @@ impl Transport for Recording {
     async fn discard_input(&mut self) -> Result<()> {
         self.inner.discard_input().await
     }
+
+    async fn shut_down(&mut self) -> Result<()> {
+        self.inner.shut_down().await
+    }
 }
 
 /// A transport that plays a transcript back and insists the caller sends

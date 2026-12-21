@@ -1,6 +1,5 @@
 //! Synthetic Bus Pirate 5 with a VL53L0X time-of-flight sensor at 0x29 on its I2C
-//! pins. Accepts only the requests the adapter is allowed to build and hangs up on
-//! anything else, so a test that sends more fails. The sensor keeps a register
+//! pins. Hangs up on requests the adapter never builds, so a test that sends one fails. The sensor keeps a register
 //! file, answers the start-up sequence and reports a fixed distance while ranging.
 use bpio2::{
     ConfigurationRequest, ConfigurationResponse, ConfigurationResponseArgs, DataRequest, DataResponse,
@@ -21,6 +20,8 @@ pub const DISTANCE_MM: u16 = 123;
 #[derive(Debug)]
 struct Sensor {
     registers: [u8; 256],
+    /// Where a read without a register index starts.
+    index: u8,
     continuous: bool,
 }
 
@@ -36,6 +37,7 @@ impl Default for Sensor {
         registers[0xB0..0xB6].fill(0xFF);
         Self {
             registers,
+            index: 0,
             continuous: false,
         }
     }
@@ -74,7 +76,11 @@ impl Sensor {
 struct Board {
     i2c: bool,
     psu: bool,
+    set_mv: u32,
+    set_ma: u16,
     pullups: bool,
+    outputs: u8,
+    levels: u8,
     sensor: Sensor,
 }
 
@@ -128,7 +134,13 @@ impl Board {
         let mut b = FlatBufferBuilder::new();
         let hash = b.create_string("SIMULATED");
         let mode = b.create_string(if self.i2c { "I2C" } else { "HiZ" });
-        let adc = b.create_vector(&[if self.psu { 3300u32 } else { 0 }; 8]);
+        let measured = if self.psu { self.set_mv } else { 0 };
+        // An output reads its own level; other pins follow the supply.
+        let adc = std::array::from_fn::<u32, 8, _>(|i| match self.outputs >> i & 1 {
+            1 => measured * u32::from(self.levels >> i & 1),
+            _ => measured,
+        });
+        let adc = b.create_vector(&adc);
         let status = StatusResponse::create(
             &mut b,
             &StatusResponseArgs {
@@ -139,9 +151,11 @@ impl Board {
                 mode_current: Some(mode),
                 adc_mv: Some(adc),
                 psu_enabled: self.psu,
-                psu_set_mv: if self.psu { 3300 } else { 0 },
-                psu_set_ma: if self.psu { 50 } else { 0 },
-                psu_measured_mv: if self.psu { 3300 } else { 0 },
+                psu_set_mv: measured,
+                psu_set_ma: if self.psu { u32::from(self.set_ma) } else { 0 },
+                psu_measured_mv: measured,
+                io_direction: self.outputs,
+                io_value: self.outputs & self.levels,
                 psu_measured_ma: if self.psu { 5 } else { 0 },
                 pullup_enabled: self.pullups,
                 ..Default::default()
@@ -159,8 +173,6 @@ impl Board {
         if c.hardware_bootloader()
             || c.hardware_reset()
             || c.hardware_selftest()
-            || c.io_direction_mask() != 0
-            || c.io_value_mask() != 0
             || c.led_color().is_some()
             || c.led_resume()
             || c.print_string().is_some()
@@ -192,6 +204,8 @@ impl Board {
                         self.sensor = Sensor::default();
                     }
                     self.psu = true;
+                    self.set_mv = c.psu_set_mv();
+                    self.set_ma = c.psu_set_ma();
                 }
             }
         }
@@ -202,6 +216,9 @@ impl Board {
             if c.pullup_enable() {
                 self.pullups = true;
             }
+            let merge = |old: u8, mask: u8, new: u8| old & !mask | new & mask;
+            self.outputs = merge(self.outputs, c.io_direction_mask(), c.io_direction());
+            self.levels = merge(self.levels, c.io_value_mask(), c.io_value());
         }
         let mut b = FlatBufferBuilder::new();
         let error = error.map(|e| b.create_string(e));
@@ -216,15 +233,15 @@ impl Board {
     /// Follows firmware 2deb6a4's I2C handler, which reports any NACK as one error.
     fn transfer(&mut self, d: DataRequest) -> Option<Vec<u8>> {
         let write = d.data_write().map(|v| v.bytes().to_vec()).unwrap_or_default();
-        // An address probe, a register read, a write to the sensor and a bare STOP
-        // are expected; data for any other address ends the session.
-        if d.start_alt() || d.stop_alt() || write.len() > 8 || d.bytes_read() > 32 {
+        if d.start_alt() || d.stop_alt() || write.len() > 512 || d.bytes_read() > 512 {
             return None;
         }
-        if write.len() > 2 && write[0] >> 1 != SENSOR {
+        // The firmware takes the address from the first byte written.
+        if d.bytes_read() > 0 && write.is_empty() {
             return None;
         }
-        let present = |byte: u8| self.psu && byte >> 1 == SENSOR;
+        // The sensor needs at least 2.6 V.
+        let present = |byte: u8| self.psu && self.set_mv >= 2600 && byte >> 1 == SENSOR;
         let result = if !self.i2c {
             Err("Protocol request failed")
         } else if write.is_empty() {
@@ -233,13 +250,22 @@ impl Board {
             Err("Protocol request failed")
         } else if d.bytes_read() == 0 {
             if let Some((&register, values)) = write[1..].split_first() {
+                self.sensor.index = register.wrapping_add(values.len() as u8);
                 for (i, &value) in values.iter().enumerate() {
                     self.sensor.write(register.wrapping_add(i as u8), value);
                 }
             }
             Ok(Vec::new())
         } else {
-            let start = write.get(1).copied().unwrap_or(0);
+            // Bytes after the index are written before the repeated START.
+            if let Some((&register, values)) = write[1..].split_first() {
+                for (i, &value) in values.iter().enumerate() {
+                    self.sensor.write(register.wrapping_add(i as u8), value);
+                }
+                self.sensor.index = register.wrapping_add(values.len() as u8);
+            }
+            let start = self.sensor.index;
+            self.sensor.index = start.wrapping_add(d.bytes_read() as u8);
             Ok((0..d.bytes_read())
                 .map(|i| self.sensor.registers[start.wrapping_add(i as u8) as usize])
                 .collect())

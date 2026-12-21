@@ -65,6 +65,13 @@ pub trait Transport: Send {
     async fn discard_input(&mut self) -> Result<()> {
         Ok(())
     }
+
+    /// Called once before the connection is closed on purpose. An adapter that
+    /// switched something on for this session switches it off here, and fails if
+    /// it cannot tell that it did.
+    async fn shut_down(&mut self) -> Result<()> {
+        Ok(())
+    }
 }
 
 /// Where a device lives.

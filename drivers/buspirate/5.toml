@@ -1,6 +1,6 @@
 [driver]
 id = "buspirate.5"
-name = "Bus Pirate 5 (BPIO2 status, I2C reads, VL53L0X ranging)"
+name = "Bus Pirate 5 (BPIO2 status, supply, pins, I2C)"
 class = ["generic"]
 protocol = "bpio2"
 status = "untested"
@@ -12,15 +12,18 @@ has a VL53L0X at 0x29.
 Status: a contributor tested connect, reconnect and all four status commands on
 one USB-only REV10 board, firmware 2deb6a4, Windows x64, BPIO2 2.0, HiZ.
 On the same board, 2026-12-21: 3.3 V supply, I2C scan, register reads and
-ranging with a VL53L0X module; pullups.set was run on the simulator only.
+ranging with a VL53L0X module; then power.set at 3.3 V, pins.* on IO2, I2C at
+400 kHz, i2c.write, i2c.transfer, i2c.receive and the switch-off on disconnect.
+Simulator only: pullups.set, power.off, other voltages and limits, long transfers.
 Maintainer verification is pending. No electrical calibration.
-I2C: SDA is IO0 and SCL is IO1. The supply can only be set to 3.3 V with a
-50 mA limit. Scans send an address byte alone; reads write one register index,
-then read 1 to 32 bytes. The only data writes are the fixed VL53L0X start,
-sample and stop sequences, always to 0x29. No other modes, pin control, reset
-or firmware access. Every command that drives a pin or the supply is actuate.
+I2C: SDA is IO0 and SCL is IO1. i2c.write, i2c.transfer and i2c.receive carry any
+bytes to and from any device; the ranging commands are a ready-made example.
+Pins and outputs work at the VOUT level, so switch the supply on first.
+Every command that drives a pin or the supply is actuate. Not mapped: SPI, UART,
+1-Wire, LED modes, clock stretching, unlimited supply current, reset, bootloader.
 Firmware reports any NACK, timeout or bus error alike; a STOP follows each.
-Run system.safe_state when done.
+Disconnecting runs system.safe_state if the session changed the board. Killing
+the server or losing the USB link does not.
 """
 idn_examples = ["Dangerous Prototypes,Bus Pirate 5 REV10,,2deb6a4"]
 
@@ -57,6 +60,23 @@ safety = "read"
 get = "POWER?"
 
 [[command]]
+id = "power.off"
+doc = "Switch the programmable supply off."
+safety = "actuate"
+action = "PSU:OFF"
+
+[[command]]
+id = "power.set"
+doc = "Switch the programmable supply on at a chosen voltage and current limit, or change both while it is on. Energizes whatever is wired to VOUT: check the target's rating first. Also sets the logic level of the IO pins."
+safety = "actuate"
+args = [
+  { name = "voltage", type = "quantity", unit = "V", min = 0.8, max = 5.0 },
+  { name = "current", type = "quantity", unit = "A", min = 0.001, max = 0.5, doc = "Current limit." },
+]
+action = "PSU:SET {voltage} {current}"
+settle_ms = 100
+
+[[command]]
 id = "power.enable"
 doc = "Switch the programmable supply on at 3.3 V with a 50 mA current limit. Energizes whatever is wired to VOUT."
 safety = "actuate"
@@ -73,11 +93,30 @@ args = [
 action = "PULLUP {state}"
 
 [[command]]
+id = "pins.output"
+doc = "Drive one IO pin high (true) or low (false), push-pull at the VOUT level. Check that nothing else drives the line. In I2C mode IO0 and IO1 are refused. Read the pins with status.pins."
+safety = "actuate"
+args = [
+  { name = "pin", type = "int", min = 0, max = 7, doc = "IO number." },
+  { name = "high", type = "bool" },
+]
+action = "PIN:OUT {pin} {high}"
+
+[[command]]
+id = "pins.input"
+doc = "Make one IO pin an input, so it no longer drives the line. In I2C mode IO0 and IO1 are refused. Read the pins with status.pins."
+safety = "actuate"
+args = [
+  { name = "pin", type = "int", min = 0, max = 7, doc = "IO number." },
+]
+action = "PIN:IN {pin}"
+
+[[command]]
 id = "i2c.begin"
 doc = "Switch to I2C mode with SDA on IO0 and SCL on IO1, clock stretching off."
 safety = "actuate"
 args = [
-  { name = "speed", type = "int", min = 10, max = 100, doc = "Clock in kHz." },
+  { name = "speed", type = "int", min = 10, max = 1000, doc = "Clock in kHz, usually 100 or 400." },
 ]
 action = "I2C:BEGIN {speed}"
 
@@ -89,14 +128,45 @@ get = "I2C:SCAN?"
 
 [[command]]
 id = "i2c.read"
-doc = "Read 1 to 32 bytes starting at an 8-bit register: writes the register index, then reads after a repeated start. JSON with address, register, data and hex. Needs I2C mode."
+doc = "Read 1 to 512 bytes starting at an 8-bit register: writes the register index, then reads after a repeated start. JSON with address, register, data and hex. Needs I2C mode."
 safety = "actuate"
 args = [
   { name = "address", type = "int", min = 8, max = 119, doc = "7-bit I2C address in decimal, e.g. 41 for 0x29." },
   { name = "register", type = "int", min = 0, max = 255, doc = "First register index in decimal, e.g. 192 for 0xC0." },
-  { name = "count", type = "int", min = 1, max = 32, doc = "Bytes to read." },
+  { name = "count", type = "int", min = 1, max = 512, doc = "Bytes to read." },
 ]
 get = "I2C:READ? {address} {register} {count}"
+
+[[command]]
+id = "i2c.write"
+doc = "Write any bytes to an I2C device: START, address, data, STOP. For most devices the first byte is a register index. Can change stored settings, including an EEPROM or the device's own address. Needs I2C mode."
+safety = "actuate"
+args = [
+  { name = "address", type = "int", min = 8, max = 119, doc = "7-bit I2C address in decimal, e.g. 41 for 0x29." },
+  { name = "data", type = "bytes", min = 1, max = 511, doc = "Bytes in hex without the address, e.g. \"00 0F\"." },
+]
+action = "I2C:WRITE {address} {data}"
+
+[[command]]
+id = "i2c.transfer"
+doc = "Write any bytes, then read after a repeated start, e.g. for devices with 16-bit register addresses. JSON with address, written, data and hex. Needs I2C mode."
+safety = "actuate"
+args = [
+  { name = "address", type = "int", min = 8, max = 119, doc = "7-bit I2C address in decimal, e.g. 41 for 0x29." },
+  { name = "write", type = "bytes", min = 1, max = 511, doc = "Bytes in hex without the address, e.g. \"01 0F\"." },
+  { name = "count", type = "int", min = 1, max = 512, doc = "Bytes to read." },
+]
+get = "I2C:TRANSFER? {address} {write} {count}"
+
+[[command]]
+id = "i2c.receive"
+doc = "Read bytes without writing a register index first. JSON with address, data and hex. Needs I2C mode."
+safety = "actuate"
+args = [
+  { name = "address", type = "int", min = 8, max = 119, doc = "7-bit I2C address in decimal, e.g. 41 for 0x29." },
+  { name = "count", type = "int", min = 1, max = 512, doc = "Bytes to read." },
+]
+get = "I2C:RECEIVE? {address} {count}"
 
 [[command]]
 id = "ranging.start"
@@ -118,6 +188,6 @@ action = "TOF:STOP"
 
 [[command]]
 id = "system.safe_state"
-doc = "Return to HiZ mode and switch the supply and pull-ups off. Run it when done with I2C."
+doc = "Return to HiZ mode, make every pin an input and switch the supply and pull-ups off."
 safety = "actuate"
 action = "SAFE"

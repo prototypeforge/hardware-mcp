@@ -153,6 +153,10 @@ enum Request {
         command: String,
         reply: oneshot::Sender<Result<Option<String>>>,
     },
+    /// End the session, after switching the device off where the adapter does that.
+    ShutDown {
+        reply: oneshot::Sender<Result<()>>,
+    },
 }
 
 impl Request {
@@ -176,6 +180,7 @@ impl Request {
                 start, stop, passes, ..
             } => json!({ "op": "spectrum", "start": start, "stop": stop, "passes": passes }),
             Self::Raw { command, .. } => json!({ "op": "raw", "command": command }),
+            Self::ShutDown { .. } => json!({ "op": "shut_down" }),
         }
     }
 }
@@ -816,6 +821,7 @@ impl SessionManager {
     }
 
     /// Close a session. Dropping the request channel stops the actor and closes the transport.
+    /// An error means the session is closed but the device was not left in its safe state.
     pub async fn disconnect(&self, alias: &str) -> Result<DeviceInfo> {
         let session = self
             .sessions
@@ -823,12 +829,62 @@ impl SessionManager {
             .await
             .remove(alias)
             .ok_or_else(|| not_connected(alias))?;
+        let info = session.info.clone();
+        let left_safe = self.shut_down(session).await;
+        self.events.publish(alias, EventKind::Disconnected);
+        left_safe.map(|()| info)
+    }
+
+    /// Close every session, for a server that is about to exit. Returns what went wrong, by device.
+    pub async fn disconnect_all(&self) -> Vec<(String, Error)> {
+        let aliases: Vec<String> = self.sessions.lock().await.keys().cloned().collect();
+        let mut failed = Vec::new();
+        for alias in aliases {
+            match self.disconnect(&alias).await {
+                Ok(_) | Err(Error::NotFound(_)) => {}
+                Err(e) => failed.push((alias, e)),
+            }
+        }
+        failed
+    }
+
+    /// End a session's task. A Bus Pirate is switched off on the way out, and only
+    /// that is waited for.
+    async fn shut_down(&self, session: Session) -> Result<()> {
         let Session {
             info,
+            driver,
             requests,
             mut actor,
             ..
         } = session;
+        let left_safe = if driver.protocol == Protocol::Bpio2 {
+            // Nobody may open the port again before it is free.
+            let _guard = self.bpio_connect.lock().await;
+            let (reply, done) = oneshot::channel();
+            let closing = async {
+                // Without an actor there is no link to switch anything off through.
+                let gone =
+                    |_| Error::Transport("the session ended before the Bus Pirate was made safe".into());
+                requests
+                    .send(Request::ShutDown { reply })
+                    .await
+                    .map_err(|_| gone(()))?;
+                done.await.map_err(|_| gone(()))?
+            };
+            // An operation in progress is finished first.
+            tokio::time::timeout(CLOSE_GRACE, closing)
+                .await
+                .unwrap_or_else(|_| {
+                    Err(Error::Transport(format!(
+                        "{:?} is still busy with an earlier operation; its supply may still be on. \
+                         Reconnect and run system.safe_state, or unplug the board",
+                        info.alias
+                    )))
+                })
+        } else {
+            Ok(())
+        };
         // With its channel closed the task ends by itself once it is idle. One that is
         // stuck in an exchange is stopped, which closes the port or socket it holds.
         drop(requests);
@@ -837,8 +893,7 @@ impl SessionManager {
                 actor.abort();
             }
         });
-        self.events.publish(alias, EventKind::Disconnected);
-        Ok(info)
+        left_safe
     }
 
     /// Give a connected device another name. Everything about the session stays as it is.
@@ -1677,11 +1732,18 @@ async fn run_actor(
         }
         let _ = reply.send(result);
     }
+    let mut closing = None;
     while let Some(request) = inbox.recv().await {
+        // Not an operation, so not part of a transcript.
+        if let Request::ShutDown { reply } = request {
+            closing = Some(reply);
+            break;
+        }
         if let Some(recorder) = &recorder {
             recorder.entry(&Entry::Op(request.describe()));
         }
         match request {
+            Request::ShutDown { .. } => unreachable!("handled above"),
             Request::Measure {
                 query,
                 quantity,
@@ -1749,6 +1811,13 @@ async fn run_actor(
                 finish(&recorder, reply, result, |r| json!(r));
             }
         }
+    }
+    let mut transport = client.into_transport();
+    let result = transport.shut_down().await;
+    // Free the port before saying so: the caller may connect again at once.
+    drop(transport);
+    if let Some(reply) = closing {
+        let _ = reply.send(result);
     }
 }
 

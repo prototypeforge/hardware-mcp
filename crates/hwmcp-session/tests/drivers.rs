@@ -29,6 +29,7 @@ fn response(spec: &TypeSpec) -> String {
         Kind::Bool => "1".into(),
         Kind::Enum => spec.keywords[0].name.to_ascii_uppercase(),
         Kind::String => "\"TEXT\"".into(),
+        Kind::Bytes => "0AFF".into(),
         Kind::Channel => "1".into(),
     }
 }
@@ -198,6 +199,7 @@ async fn every_command_can_be_invoked_in_every_form() {
                     Kind::Bool => *value == json!(true),
                     Kind::Enum => *value == json!(spec.keywords[0].name),
                     Kind::String => *value == json!("TEXT"),
+                    Kind::Bytes => *value == json!("0AFF"),
                     Kind::Channel => *value == json!(1),
                 };
                 assert!(typed, "{}: {id}: unexpected value {value}", driver.id);
@@ -286,7 +288,7 @@ async fn simulators_implement_everything_their_drivers_declare() {
         }
 
         for (id, mut args, operation) in invocations(&driver) {
-            if *model == "bp5" && id == "i2c.read" {
+            if *model == "bp5" && args.contains_key("address") {
                 // The simulated bus has one device; the lowest address is empty.
                 args.insert("address".into(), json!(hwmcp_sim::bpio::SENSOR));
             }

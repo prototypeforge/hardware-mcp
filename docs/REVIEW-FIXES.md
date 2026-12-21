@@ -14,7 +14,7 @@ Severity: **H** high, **M** medium, **L** low. "Repro" names the behaviour a reg
 | F3 | Hangs and unbounded memory against a misbehaving peer | **done**, one item open |
 | F4 | What a client can reach: connect targets, discovery, saved files | **done** |
 | F5 | Daemon and stored-state correctness | **done** |
-| F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | **done except Bus Pirate** (waits for #5) |
+| F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | **done** |
 | F7 | Build, CI and release hardening | **done** |
 
 ## F1. The safety policy cannot be bypassed
@@ -76,7 +76,7 @@ mismatch, because the replay cannot know that input was waiting.
 - [x] **M** Waveform memory: blocks limited to 16 MiB and records to 4,000,000 samples. A per-capability
   block limit and a compact sample type are left for later; the limits bound the cost today.
 - [x] **L** Every write, and the HiSLIP connect, is under a timeout; a closed session's stuck task is
-  stopped after a grace period. Not covered: the Bus Pirate adapter's write (F6).
+  stopped after a grace period.
 - [ ] **L** Transcripts: large blocks recorded by length and hash; writes off the device task.
   **Open**: with blocks limited to 16 MiB the cost is bounded, and recording a hash instead of the data
   would make such sessions impossible to replay. Needs a decision, not a patch.
@@ -120,9 +120,9 @@ the file's time and size.
 
 ## F6. Device adapters
 
-- [ ] **L** Bus Pirate: sensor identity checked before ranging setup; supply off on disconnect;
-  the module's "never forwards caller bytes" statement made true or corrected; its write under a
-  timeout. **Waiting:** pull request #5 rewrites the same file; these follow once it is decided.
+- [x] **L** Bus Pirate: sensor identity checked before ranging setup; supply off on disconnect and on
+  a normal server exit; the module's statement about caller bytes corrected; its write under the
+  deadline of the exchange.
 - [x] **L** Ubertooth: the radio is stopped when the scan request itself fails; the scan and the
   stop step each have a wall-clock deadline.
 - [x] **L** Modbus: protocol identifier and announced length validated on TCP; write echo checked;

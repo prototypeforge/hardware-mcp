@@ -5,6 +5,9 @@
 
 /// 7-bit address of the sensor, fixed at power-up.
 pub const ADDRESS: u8 = 0x29;
+/// Model ID and module type, from this register on.
+pub const IDENTIFICATION: u8 = 0xC0;
+pub const ID: [u8; 2] = [0xEE, 0xAA];
 
 pub const SYSRANGE_START: u8 = 0x00;
 pub const SYSTEM_SEQUENCE_CONFIG: u8 = 0x01;

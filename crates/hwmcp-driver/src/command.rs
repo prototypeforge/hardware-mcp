@@ -90,8 +90,8 @@ fn type_spec(
         _ if !values.is_empty() => return fail("`values` is only valid for type = \"enum\""),
         _ => {}
     }
-    if !matches!(kind, Kind::Quantity | Kind::Int) && (min.is_some() || max.is_some()) {
-        return fail("`min` / `max` are only valid for quantities and integers");
+    if !matches!(kind, Kind::Quantity | Kind::Int | Kind::Bytes) && (min.is_some() || max.is_some()) {
+        return fail("`min` / `max` are only valid for quantities, integers and bytes");
     }
     if kind != Kind::Quantity && !unit.is_empty() {
         return fail("`unit` is only valid for type = \"quantity\"");

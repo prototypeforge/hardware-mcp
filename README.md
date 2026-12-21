@@ -156,7 +156,7 @@ safety = "configure"             # read | configure | actuate | dangerous
 ```
 
 From this the server derives input validation, search, documentation and response parsing. Argument
-types are `quantity`, `int`, `bool`, `enum`, `string` and `channel`. Which arguments a call supplies
+types are `quantity`, `int`, `bool`, `enum`, `string`, `bytes` and `channel`. Which arguments a call supplies
 decides the operation: all of `set`'s placeholders set the value, only `get`'s read it back.
 The loader rejects inconsistent descriptors, and every command of every descriptor is exercised by the
 test suite against a scripted instrument.
@@ -175,7 +175,7 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | untested on hardware | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
 | `riden.rd6006` | Riden RD6006 (Modbus) | untested on hardware | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
 | `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
-| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 read-only device, protocol, pins and power status; I2C scan and register reads at 3.3 V, VL53L0X ranging |
+| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 device, protocol, pins and power status; supply at 3.3 V, one IO pin, I2C scan and transfers up to 400 kHz, VL53L0X ranging. Other voltages on the simulator only |
 | `nanovna.v2` | NanoVNA V2 family and LiteVNA 62 / 64 (binary protocol) | **verified** on a LiteVNA | S11 / S21 sweeps, **uncalibrated**; sweep settings, battery voltage (LiteVNA), hand the screen back |
 | `nanovna.nanovna` | NanoVNA-H / -H4 (serial shell; not the V2 or LiteVNA) | **verified** on a NanoVNA | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
 | `greatscott.ubertooth_one` | Great Scott Gadgets Ubertooth One (USB) | untested on hardware | **receive only**: 2.4 GHz spectrum scan (1 MHz steps, **uncalibrated** levels), channel, modulation, squelch, high-gain mode, lights, firmware and board information. Nothing that transmits is mapped |
@@ -390,7 +390,7 @@ you will [not need the address again](#name-your-devices):
 | `modbus:///dev/ttyUSB0?baud=115200&unit=1` | Modbus RTU on a serial port. `unit` is the device's Modbus address (default 1) |
 | `modbus-tcp://192.168.1.70?unit=1` | Modbus TCP, port 502 unless given |
 | `shell:///dev/ttyACM0` | A text shell on a serial port (classic NanoVNA: -H, -H4) |
-| `bpio2://COM7`, `bpio2:///dev/ttyACM1`, `sim://bp5` | [Bus Pirate 5](docs/DRIVERS.md#bus-pirate-5-bpio2), status, I2C reads and VL53L0X ranging on the binary USB port or a simulated endpoint |
+| `bpio2://COM7`, `bpio2:///dev/ttyACM1`, `sim://bp5` | [Bus Pirate 5](docs/DRIVERS.md#bus-pirate-5-bpio2), status, supply, pins, I2C and VL53L0X ranging on the binary USB port or a simulated endpoint |
 | `nanovna2:///dev/ttyACM0` | NanoVNA V2 family or LiteVNA, binary protocol on a serial port |
 | `ubertooth://` | An Ubertooth One on USB. `ubertooth://<usb-serial>` picks one of several |
 | `plugin://oven` | A bridge program defined in the config file |
