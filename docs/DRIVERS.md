@@ -211,6 +211,76 @@ specific: with `map=`, a model number the driver does not list stays a number an
 Options go between the address and the value. A Modbus exception from the device becomes an instrument
 error with the exception code. Coils and discrete inputs are not supported yet.
 
+### Bus Pirate 5 BPIO2
+
+A contributor tested all four read-only commands on 2026-12-20 using one
+USB-only Bus Pirate 5 REV10 on Windows x64, firmware `2deb6a4`, BPIO2 2.0.
+The board stayed in HiZ with the PSU and pull-ups off. The descriptor keeps
+`status = "untested"` pending maintainer verification and `coverage = "partial"`
+because the driver supports status only.
+
+| Physical test | Result | Evidence |
+| --- | --- | --- |
+| MCP over stdio | 11 consecutive `status.device` calls and one after reconnect passed | [Two replayable sessions](../drivers/buspirate/sessions/) with COM1 as a placeholder |
+| MCP over HTTP | All five calls passed in order: `status.device`, `status.protocol`, `status.pins`, `status.power`, `status.device` | [Sanitized HTTP results](../drivers/buspirate/evidence/bp5-rev10-2deb6a4-http.jsonl) |
+
+The protocol query returned 2.0. The pins query returned eight ADC readings
+(66–74 mV), zero direction and value masks, and pull-ups off. The power query
+reported the PSU off, no error, 41 mV and 4 mA. The two full snapshots agreed
+on the logical state. Electrical accuracy was not independently checked.
+
+The HTTP log contains decoded results and client timings in milliseconds.
+Only the 12 stdio calls are covered by `hardware-mcp replay drivers/buspirate/sessions`.
+
+Run `hardware-mcp driver lint` and `hardware-mcp serve --record ./sessions`.
+With an MCP client connected over stdio, call these tools in order.
+
+| Tool | Arguments |
+|---|---|
+| `connect` | `{"address":"sim://bp5","alias":"bp"}` |
+| `describe` | `{"device":"bp"}` |
+| `search_commands` | `{"device":"bp","query":"status"}` |
+| `invoke` | `{"device":"bp","command":"status.device","args":{}}` |
+| `disconnect` | `{"device":"bp"}` |
+
+This example uses a **simulated** device with firmware string `SIMULATED`.
+Run `hardware-mcp replay ./sessions` to check the facade queries and responses.
+A transcript does not contain the binary handshake or establish physical compatibility.
+Run `cargo test --workspace --locked bp5` and `cargo test -p hwmcp-protocol --locked bpio`
+for the integration and wire tests.
+
+For a physical test, start with USB only, no target or external supply, PSU off
+and pins in HiZ. Check the revision and firmware with `i` on the console. Select
+[BPIO2](https://docs.buspirate.com/docs/binmode-reference/protocol-bpio2/)
+by label in the console's `binmode` menu if necessary. Identify the separate
+binary interface by USB metadata and exclude the confirmed console. Never guess
+from port order. Close other clients before using the binary port. Example addresses
+are `bpio2://COM7`, `bpio2:///dev/ttyACM1` and `bpio2:///dev/cu.usbmodem123`.
+The explicit scheme selects BPIO2 since `serial://` expects SCPI. The existing
+serial opener uses 115200 8N1 with no flow control, as in the official Rust
+example. Opening a port can affect control lines. Do not rely on software to
+establish an electrically safe state.
+
+Connect and each invocation send one status request. Hardware major 5 and
+protocol major 2 are required. The request asks for minimum minor 0.
+`status.device` returns JSON text with model, firmware Git hash, build date,
+mode, protocol, pins and power. `status.protocol` returns the protocol version.
+`status.pins` reports labels, direction and value bit masks, pull-ups and ADC mV.
+`status.power` reports PSU enable and error flags, settings and readings in mV
+and mA. Missing optional strings and vectors are null. FlatBuffers scalar defaults
+(false and zero) cannot distinguish an omitted field from its default. Treat
+readings as firmware reports, never as independent confirmation of safety.
+
+Raw commands are disabled even with `--allow-raw all`. No bus transactions,
+configuration, power changes or resets are implemented. Use an exclusive port.
+BPIO2 has no transaction IDs. Unsolicited input, invalid replies and timeouts
+invalidate the link. Disconnect, confirm the endpoint is quiet, then reconnect.
+
+The [official Rust bindings](https://github.com/DangerousPrototypes/BusPirate-BPIO2-flatbuffer-interface/tree/eb898441a4ed2dd5019e511f2a374ff555f30309/rust/bpio2)
+are pinned by Git revision (0.2.1, Apache-2.0). They provide generated tables.
+The adapter uses the FlatBuffers verifier and the cobs crate for framing.
+No code generator, plugin or interpreter is required.
+
 ### NanoVNA V2 binary protocol
 
 `protocol = "nanovna_v2"` is for analyzers of the NanoVNA V2 (S-A-A-2) family, the LiteVNA included.

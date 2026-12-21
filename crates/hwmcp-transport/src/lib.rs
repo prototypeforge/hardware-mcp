@@ -67,6 +67,8 @@ pub enum Address {
     ModbusTcp { host: String, port: u16, unit: u8 },
     /// An instrument with a text shell on a serial port: `shell:///dev/ttyACM0?baud=115200`.
     Shell { path: String, baud: u32 },
+    /// Explicit Bus Pirate 5 binary USB endpoint.
+    Bpio2 { path: String },
     /// A NanoVNA V2 or LiteVNA (binary protocol) on a serial port: `nanovna2:///dev/ttyACM0`.
     NanovnaV2 { path: String, baud: u32 },
     /// A bridge program the operator configured: `plugin://name`.
@@ -180,6 +182,23 @@ impl Address {
                 let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
                 Ok(Self::Shell { path, baud })
             }
+            "bpio2" => {
+                let unix = rest.starts_with("/dev/")
+                    && !rest.contains("//")
+                    && !rest.split('/').any(|p| matches!(p, "." | ".."))
+                    && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b"/_-.".contains(&b));
+                if unix {
+                    return Ok(Self::Bpio2 { path: rest.to_owned() });
+                }
+                let path = rest.to_ascii_uppercase();
+                let valid = path.strip_prefix("COM")
+                    .and_then(|s| s.parse::<u16>().ok())
+                    .is_some_and(|n| n > 0 && format!("COM{n}") == path);
+                if !valid {
+                    return Err(bad("expected an explicit binary endpoint such as COM7 or /dev/ttyACM1"));
+                }
+                Ok(Self::Bpio2 { path })
+            }
             "nanovna2" => {
                 let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
                 Ok(Self::NanovnaV2 { path, baud })
@@ -247,6 +266,7 @@ impl std::fmt::Display for Address {
             }
             Self::Serial { path, baud } => write!(f, "serial://{path}?baud={baud}"),
             Self::Shell { path, baud } => write!(f, "shell://{path}?baud={baud}"),
+            Self::Bpio2 { path } => write!(f, "bpio2://{path}"),
             Self::NanovnaV2 { path, baud } => write!(f, "nanovna2://{path}?baud={baud}"),
             Self::Modbus { path, baud, unit } => write!(f, "modbus://{path}?baud={baud}&unit={unit}"),
             Self::ModbusTcp { host, port, unit } => {
@@ -261,6 +281,25 @@ impl std::fmt::Display for Address {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bpio_addresses() {
+        for path in ["COM12", "/dev/ttyACM1", "/dev/cu.usbmodem123"] {
+            let url = format!("bpio2://{path}");
+            assert_eq!(Address::parse(&url).unwrap().to_string(), url);
+        }
+        for bad in [
+            "",
+            "COM0",
+            "COM1?baud=0",
+            "host:123",
+            "/dev/../etc",
+            "/dev/",
+            "COM2#x",
+        ] {
+            assert!(Address::parse(&format!("bpio2://{bad}")).is_err());
+        }
+    }
 
     #[test]
     fn parses_addresses() {

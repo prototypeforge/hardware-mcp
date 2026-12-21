@@ -61,6 +61,10 @@ const BUILTIN: &[(&str, &str)] = &[
         "nanovna/v2.toml",
         include_str!("../../../drivers/nanovna/v2.toml"),
     ),
+    (
+        "buspirate/5.toml",
+        include_str!("../../../drivers/buspirate/5.toml"),
+    ),
 ];
 
 /// How much a driver can be trusted.
@@ -96,6 +100,8 @@ pub enum Protocol {
     Shell,
     /// The binary register protocol of the NanoVNA V2 family, through its text façade.
     NanovnaV2,
+    /// Bus Pirate 5 BPIO2 status queries, through a read-only text façade.
+    Bpio2,
 }
 
 impl Protocol {
@@ -106,6 +112,7 @@ impl Protocol {
             Self::Modbus => "modbus",
             Self::Shell => "shell",
             Self::NanovnaV2 => "nanovna_v2",
+            Self::Bpio2 => "bpio2",
         }
     }
 }
@@ -609,7 +616,7 @@ impl Driver {
             (Some(_), Protocol::Scpi) => {
                 return Err(err("[identify] is for non-SCPI drivers; SCPI uses *IDN?".into()))
             }
-            (None, Protocol::Modbus | Protocol::Shell | Protocol::NanovnaV2) => {
+            (None, Protocol::Modbus | Protocol::Shell | Protocol::NanovnaV2 | Protocol::Bpio2) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
                 ))

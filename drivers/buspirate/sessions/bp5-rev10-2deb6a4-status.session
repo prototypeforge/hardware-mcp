@@ -1,0 +1,48 @@
+# hardware-mcp session transcript v1
+# address: bpio2://COM1
+# driver: buspirate.5
+# identity: Dangerous Prototypes,Bus Pirate 5 REV10,,2deb6a4
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[62,66,64,64,72,67,77,72],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":41,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[62,66,64,64,72,67,77,72],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":41,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[67,67,62,64,66,69,70,70],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":38,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[67,67,62,64,66,69,70,70],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":38,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[69,64,64,61,67,70,74,69],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":43,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[69,64,64,61,67,70,74,69],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":43,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[62,69,67,64,69,72,70,70],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":43,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[62,69,67,64,69,72,70,70],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":43,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[64,64,62,61,67,70,70,69],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":43,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[64,64,62,61,67,70,70,69],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":43,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[59,64,64,64,69,69,70,66],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":41,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[59,64,64,64,69,69,70,66],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":41,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[69,66,64,64,69,69,74,67],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":41,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[69,66,64,64,69,69,74,67],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":41,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[66,64,66,67,70,70,77,70],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":41,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[66,64,66,67,70,70,77,70],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":41,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[61,64,62,62,69,70,74,70],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":43,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[61,64,62,62,69,70,74,70],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":43,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[64,67,66,64,69,66,69,72],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":41,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[64,67,66,64,69,66,69,72],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":41,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[61,67,66,64,70,69,70,74],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":43,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[61,67,66,64,70,69,70,74],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":43,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}

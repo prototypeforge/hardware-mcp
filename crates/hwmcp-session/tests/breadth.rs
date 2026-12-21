@@ -666,3 +666,60 @@ async fn a_connected_device_can_be_renamed() {
         "V"
     );
 }
+
+#[tokio::test]
+async fn bp5_serializes_queries_and_refuses_raw_even_with_open_policy() {
+    let manager = manager();
+    let (a, b) = tokio::join!(
+        manager.connect("sim://bp5", Some("one")),
+        manager.connect("sim://bp5", Some("two"))
+    );
+    assert_ne!(a.is_ok(), b.is_ok());
+    let info = a.or(b).unwrap();
+    assert_eq!(info.driver, "buspirate.5");
+    assert_eq!(info.policy.raw, RawPolicy::Deny);
+    let alias = &info.alias;
+    for command in ["DEVICE?", "CONFIG", "*RST", "DATA?"] {
+        assert!(matches!(
+            manager.raw(alias, command).await,
+            Err(Error::PolicyDenied(_))
+        ));
+    }
+    let empty = Map::new();
+    assert!(manager.invoke(alias, "power.enable", &empty).await.is_err());
+    assert!(manager
+        .invoke(alias, "status.power", &args(json!({"enable":true})))
+        .await
+        .is_err());
+    let (pins, power) = tokio::join!(
+        manager.invoke(alias, "status.pins", &empty),
+        manager.invoke(alias, "status.power", &empty)
+    );
+    assert!(pins.unwrap().value.unwrap().as_str().unwrap().contains("adc_mv"));
+    assert!(power
+        .unwrap()
+        .value
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .contains("measured_mv"));
+    manager.disconnect(alias).await.unwrap();
+    manager.connect("sim://bp5", Some("again")).await.unwrap();
+}
+
+#[tokio::test]
+async fn bp5_simulated_status_replays() {
+    let dir = scratch("bp5");
+    let manager = manager().with_recording(&dir);
+    manager.connect("sim://bp5", Some("bp")).await.unwrap();
+    manager.invoke("bp", "status.device", &Map::new()).await.unwrap();
+    manager.disconnect("bp").await.unwrap();
+    let path = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.contains("SIMULATED"));
+    let report = replay(Registry::builtin().unwrap(), &Transcript::parse(&text).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(report.operations, 1);
+    assert!(report.differences.is_empty(), "{report:?}");
+}
