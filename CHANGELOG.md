@@ -15,6 +15,11 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **FNIRSI DPS-150** power supply (`fnirsi.dps150`, `dps150://COM12`, `sim://dps150`): voltage and
+  current setpoints, output on and off, CV/CC mode, over-voltage, over-current, over-power and
+  low-input protection, the protection that tripped, input voltage, temperature and the output
+  readings, all on the virtual bench. The supply does not answer writes, so each one is read back
+  and a value it did not take is an error. Discovery suggests the address for its USB id.
 - **Virtual bench** in the daemon (`/bench`): a canvas where you place the values of connected
   devices as tiles, each with the device name, the value's name, the live reading and its recent
   history. Tiles can be moved, resized, renamed and removed; the layout is saved by the daemon.

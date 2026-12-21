@@ -77,6 +77,8 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
             },
             Protocol::Bpio2 => (!hwmcp_protocol::bpio::allowed(&message))
                 .then(|| "is not in the Bus Pirate 5 facade dialect".to_string()),
+            Protocol::Dps150 => (!hwmcp_protocol::dps150::allowed(&message))
+                .then(|| "is not in the DPS-150 facade dialect".to_string()),
             Protocol::NanovnaV2 => match hwmcp_protocol::nanovna2::Command::parse(&message) {
                 Ok(Some(_)) => None,
                 Ok(None) => {

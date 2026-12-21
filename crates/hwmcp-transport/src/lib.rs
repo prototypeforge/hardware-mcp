@@ -103,6 +103,8 @@ pub enum Address {
     Shell { path: String, baud: u32 },
     /// Explicit Bus Pirate 5 binary USB endpoint.
     Bpio2 { path: String },
+    /// FNIRSI DPS-150 power supply on its USB serial port: `dps150://COM12`.
+    Dps150 { path: String },
     /// A NanoVNA V2 or LiteVNA (binary protocol) on a serial port: `nanovna2:///dev/ttyACM0`.
     NanovnaV2 { path: String, baud: u32 },
     /// An Ubertooth One on USB: `ubertooth://` for the only one plugged in, or
@@ -238,6 +240,10 @@ impl Address {
                     bad("expected an explicit binary endpoint such as COM7 or /dev/ttyACM1")
                 })?,
             }),
+            "dps150" => Ok(Self::Dps150 {
+                path: device_path(rest)
+                    .map_err(|_| bad("expected a serial port such as COM12 or /dev/ttyACM0"))?,
+            }),
             "nanovna2" => {
                 let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
                 Ok(Self::NanovnaV2 { path, baud })
@@ -306,6 +312,7 @@ impl std::fmt::Display for Address {
             Self::Serial { path, baud } => write!(f, "serial://{path}?baud={baud}"),
             Self::Shell { path, baud } => write!(f, "shell://{path}?baud={baud}"),
             Self::Bpio2 { path } => write!(f, "bpio2://{path}"),
+            Self::Dps150 { path } => write!(f, "dps150://{path}"),
             Self::NanovnaV2 { path, baud } => write!(f, "nanovna2://{path}?baud={baud}"),
             Self::Modbus { path, baud, unit } => write!(f, "modbus://{path}?baud={baud}&unit={unit}"),
             Self::ModbusTcp { host, port, unit } => {
@@ -363,7 +370,8 @@ impl Address {
             | Self::Modbus { path, .. }
             | Self::Shell { path, .. }
             | Self::NanovnaV2 { path, .. }
-            | Self::Bpio2 { path } => Some(path),
+            | Self::Bpio2 { path }
+            | Self::Dps150 { path } => Some(path),
             _ => None,
         }
     }
@@ -382,6 +390,18 @@ pub fn usb_serial_ports() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dps150_addresses() {
+        for path in ["COM12", "/dev/ttyACM0"] {
+            let url = format!("dps150://{path}");
+            assert_eq!(Address::parse(&url).unwrap().to_string(), url);
+            assert_eq!(Address::parse(&url).unwrap().port_path(), Some(path));
+        }
+        for bad in ["", "COM0", "COM3?baud=9600", "host:1"] {
+            assert!(Address::parse(&format!("dps150://{bad}")).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn bpio_addresses() {

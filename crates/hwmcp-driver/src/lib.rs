@@ -73,6 +73,10 @@ const BUILTIN: &[(&str, &str)] = &[
         "buspirate/5.toml",
         include_str!("../../../drivers/buspirate/5.toml"),
     ),
+    (
+        "fnirsi/dps150.toml",
+        include_str!("../../../drivers/fnirsi/dps150.toml"),
+    ),
 ];
 
 /// How much a driver can be trusted.
@@ -112,6 +116,8 @@ pub enum Protocol {
     Ubertooth,
     /// Bus Pirate 5 BPIO2 status queries, through a read-only text façade.
     Bpio2,
+    /// The FNIRSI DPS-150 binary protocol, through its text façade.
+    Dps150,
 }
 
 impl Protocol {
@@ -124,6 +130,7 @@ impl Protocol {
             Self::NanovnaV2 => "nanovna_v2",
             Self::Ubertooth => "ubertooth",
             Self::Bpio2 => "bpio2",
+            Self::Dps150 => "dps150",
         }
     }
 }
@@ -790,7 +797,8 @@ impl Driver {
                 | Protocol::Shell
                 | Protocol::NanovnaV2
                 | Protocol::Ubertooth
-                | Protocol::Bpio2,
+                | Protocol::Bpio2
+                | Protocol::Dps150,
             ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),

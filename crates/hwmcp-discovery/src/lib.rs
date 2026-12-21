@@ -183,6 +183,23 @@ async fn usb_devices() -> Result<Vec<Found>, String> {
     Err("this build has no USB support".into())
 }
 
+/// What to suggest for a serial port. A FNIRSI DPS-150 has an id of its microcontroller
+/// that other devices share, so it is only a suggestion.
+pub fn serial_address(port: &str, description: &str) -> (String, String) {
+    if description.contains("2e3c:5740") {
+        return (
+            format!("dps150://{port}"),
+            "probably a FNIRSI DPS-150 power supply: 2e3c:5740 is a generic id of its \
+             microcontroller, so another device may answer here"
+                .into(),
+        );
+    }
+    (
+        format!("serial://{port}?baud=9600"),
+        "the baud rate is a guess; use the one set on the instrument".into(),
+    )
+}
+
 /// Serial ports. Whether an instrument is attached, and at what speed, cannot
 /// be known without talking to it.
 fn serial_ports() -> Result<Vec<Found>, String> {
@@ -206,12 +223,13 @@ fn serial_ports() -> Result<Vec<Found>, String> {
                 SerialPortType::PciPort | SerialPortType::Unknown => return None,
                 SerialPortType::BluetoothPort => "Bluetooth serial port".into(),
             };
+            let (address, note) = serial_address(&port.port_name, &description);
             Some(Found {
                 source: Source::Serial,
                 host: None,
-                address: Some(format!("serial://{}?baud=9600", port.port_name)),
+                address: Some(address),
                 description,
-                note: "the baud rate is a guess; use the one set on the instrument".into(),
+                note,
             })
         })
         .collect())
@@ -221,4 +239,18 @@ fn serial_ports() -> Result<Vec<Found>, String> {
 #[doc(hidden)]
 pub async fn discover_network(target: SocketAddr, wait: Duration) -> std::io::Result<Vec<Found>> {
     Ok(from_services(&mdns::browse(target, wait).await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dps150_is_suggested_with_a_caution() {
+        let (address, note) = serial_address("COM12", "USB serial adapter 2e3c:5740 Microsoft");
+        assert_eq!(address, "dps150://COM12");
+        assert!(note.contains("another device"), "{note}");
+        let (address, _) = serial_address("COM8", "USB serial adapter 1209:7331");
+        assert_eq!(address, "serial://COM8?baud=9600");
+    }
 }
