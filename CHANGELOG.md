@@ -1,0 +1,88 @@
+# Changelog
+
+All notable changes to hardware-mcp are listed here, newest first. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
+[Semantic Versioning](https://semver.org/); while the project is in alpha, any release may change
+behaviour.
+
+"Untested on hardware" means a driver was written from documentation or firmware sources and has only
+run against a simulated device.
+
+## [0.1.0-alpha.4] - 2026-12-21
+
+### New hardware
+
+- **Bus Pirate 5** (`buspirate.5`, `bpio2://COM7` or `bpio2:///dev/ttyACM1`), contributed by
+  @slawekmarczak and tested by them on a REV10 board with firmware `2deb6a4`:
+  - device, protocol, pin and power status over the binary BPIO2 interface;
+  - a 3.3 V supply with a 50 mA limit, on-board pull-ups, I2C bus scan and register reads;
+  - distance ranging with a VL53L0X sensor;
+  - `system.safe_state` to return to HiZ with the supply and pull-ups off. The supply stays on until
+    it runs: disconnecting does not switch it off.
+- **Ubertooth One** (`greatscott.ubertooth_one`, `ubertooth://`), untested on hardware. Receive only:
+  the 2.4 GHz spectrum scan in 1 MHz steps, channel, modulation, squelch, high-gain mode, lights, and
+  firmware and board information. Nothing that transmits is mapped, and `raw` cannot reach it either.
+  Levels are signal strength indications and are flagged as uncalibrated.
+- Simulated versions of both: `sim://bp5` and `sim://ubertooth`.
+
+### Added
+
+- `spectrum` tool: scan a band with a spectrum analyzer or scanning receiver. Saves every bin as CSV
+  and returns the level range, a noise floor estimate and the strongest peaks.
+- `[capability.spectrum]` in driver descriptors.
+- `hardware-mcp setup <client>`: how to connect Claude, ChatGPT, Grok, Gemini, editors and other MCP
+  clients, per vendor. The same guide is in `docs/CLIENTS.md` and in the daemon's live view.
+- `discover` lists an Ubertooth on USB with the address to connect to.
+- USB devices driven with vendor requests can now have an adapter (used by the Ubertooth).
+
+### Changed
+
+- **Safety policy:** a query-only command classed `actuate` or `dangerous`, such as an I2C read, is
+  now checked against the policy. Before, every query ran as a harmless read. No driver from earlier
+  releases is affected.
+- **Daemon:** without a token, requests that arrive through a tunnel or proxy are refused. With a
+  token, any host name is accepted and the token is required.
+
+## [0.1.0-alpha.3] - 2026-12-20
+
+### Added
+
+- Named devices: save an instrument with a name and a description, then refer to it by name or by
+  kind ("the vna") without an address. New tools `remember` and `forget`, and
+  `hardware-mcp bench list|add|remove|path`.
+- A saved device connects automatically on first use.
+- On Linux, serial devices are saved by their stable `/dev/serial/by-id/` link.
+
+## [0.1.0-alpha.2] - 2026-12-20
+
+### Added
+
+- Windows x86-64 build, and the test suite now also runs on Windows.
+
+### Changed
+
+- The NanoVNA and LiteVNA drivers are marked verified on hardware.
+
+## [0.1.0-alpha.1] - 2026-12-20
+
+First release, for Linux x86-64, Raspberry Pi (64-bit and 32-bit) and macOS (Apple silicon and Intel).
+
+### Added
+
+- MCP server over stdio (`serve`) and a daemon over HTTP shared by several clients (`daemon`), with a
+  read-only live view in the browser.
+- Transports: TCP socket, HiSLIP, VXI-11, USBTMC and serial port. Discovery over mDNS, USB and serial
+  ports.
+- Protocols: SCPI, Modbus RTU and TCP, serial shells, the NanoVNA V2 binary protocol, and bridge
+  plugins for anything else.
+- Drivers as TOML descriptors with a typed command model: Rigol DS1000Z, DP800 and DG1000Z, Keysight
+  Truevolt, Riden RD60xx, NanoVNA, NanoVNA V2 / LiteVNA, and a generic SCPI fallback.
+- Tools: `discover`, `connect`, `disconnect`, `devices`, `describe`, `search_commands`, `invoke`,
+  `measure`, `capture`, `sweep`, `screenshot`, `snapshot`, `restore` and `raw`.
+- Safety policy with per-device rules, operator limits and confirmations.
+- Session record and replay, driver lint and coverage tools, and simulated instruments.
+
+[0.1.0-alpha.4]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
+[0.1.0-alpha.3]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.2...v0.1.0-alpha.3
+[0.1.0-alpha.2]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
+[0.1.0-alpha.1]: https://github.com/prototypeforge/hardware-mcp/releases/tag/v0.1.0-alpha.1

@@ -610,6 +610,8 @@ A transcript dropped into `drivers/<vendor>/sessions/` is replayed automatically
 
 ## Roadmap
 
+What each release changed is in the [changelog](CHANGELOG.md).
+
 - [x] **M0 — Walking skeleton.** Workspace, core types, TCP SCPI transport, generic SCPI driver, simulator,
       MCP server with `connect` / `devices` / `measure` / `raw`.
 - [x] **M1 — Real bench.** USBTMC and serial, typed command model, first DMM and scope drivers,

@@ -69,7 +69,9 @@ jobs:
           fi
           flags=()
           [[ "$TAG" == *-* ]] && flags+=(--prerelease)
-          gh release create "$TAG" --draft --title "$TAG" --target "$GITHUB_SHA" --generate-notes "${flags[@]}"
+          # The notes are this version's section of CHANGELOG.md; without one there is no release.
+          scripts/release-notes.sh "${TAG#v}" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --draft --title "$TAG" --target "$GITHUB_SHA" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
 
   build:
     name: ${{ matrix.name }}
