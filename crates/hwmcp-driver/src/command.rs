@@ -185,7 +185,9 @@ pub enum Operation {
 pub struct Command {
     pub id: String,
     pub doc: String,
-    /// Applies to `set` and `action`. Reading a value back is always [`SafetyClass::Read`].
+    /// Applies to `set` and `action`. Reading a value back is [`SafetyClass::Read`],
+    /// except for a query-only command classed `actuate` or `dangerous`, such as a
+    /// bus read that drives the lines: its `get` keeps the declared class.
     pub safety: SafetyClass,
     pub args: Vec<Arg>,
     pub set: Option<Template>,
@@ -210,6 +212,12 @@ pub struct Plan {
 }
 
 impl Command {
+    /// A query with no `set` that is classed `actuate` or `dangerous` changes
+    /// something outside the instrument just by being asked, e.g. a bus read.
+    pub fn query_actuates(&self) -> bool {
+        self.set.is_none() && matches!(self.safety, SafetyClass::Actuate | SafetyClass::Dangerous)
+    }
+
     pub(crate) fn from_raw(raw: RawCommand, channels: Option<&Channels>) -> Result<Self> {
         let id = raw.id.clone();
         let err = |why: String| Error::Driver(format!("command {id:?}: {why}"));
@@ -397,7 +405,7 @@ impl Command {
             command: self.id.clone(),
             operation,
             message: template.fill(&rendered),
-            safety: if operation == Operation::Get {
+            safety: if operation == Operation::Get && !self.query_actuates() {
                 SafetyClass::Read
             } else {
                 self.safety

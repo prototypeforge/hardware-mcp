@@ -1,0 +1,85 @@
+# hardware-mcp session transcript v1
+# address: bpio2://COM1
+# driver: buspirate.5
+# identity: Dangerous Prototypes,Bus Pirate 5 REV10,,2deb6a4
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[41,41,66,64,70,69,74,72],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":41,"set_ma":50,"set_mv":3299},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[41,41,66,64,70,69,74,72],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":41,\"set_ma\":50,\"set_mv\":3299},\"protocol\":\"2.0\"}"}
+@ {"args":{"speed":100},"command":"i2c.begin","op":"invoke"}
+> I2C:BEGIN 100
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"power.enable","op":"invoke"}
+> PSU:3V3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"I2C","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[3356,3348,72,64,69,66,70,70],"direction_mask":0,"labels":["ON","SDA","SCL","","","","","","","GND"],"pullups":false,"value_mask":3},"power":{"enabled":true,"error":false,"measured_ma":3,"measured_mv":3382,"set_ma":50,"set_mv":3299},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"I2C\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[3356,3348,72,64,69,66,70,70],\"direction_mask\":0,\"labels\":[\"ON\",\"SDA\",\"SCL\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":3},\"power\":{\"enabled\":true,\"error\":false,\"measured_ma\":3,\"measured_mv\":3382,\"set_ma\":50,\"set_mv\":3299},\"protocol\":\"2.0\"}"}
+@ {"args":{"address":41,"count":1,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 1
+< {"address":41,"data":[238],"hex":"EE","register":192}
+= {"ok":"{\"address\":41,\"data\":[238],\"hex\":\"EE\",\"register\":192}"}
+@ {"args":{},"command":"ranging.start","op":"invoke"}
+> TOF:START
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":69,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":69,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":68,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":68,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":91,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":91,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":89,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":89,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":100,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":100,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":68,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":68,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":95,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":95,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":87,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":87,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":99,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":99,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":94,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":94,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.stop","op":"invoke"}
+> TOF:STOP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.safe_state","op":"invoke"}
+> SAFE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[64,66,64,66,70,70,74,70],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":6,"measured_mv":66,"set_ma":50,"set_mv":3299},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[64,66,64,66,70,70,74,70],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":6,\"measured_mv\":66,\"set_ma\":50,\"set_mv\":3299},\"protocol\":\"2.0\"}"}

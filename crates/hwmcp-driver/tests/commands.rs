@@ -421,3 +421,45 @@ fn every_command_in_the_library_is_well_formed() {
         }
     }
 }
+
+#[test]
+fn only_a_query_only_actuating_command_keeps_its_class_when_read() {
+    let psu = with_command(
+        r#"id = "output.voltage"
+        doc = "Output voltage."
+        safety = "actuate"
+        args = [{ name = "value", type = "quantity", unit = "V", min = 0, max = 30 }]
+        set = "VOLT {value}"
+        get = "VOLT?""#,
+    )
+    .unwrap();
+    // Reading a setpoint back changes nothing.
+    assert_eq!(
+        psu.plan("output.voltage", &Map::new()).unwrap().safety,
+        SafetyClass::Read
+    );
+
+    let bus = with_command(
+        r#"id = "bus.read"
+        doc = "Clock a byte in from the bus."
+        safety = "actuate"
+        get = "BUS:READ?""#,
+    )
+    .unwrap();
+    let plan = bus.plan("bus.read", &Map::new()).unwrap();
+    assert_eq!(
+        (plan.operation, plan.safety),
+        (Operation::Get, SafetyClass::Actuate)
+    );
+
+    let status = with_command(
+        r#"id = "status.word"
+        doc = "Status word."
+        get = "STAT?""#,
+    )
+    .unwrap();
+    assert_eq!(
+        status.plan("status.word", &Map::new()).unwrap().safety,
+        SafetyClass::Read
+    );
+}

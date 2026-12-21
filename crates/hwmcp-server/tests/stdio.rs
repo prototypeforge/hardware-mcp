@@ -1238,6 +1238,11 @@ fn bp5_builtin_works_without_external_programs() {
         assert_eq!(status["power"]["enabled"], false);
         assert!(status["pins"]["labels"].is_null());
     }
+    // Bus traffic and the supply stay off without --allow-actuate, whatever --allow-raw says.
+    for command in ["i2c.scan", "power.enable"] {
+        let denied = c.call("invoke", json!({"device":"bp","command":command,"args":{}}));
+        assert_eq!(denied["isError"], true, "{denied}");
+    }
     let disconnected = c.call("disconnect", json!({"device":"bp"}));
     assert_ne!(disconnected["isError"], true, "{disconnected}");
 }
