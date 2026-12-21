@@ -83,6 +83,7 @@ get     = "FW?"
 
 [[command]]
 id      = "system.battery"
+dashboard = "Battery"
 doc     = "Battery voltage in millivolts. LiteVNA only; other devices report a meaningless number."
 get     = "REG? 0x5C u16"
 returns = { type = "int" }

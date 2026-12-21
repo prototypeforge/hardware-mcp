@@ -42,6 +42,7 @@ idn = { manufacturer = "ACME", model = "BRIDGE-1" }
 
 [[capability.measure]]
 quantity = "voltage_dc"
+dashboard = "DC voltage"
 unit     = "V"
 query    = "MEASure:VOLTage:DC?"
 doc      = "DC voltage."

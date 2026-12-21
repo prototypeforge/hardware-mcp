@@ -16,6 +16,7 @@ use serde::Deserialize;
 use crate::bench::{Bench, Entry};
 
 mod bench;
+mod board;
 mod clients;
 mod daemon;
 mod lint;

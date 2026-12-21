@@ -13,6 +13,16 @@ run against a simulated device.
 Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 [docs/REVIEW-FIXES.md](docs/REVIEW-FIXES.md).
 
+### Added
+
+- **Virtual bench** in the daemon (`/bench`): a canvas where you place the values of connected
+  devices as tiles, each with the device name, the value's name, the live reading and its recent
+  history. Tiles can be moved, resized, renamed and removed; the layout is saved by the daemon.
+- **`dashboard` key in driver descriptors**, on measurements and on readable commands: it marks a
+  value as safe to read continuously and gives it a name. The bench offers only marked values.
+  The built-in drivers for multimeters, power supplies, scopes, the DG1000Z and the NanoVNA V2 mark
+  theirs; `driver lint` warns when a driver measures and marks nothing.
+
 ### Security
 
 - **`--allow-raw queries` let writes through on shell devices** (NanoVNA): adding a `?` to the command

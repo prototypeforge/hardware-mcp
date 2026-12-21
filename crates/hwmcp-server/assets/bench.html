@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hardware-mcp · virtual bench</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M11 33c3-13 9-13 12 0s9 13 12 0V22h8v22h8V33' fill='none' stroke='%233ddc97' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f6fa; --panel: #ffffff; --line: #dde2ec; --ink: #0b1220; --dim: #5b6577;
+    --accent: #0f9d66; --bad: #c2302e; --warn: #a86400; --chip: #eef1f7; --dot: #cdd4e1;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --row: 36px; --gap: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b1220; --panel: #121b2e; --line: #26334f; --ink: #e8edf7; --dim: #93a0b8;
+            --accent: #3ddc97; --bad: #ff7a70; --warn: #f0b34a; --chip: #1a2540; --dot: #26334f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header svg { width: 32px; height: 32px; flex: none; }
+  h1 { font: 600 17px var(--mono); margin: 0; letter-spacing: -0.3px; }
+  h1 span { color: var(--accent); }
+  nav { display: flex; gap: 4px; margin-left: 8px; }
+  nav a { color: var(--dim); text-decoration: none; padding: 4px 10px; border-radius: 6px; font-size: 13px; }
+  nav a[aria-current] { color: var(--ink); background: var(--chip); font-weight: 600; }
+  .meta { color: var(--dim); font-size: 13px; }
+  .spacer { flex: 1; }
+  button, select, input { font: inherit; color: var(--ink); }
+  .btn { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #06130d; font-weight: 600; }
+  .btn:focus-visible, .tile:focus-visible, .icon:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .layout { display: flex; align-items: flex-start; }
+  #palette { width: 320px; flex: none; border-right: 1px solid var(--line); background: var(--panel); padding: 16px; min-height: calc(100vh - 62px); }
+  #palette[hidden] { display: none; }
+  #palette h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); margin: 0 0 4px; font-weight: 600; }
+  .device { border-top: 1px solid var(--line); padding: 12px 0; }
+  .device h3 { margin: 0; font: 600 14px var(--mono); overflow-wrap: anywhere; }
+  .offer { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+  .offer .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .offer .unit { color: var(--dim); font: 12px var(--mono); }
+  .add { background: var(--chip); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 12px; }
+  .add:hover { border-color: var(--accent); }
+  #wrap { flex: 1; min-width: 0; padding: 16px; overflow-x: auto; }
+  #canvas { position: relative; display: grid; grid-template-columns: repeat(24, minmax(36px, 1fr)); grid-auto-rows: var(--row); gap: var(--gap);
+            min-width: 1048px; border-radius: 10px;
+            background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 22px 22px; }
+  #empty { grid-column: 1 / -1; grid-row: 2 / span 4; align-self: center; text-align: center; color: var(--dim); padding: 24px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
+  .tile.moving { opacity: 0.85; border-color: var(--accent); z-index: 5; }
+  .tile.away, .tile.failed { border-style: dashed; }
+  .bar { display: flex; align-items: center; gap: 4px; padding: 6px 6px 0 10px; cursor: grab; touch-action: none; user-select: none; }
+  .tile.moving .bar { cursor: grabbing; }
+  .who { flex: 1; min-width: 0; }
+  .dev { font: 600 12px var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .what { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .what input { width: 100%; font-weight: 600; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .icon { background: none; border: 0; color: var(--dim); cursor: pointer; border-radius: 4px; padding: 2px 5px; font-size: 13px; line-height: 1; }
+  .icon:hover { color: var(--ink); background: var(--chip); }
+  .tile.narrow .bar select, .tile.narrow .bar .csv { display: none; }
+  .tile select { width: 70px; background: none; border: 0; color: var(--dim); font-size: 12px; cursor: pointer; }
+  .body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 10px 6px; }
+  .value { font: 600 26px/1.2 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .value small { font-size: 15px; color: var(--dim); font-weight: 500; margin-left: 4px; }
+  .value.textual { font-size: 18px; }
+  .spark { flex: 1; min-height: 0; width: 100%; display: block; }
+  .spark path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+  .spark line { stroke: var(--dim); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .note { color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 16px; }
+  .tile.short .note { display: none; }
+  .tile.short.away .note, .tile.short.failed .note { display: block; }
+  .tile.short.away .value, .tile.short.failed .value { display: none; }
+  .tile.failed .note { color: var(--bad); }
+  .tile.away .note { color: var(--warn); }
+  .grip { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none;
+          background: linear-gradient(135deg, transparent 50%, var(--line) 50%, var(--line) 60%, transparent 60%, transparent 72%, var(--line) 72%, var(--line) 82%, transparent 82%); }
+  footer { color: var(--dim); font-size: 12px; text-align: center; padding: 8px 24px 28px; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0b1220"/><path d="M11 33c3-13 9-13 12 0s9 13 12 0V22h8v22h8V33" fill="none" stroke="#3ddc97" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51" cy="33" r="3.5" fill="#0b1220" stroke="#3ddc97" stroke-width="2.5"/></svg>
+  <h1>hardware<span>-mcp</span></h1>
+  <nav aria-label="Views"><a id="nav-live" href="/">Live view</a><a id="nav-bench" href="/bench" aria-current="page">Virtual bench</a></nav>
+  <span class="spacer"></span>
+  <span class="meta" id="saved" role="status"></span>
+  <button class="btn primary" id="toggle" aria-expanded="true" aria-controls="palette">Add values</button>
+</header>
+<div class="layout">
+  <aside id="palette" aria-labelledby="h-palette">
+    <h2 id="h-palette">Connected devices</h2>
+    <p class="meta">Place a value on the bench. Drivers decide which values are offered.</p>
+    <div id="offers"><p class="meta">Loading…</p></div>
+  </aside>
+  <div id="wrap">
+    <div id="canvas" aria-label="Virtual bench"></div>
+  </div>
+</div>
+<footer>The bench only reads. Drag a tile by its top bar, double-click its name to rename it, resize it at the corner, or focus it and use the arrow keys (Shift resizes, Delete removes). Widen a narrow tile to change how often it is read or to download its readings.</footer>
+<script>
+"use strict";
+// Everything instruments say is put on the page as text, never as markup.
+const token = new URLSearchParams(location.search).get("token");
+function url(path, params) {
+  const u = new URL(path, location.origin);
+  for (const [k, v] of Object.entries(params || {})) if (v !== null && v !== undefined) u.searchParams.set(k, v);
+  if (token) u.searchParams.set("token", token);
+  return u.pathname + u.search;
+}
+document.getElementById("nav-live").href = url("/");
+document.getElementById("nav-bench").href = url("/bench");
+
+const HISTORY = 240;          // readings kept per tile
+const AWAY_RETRY_MS = 5000;   // how often a tile whose device is away looks again
+const SVG = "http://www.w3.org/2000/svg";
+const canvas = document.getElementById("canvas");
+let columns = 24;
+let periods = [500, 1000, 2000, 5000, 10000];
+let offered = [];             // what /api/bench/values said last
+let tiles = [];               // {device, value, channel, title, x, y, w, h, period_ms} + runtime under `_`
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+const clock = ms => new Date(ms).toLocaleTimeString([], { hour12: false });
+
+// 0.00123 V -> "1.230" + "mV". Only units that take SI prefixes get one.
+const PREFIXED = new Set(["V", "A", "W", "Ω", "Hz", "s", "F", "H", "VA", "Wh", "Ah"]);
+const STEPS = [[1e9, "G"], [1e6, "M"], [1e3, "k"], [1, ""], [1e-3, "m"], [1e-6, "µ"], [1e-9, "n"], [1e-12, "p"]];
+function pretty(value, unit) {
+  unit = unit === "Ohm" ? "Ω" : unit || "";
+  if (typeof value !== "number" || !isFinite(value)) return [String(value), unit];
+  let scale = 1, prefix = "";
+  if (PREFIXED.has(unit) && value !== 0) {
+    const size = Math.abs(value);
+    [scale, prefix] = STEPS.find(([s]) => size >= s) || STEPS[STEPS.length - 1];
+  }
+  const shown = value / scale;
+  const digits = Math.abs(shown) >= 1000 ? 0 : Math.abs(shown) >= 100 ? 1 : Math.abs(shown) >= 10 ? 2 : 3;
+  return [shown.toFixed(digits), prefix + unit];
+}
+const joined = ([number, unit]) => unit ? `${number} ${unit}` : number;
+
+function offer(tile) {
+  const device = offered.find(d => d.alias === tile.device);
+  return device ? device.values.find(v => v.id === tile.value) : undefined;
+}
+function nameOf(tile) {
+  if (tile.title) return tile.title;
+  const known = offer(tile);
+  const base = known ? known.label : tile.value.replace(/^(measure|command):/, "");
+  return tile.channel ? `${base} · CH${tile.channel}` : base;
+}
+
+// ---- saving ----------------------------------------------------------------
+let saveTimer = null;
+const stored = t => ({ device: t.device, value: t.value, channel: t.channel ?? undefined, title: t.title || undefined,
+                       x: t.x, y: t.y, w: t.w, h: t.h, period_ms: t.period_ms });
+function changed() {
+  document.getElementById("saved").textContent = "Saving…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 400);
+}
+async function save() {
+  const status = document.getElementById("saved");
+  try {
+    const reply = await fetch(url("/api/bench/layout"), {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ tiles: tiles.map(stored) }),
+    });
+    if (!reply.ok) throw new Error((await reply.json().catch(() => ({}))).error || String(reply.status));
+    status.textContent = `Saved ${clock(Date.now())}`;
+  } catch (error) {
+    status.textContent = `Not saved: ${error.message}`;
+  }
+}
+
+// ---- tiles -----------------------------------------------------------------
+function place(tile) {
+  const node = tile._.node;
+  node.style.gridColumn = `${tile.x + 1} / span ${tile.w}`;
+  node.style.gridRow = `${tile.y + 1} / span ${tile.h}`;
+  node.classList.toggle("short", tile.h < 3);
+  // A narrow tile keeps the device name and gives up the controls that crowd it out.
+  node.classList.toggle("narrow", tile.w < 5);
+  const rows = Math.max(12, ...tiles.map(t => t.y + t.h + 3));
+  canvas.style.gridTemplateRows = `repeat(${rows}, var(--row))`;
+}
+function clamp(tile) {
+  tile.w = Math.min(Math.max(tile.w, 2), columns);
+  tile.h = Math.min(Math.max(tile.h, 2), 12);
+  tile.x = Math.min(Math.max(tile.x, 0), columns - tile.w);
+  tile.y = Math.min(Math.max(tile.y, 0), 500);
+}
+// Tiles do not cover each other: one put down on another moves below it.
+function settle(tile) {
+  const covers = t => t !== tile && tile.x < t.x + t.w && t.x < tile.x + tile.w && tile.y < t.y + t.h && t.y < tile.y + tile.h;
+  for (let tries = 0; tries < 600; tries++) {
+    const under = tiles.filter(covers);
+    if (!under.length) break;
+    tile.y = Math.max(...under.map(t => t.y + t.h));
+  }
+  clamp(tile);
+  place(tile);
+}
+function freeSpot(w, h) {
+  const taken = (x, y) => tiles.some(t => x < t.x + t.w && t.x < x + w && y < t.y + t.h && t.y < y + h);
+  for (let y = 0; y < 500; y++) for (let x = 0; x + w <= columns; x++) if (!taken(x, y)) return [x, y];
+  return [0, 0];
+}
+
+function build(tile) {
+  const node = el("article", "tile");
+  node.tabIndex = 0;
+  const bar = el("div", "bar");
+  const who = el("div", "who dev", tile.device);
+  who.title = tile.device;
+  const what = el("div", "what");
+  const rate = document.createElement("select");
+  rate.title = "How often the value is read";
+  rate.setAttribute("aria-label", "How often the value is read");
+  for (const ms of periods) {
+    const option = el("option", "", ms < 1000 ? `${ms} ms` : `${ms / 1000} s`);
+    option.value = ms;
+    rate.append(option);
+  }
+  rate.value = tile.period_ms;
+  const csv = el("button", "icon csv", "CSV");
+  csv.title = "Download the readings shown as a table";
+  const remove = el("button", "icon", "✕");
+  remove.title = "Remove from the bench";
+  remove.setAttribute("aria-label", "Remove from the bench");
+  bar.append(who, rate, csv, remove);
+  const body = el("div", "body");
+  const value = el("div", "value", "–");
+  const spark = document.createElementNS(SVG, "svg");
+  spark.setAttribute("class", "spark");
+  spark.setAttribute("viewBox", "0 0 100 100");
+  spark.setAttribute("preserveAspectRatio", "none");
+  spark.setAttribute("role", "img");
+  const path = document.createElementNS(SVG, "path");
+  const cross = document.createElementNS(SVG, "line");
+  cross.setAttribute("y1", 0); cross.setAttribute("y2", 100); cross.style.display = "none";
+  spark.append(path, cross);
+  const note = el("div", "note", "waiting for the first reading");
+  body.append(what, value, spark, note);
+  const grip = el("div", "grip");
+  grip.title = "Resize";
+  node.append(bar, body, grip);
+  tile._ = { node, what, value, spark, path, cross, note, history: [], timer: null, hover: null, status: "" };
+
+  rate.addEventListener("change", () => { tile.period_ms = Number(rate.value); changed(); schedule(tile, 0); });
+  remove.addEventListener("click", () => drop(tile));
+  csv.addEventListener("click", () => download(tile));
+  what.addEventListener("dblclick", () => rename(tile));
+  for (const control of [rate, csv, remove]) control.addEventListener("pointerdown", e => e.stopPropagation());
+  drag(tile, bar, "move");
+  drag(tile, grip, "size");
+  node.addEventListener("keydown", event => keys(tile, event));
+  spark.addEventListener("pointermove", event => hover(tile, event));
+  spark.addEventListener("pointerleave", () => { tile._.hover = null; draw(tile); });
+  canvas.append(node);
+  label(tile);
+  place(tile);
+  schedule(tile, 0);
+}
+function label(tile) {
+  const name = nameOf(tile);
+  tile._.what.textContent = name;
+  tile._.what.title = `${name} (double-click to rename)`;
+  tile._.node.setAttribute("aria-label", `${tile.device}: ${name}`);
+}
+function rename(tile) {
+  const input = document.createElement("input");
+  input.value = tile.title || nameOf(tile);
+  input.maxLength = 80;
+  input.setAttribute("aria-label", "Name of this tile");
+  tile._.what.replaceChildren(input);
+  input.focus(); input.select();
+  input.addEventListener("pointerdown", e => e.stopPropagation());
+  const done = keep => {
+    if (keep) { tile.title = input.value.trim(); if (tile.title === nameOf({ ...tile, title: "" })) tile.title = ""; changed(); }
+    label(tile);
+  };
+  input.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); });
+  input.addEventListener("blur", () => done(true), { once: true });
+}
+function add(device, value, channel) {
+  const numeric = value.kind === "number";
+  const [w, h] = numeric ? [5, 4] : [4, 3];
+  const [x, y] = freeSpot(w, h);
+  const tile = { device: device.alias, value: value.id, channel: channel || null, title: "", x, y, w, h, period_ms: 1000 };
+  tiles.push(tile);
+  build(tile);
+  empty();
+  changed();
+  tile._.node.focus();
+}
+function drop(tile) {
+  clearTimeout(tile._.timer);
+  tile._.gone = true;
+  tile._.node.remove();
+  tiles = tiles.filter(t => t !== tile);
+  empty();
+  changed();
+}
+function empty() {
+  const old = document.getElementById("empty");
+  if (old) old.remove();
+  if (!tiles.length) {
+    const hint = el("div", "", "The bench is empty. Choose “Add values” and place what you want to watch: a supply's output voltage, a meter's reading, a scope's frequency.");
+    hint.id = "empty";
+    canvas.append(hint);
+  }
+}
+
+// ---- moving and resizing ------------------------------------------------------
+function cell() {
+  const box = canvas.getBoundingClientRect();
+  const style = getComputedStyle(canvas);
+  const gap = parseFloat(style.columnGap) || 8;
+  const row = parseFloat(style.getPropertyValue("--row")) || 36;
+  return { left: box.left, top: box.top, w: (box.width + gap) / columns, h: row + gap };
+}
+function drag(tile, handle, mode) {
+  handle.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const c = cell();
+    const start = { x: tile.x, y: tile.y, w: tile.w, h: tile.h, px: event.clientX, py: event.clientY };
+    handle.setPointerCapture(event.pointerId);
+    tile._.node.classList.add("moving");
+    const move = e => {
+      const dx = Math.round((e.clientX - start.px) / c.w), dy = Math.round((e.clientY - start.py) / c.h);
+      if (mode === "move") { tile.x = start.x + dx; tile.y = start.y + dy; }
+      else { tile.w = start.w + dx; tile.h = start.h + dy; if (tile.x + tile.w > columns) tile.w = columns - tile.x; }
+      clamp(tile); place(tile);
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      tile._.node.classList.remove("moving");
+      settle(tile);
+      if (tile.x !== start.x || tile.y !== start.y || tile.w !== start.w || tile.h !== start.h) changed();
+      draw(tile);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end, { once: true });
+    handle.addEventListener("pointercancel", end, { once: true });
+  });
+}
+function keys(tile, event) {
+  if (event.target !== tile._.node) return;
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+  if (step) {
+    if (event.shiftKey) { tile.w += step[0]; tile.h += step[1]; if (tile.x + tile.w > columns) tile.w = columns - tile.x; }
+    else { tile.x += step[0]; tile.y += step[1]; }
+    clamp(tile); settle(tile); changed(); event.preventDefault();
+  } else if (event.key === "Delete" || event.key === "Backspace") {
+    drop(tile); event.preventDefault();
+  }
+}
+
+// ---- reading ---------------------------------------------------------------
+function schedule(tile, delay) {
+  clearTimeout(tile._.timer);
+  tile._.timer = setTimeout(() => read(tile), delay);
+}
+async function read(tile) {
+  if (tile._.gone) return;
+  // A hidden page does not keep instruments busy.
+  if (document.hidden) return schedule(tile, tile.period_ms);
+  let next = tile.period_ms;
+  try {
+    const reply = await fetch(url("/api/bench/read", { device: tile.device, value: tile.value, channel: tile.channel }), { cache: "no-store" });
+    const data = await reply.json().catch(() => ({}));
+    if (reply.status === 404) { status(tile, "away", "Not connected. The tile resumes when the device is back."); next = AWAY_RETRY_MS; }
+    else if (!reply.ok) { status(tile, "failed", `Error: ${data.error || reply.status}`); next = Math.max(next, 2000); }
+    else {
+      tile._.unit = data.unit;
+      tile._.history.push({ at: Date.now(), value: data.overload ? null : data.value });
+      if (tile._.history.length > HISTORY) tile._.history.shift();
+      status(tile, "", "");
+    }
+  } catch (error) {
+    status(tile, "failed", "Error: the daemon cannot be reached");
+    next = AWAY_RETRY_MS;
+  }
+  if (!tile._.gone) { draw(tile); schedule(tile, next); }
+}
+function status(tile, cls, text) {
+  tile._.node.classList.remove("away", "failed");
+  if (cls) tile._.node.classList.add(cls);
+  tile._.status = text;
+}
+function draw(tile) {
+  const r = tile._, history = r.history, last = history[history.length - 1];
+  r.value.replaceChildren();
+  r.value.classList.remove("textual");
+  if (!last) r.value.textContent = "–";
+  else if (last.value === null) { r.value.textContent = "Overload"; r.value.classList.add("textual"); }
+  else if (typeof last.value === "boolean") r.value.textContent = last.value ? "ON" : "OFF";
+  else if (typeof last.value === "number") {
+    const [number, unit] = pretty(last.value, r.unit);
+    r.value.append(document.createTextNode(number));
+    if (unit) r.value.append(el("small", "", unit));
+  } else { r.value.textContent = String(last.value); r.value.classList.add("textual"); }
+
+  const points = history.filter(p => typeof p.value === "number");
+  const numeric = points.length > 0;
+  r.spark.style.display = numeric && tile.h >= 3 ? "" : "none";
+  let range = "";
+  if (numeric) {
+    let low = Math.min(...points.map(p => p.value)), high = Math.max(...points.map(p => p.value));
+    range = `min ${joined(pretty(low, r.unit))} · max ${joined(pretty(high, r.unit))}`;
+    if (high === low) { high += Math.abs(high) * 0.01 || 1; low -= Math.abs(low) * 0.01 || 1; }
+    const t0 = points[0].at, span = Math.max(points[points.length - 1].at - t0, 1);
+    const xy = p => [(p.at - t0) / span * 100, 96 - (p.value - low) / (high - low) * 92];
+    // One reading has no line to draw yet; show it as a short level mark.
+    r.path.setAttribute("d", points.length === 1 ? "M 0 50 L 100 50" : points.map((p, i) => (i ? "L" : "M") + xy(p).map(n => n.toFixed(2)).join(" ")).join(" "));
+    r.spark.setAttribute("aria-label", `${nameOf(tile)} over the last ${points.length} readings: ${range}`);
+    r.cross.style.display = "none";
+    if (r.hover !== null && points.length > 1) {
+      const at = t0 + r.hover * span;
+      const near = points.reduce((a, b) => Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a);
+      const x = xy(near)[0];
+      r.cross.setAttribute("x1", x); r.cross.setAttribute("x2", x); r.cross.style.display = "";
+      range = `${clock(near.at)} · ${joined(pretty(near.value, r.unit))}`;
+    }
+  }
+  r.note.textContent = r.status || (last ? (range || `read ${clock(last.at)}`) : "waiting for the first reading");
+  r.note.title = r.note.textContent;
+}
+function hover(tile, event) {
+  const box = tile._.spark.getBoundingClientRect();
+  tile._.hover = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
+  draw(tile);
+}
+function download(tile) {
+  const unit = tile._.unit || "";
+  const quote = text => `"${String(text).replaceAll('"', '""')}"`;
+  const rows = [["time", "device", "value", "reading", "unit"].join(",")];
+  for (const p of tile._.history)
+    rows.push([new Date(p.at).toISOString(), quote(tile.device), quote(nameOf(tile)), p.value === null ? "overload" : typeof p.value === "string" ? quote(p.value) : p.value, quote(unit)].join(","));
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([rows.join("\n") + "\n"], { type: "text/csv" }));
+  link.download = `${tile.device}-${nameOf(tile)}.csv`.replace(/[^\w.-]+/g, "_");
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// ---- what can be placed -----------------------------------------------------
+function renderOffers() {
+  const root = document.getElementById("offers");
+  root.replaceChildren();
+  if (!offered.length) {
+    root.append(el("p", "meta", "No instruments connected. Connect one through a client, the saved bench, or start the daemon with --sim."));
+    return;
+  }
+  for (const device of offered) {
+    const block = el("section", "device");
+    block.append(el("h3", "", device.alias), el("div", "meta", device.name));
+    if (!device.values.length)
+      block.append(el("p", "meta", `The driver ${device.driver} marks no value for the bench yet.`));
+    for (const value of device.values) {
+      const row = el("div", "offer");
+      const name = el("span", "name", value.label);
+      name.title = value.doc;
+      row.append(name, el("span", "unit", value.unit === "Ohm" ? "Ω" : value.unit));
+      const channels = value.channels ? Array.from({ length: value.channels }, (_, i) => i + 1) : [null];
+      for (const channel of channels) {
+        const button = el("button", "add", channel ? `CH${channel}` : "Add");
+        button.setAttribute("aria-label", `Add ${value.label}${channel ? ` channel ${channel}` : ""} of ${device.alias}`);
+        button.addEventListener("click", () => add(device, value, channel));
+        row.append(button);
+      }
+      block.append(row);
+    }
+    root.append(block);
+  }
+}
+async function refreshOffers() {
+  try {
+    const reply = await fetch(url("/api/bench/values"), { cache: "no-store" });
+    if (!reply.ok) throw new Error(String(reply.status));
+    const data = await reply.json();
+    const before = JSON.stringify(offered);
+    offered = data.devices; periods = data.periods_ms; columns = data.columns;
+    if (JSON.stringify(offered) !== before) { renderOffers(); tiles.forEach(label); }
+  } catch (error) {
+    document.getElementById("offers").replaceChildren(el("p", "meta", "The daemon cannot be reached."));
+    offered = [];
+  }
+}
+
+document.getElementById("toggle").addEventListener("click", event => {
+  const panel = document.getElementById("palette");
+  panel.hidden = !panel.hidden;
+  event.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
+  tiles.forEach(draw);
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tiles.forEach(t => schedule(t, 0)); });
+
+(async () => {
+  await refreshOffers();
+  try {
+    const reply = await fetch(url("/api/bench/layout"), { cache: "no-store" });
+    if (reply.ok) tiles = (await reply.json()).tiles.map(t => ({ channel: null, title: "", ...t }));
+  } catch (error) { /* an empty bench */ }
+  tiles.forEach(t => { clamp(t); build(t); });
+  empty();
+  if (tiles.length) { document.getElementById("palette").hidden = true; document.getElementById("toggle").setAttribute("aria-expanded", "false"); }
+  setInterval(refreshOffers, 5000);
+})();
+</script>
+</body>
+</html>

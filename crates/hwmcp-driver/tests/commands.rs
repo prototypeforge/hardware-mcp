@@ -592,3 +592,129 @@ fn a_quantity_with_an_absurd_exponent_is_refused() {
     assert_eq!(parse_quantity("1e3m", "V").unwrap(), 1.0);
     assert_eq!(parse_quantity("50u", "V").unwrap(), 50e-6);
 }
+
+// ---- the virtual bench: what a driver offers to it ---------------------------
+
+#[test]
+fn a_driver_offers_the_values_it_marks_dashboard() {
+    let psu = driver("sim.psu");
+    let offered = psu.dashboard();
+    let ids: Vec<&str> = offered.iter().map(|v| v.id.as_str()).collect();
+    assert!(
+        ids.starts_with(&["measure:voltage_dc", "measure:current_dc", "measure:power"]),
+        "{ids:?}"
+    );
+    assert!(ids.contains(&"command:output.enabled"), "{ids:?}");
+    // Settings nobody marked stay off the bench.
+    assert!(!ids.contains(&"command:protection.over_voltage"), "{ids:?}");
+    let voltage = &offered[0];
+    assert_eq!(
+        (
+            voltage.label.as_str(),
+            voltage.unit.as_str(),
+            voltage.kind,
+            voltage.channels
+        ),
+        ("Output voltage", "V", "number", 0)
+    );
+    let enabled = offered.iter().find(|v| v.id == "command:output.enabled").unwrap();
+    assert_eq!(enabled.kind, "boolean");
+
+    // A scope's measurements exist once per channel.
+    let scope = driver("sim.scope");
+    let frequency = scope
+        .dashboard()
+        .into_iter()
+        .find(|v| v.id == "measure:frequency")
+        .unwrap();
+    assert_eq!(frequency.channels, 2);
+}
+
+#[test]
+fn only_marked_values_can_be_read_for_the_bench() {
+    use hwmcp_driver::DashboardRead;
+    let psu = driver("sim.psu");
+    assert!(matches!(
+        psu.dashboard_read("measure:voltage_dc", None).unwrap(),
+        DashboardRead::Measure { quantity, unit, .. } if quantity == "voltage_dc" && unit == "V"
+    ));
+    assert_eq!(
+        psu.dashboard_read("command:output.enabled", None).unwrap(),
+        DashboardRead::Command {
+            command: "output.enabled".into(),
+            args: Map::new()
+        }
+    );
+    for refused in [
+        "command:protection.over_voltage",
+        "measure:nope",
+        "output.enabled",
+        "command:",
+        "",
+    ] {
+        assert!(
+            matches!(psu.dashboard_read(refused, None), Err(Error::Unsupported(_))),
+            "{refused}"
+        );
+    }
+    // A measurement the driver did not mark (a diode test drives current through the part).
+    let meter = driver("keysight.truevolt");
+    assert!(meter.measure("diode").is_some());
+    assert!(matches!(
+        meter.dashboard_read("measure:diode", None),
+        Err(Error::Unsupported(_))
+    ));
+    assert!(meter.dashboard_read("measure:voltage_dc", None).is_ok());
+    // Channels are required where the value has them, and refused where it has none.
+    let scope = driver("sim.scope");
+    assert!(scope.dashboard_read("measure:frequency", None).is_err());
+    assert!(scope.dashboard_read("measure:frequency", Some(3)).is_err());
+    assert_eq!(
+        scope.dashboard_read("command:channel.scale", Some(2)).unwrap(),
+        DashboardRead::Command {
+            command: "channel.scale".into(),
+            args: args(json!({ "channel": 2 }))
+        }
+    );
+    assert!(scope.dashboard_read("command:channel.scale", None).is_err());
+    assert!(psu.dashboard_read("measure:voltage_dc", Some(1)).is_err());
+}
+
+#[test]
+fn the_dashboard_key_is_checked_when_a_driver_loads() {
+    let base = r#"id = "x.y"
+        doc = "A value."
+        safety = "actuate""#;
+    // A name, or just the flag; `false` is the same as no key.
+    let named = with_command(&format!("{base}\nargs = [{{ name = \"v\", type = \"bool\" }}]\nset = \"X {{v}}\"\nget = \"X?\"\ndashboard = \"Output on\"")).unwrap();
+    assert_eq!(named.dashboard()[0].label, "Output on");
+    let flagged = with_command(&format!("{base}\nargs = [{{ name = \"v\", type = \"bool\" }}]\nset = \"X {{v}}\"\nget = \"X?\"\ndashboard = true")).unwrap();
+    assert_eq!(flagged.dashboard()[0].label, "X y");
+    let off = with_command(&format!("{base}\nargs = [{{ name = \"v\", type = \"bool\" }}]\nset = \"X {{v}}\"\nget = \"X?\"\ndashboard = false")).unwrap();
+    assert!(off.dashboard().is_empty());
+
+    let refused = |command: &str, why: &str| {
+        let error = with_command(command).unwrap_err().to_string();
+        assert!(error.contains(why), "{error}");
+    };
+    // Nothing to read.
+    refused(
+        &format!("{base}\naction = \"GO\"\ndashboard = true"),
+        "dashboard needs a get",
+    );
+    // A query that acts on the hardware must not be read over and over.
+    refused(
+        &format!("{base}\nget = \"SCAN?\"\ndashboard = true"),
+        "acts on the hardware",
+    );
+    // The bench cannot choose arguments other than a channel.
+    refused(
+        &format!("{base}\nargs = [{{ name = \"slot\", type = \"int\" }}, {{ name = \"v\", type = \"bool\" }}]\nset = \"X{{slot}} {{v}}\"\nget = \"X{{slot}}?\"\ndashboard = true"),
+        "no argument, or one channel",
+    );
+    refused(&format!("{base}\nargs = [{{ name = \"v\", type = \"bool\" }}]\nset = \"X {{v}}\"\nget = \"X?\"\ndashboard = \"\""), "name is empty");
+    refused(
+        &format!("{base}\nargs = [{{ name = \"v\", type = \"bool\" }}]\nset = \"X {{v}}\"\nget = \"X?\"\ndashboard = \"{}\"", "n".repeat(41)),
+        "longer than 40",
+    );
+}
