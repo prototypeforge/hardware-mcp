@@ -151,7 +151,7 @@ Every device function is a **command** (implemented) with:
 
 - a stable dotted id (`channel.scale`, `trigger.edge.level`, `sense.voltage.dc.nplc`),
 - human and model readable documentation,
-- typed arguments: `quantity` (with unit and min/max), `enum`, `bool`, `int`, `string`, `channel`,
+- typed arguments: `quantity` (with unit and min/max), `enum`, `bool`, `int`, `string`, `bytes` (hex), `channel`,
 - a setter template, a getter template, or an action template,
 - a response type and parser,
 - a safety class: `read`, `configure`, `actuate`, `dangerous`,

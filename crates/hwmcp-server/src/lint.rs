@@ -116,7 +116,7 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
     for command in &driver.commands {
         if matches!(command.safety, SafetyClass::Actuate | SafetyClass::Dangerous) {
             for arg in &command.args {
-                let numeric = matches!(arg.spec.kind, Kind::Quantity | Kind::Int);
+                let numeric = matches!(arg.spec.kind, Kind::Quantity | Kind::Int | Kind::Bytes);
                 if numeric && (arg.spec.min.is_none() || arg.spec.max.is_none()) {
                     add(
                         Severity::Warning,

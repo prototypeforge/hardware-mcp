@@ -511,10 +511,12 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         Command::Serve { bench } => {
             let (manager, data_dir, saved) = bench.open(registry).await?;
             // stdout carries the protocol; anything human-readable goes to stderr.
-            let service = mcp::Server::new(manager, data_dir, saved)
+            let service = mcp::Server::new(Arc::clone(&manager), data_dir, saved)
                 .serve(rmcp::transport::stdio())
                 .await?;
-            service.waiting().await?;
+            let ended = service.waiting().await;
+            daemon::close_devices(&manager).await;
+            ended?;
         }
         Command::Daemon { bench, listen, token } => {
             let (manager, data_dir, saved) = bench.open(registry).await?;

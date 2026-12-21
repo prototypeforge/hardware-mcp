@@ -102,9 +102,23 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 - **Serial shells:** output over the size limit fails that command only, not every later one.
 - A command argument whose value contains another argument's placeholder (`{name}`) is sent as
   written instead of being substituted again.
+- **Bus Pirate 5:** `ranging.start` checks that the device at 0x29 is a VL53L0X before it writes
+  anything to it, and writing a request to the port is under the same deadline as its reply.
+
+### Added
+
+- **Bus Pirate 5: general commands for any target**: supply from 0.8 to 5 V with
+  a limit of 1 to 500 mA (`power.set`, `power.off`), single IO pins (`pins.output`, `pins.input`) and
+  I2C transfers of any bytes with any device (`i2c.write`, `i2c.transfer`, `i2c.receive`), up to
+  512 bytes and 1000 kHz. Run on a REV10 board at 3.3 V and 400 kHz; other voltages, `power.off` and
+  long transfers on the simulator only.
+- Driver descriptors: argument type `bytes`, given in hex.
 
 ### Changed
 
+- **Disconnecting a Bus Pirate 5 returns it to its safe state**, supply off, if the session changed
+  the board. So does a server that exits normally. If the board cannot be reached, `disconnect` says
+  that the supply may still be on.
 - Saved files are limited to 1 GiB and 5000 files by default; the oldest are removed to make room
   (`--data-limit`, `0` keeps everything).
 - The daemon sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and, for the live
