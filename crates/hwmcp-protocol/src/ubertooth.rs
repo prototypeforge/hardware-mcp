@@ -109,6 +109,13 @@ pub const BINS_PER_PACKET: usize = 16;
 pub const RSSI_OFFSET: i32 = 54;
 
 /// The frequencies the firmware accepts for a scan, in megahertz.
+/// How long a stopped radio may go on delivering what it had queued.
+const HALT_TIME: Duration = Duration::from_secs(3);
+/// How long a scan may take: a base, plus time for each packet it needs, up to a limit.
+const SCAN_BASE: Duration = Duration::from_secs(5);
+const SCAN_PER_PACKET: Duration = Duration::from_millis(50);
+const SCAN_LIMIT: Duration = Duration::from_secs(120);
+
 pub const SPECAN_MHZ: std::ops::RangeInclusive<u32> = 2049..=3072;
 /// The frequencies the firmware tunes to as a centre frequency, in megahertz.
 pub const CHANNEL_MHZ: std::ops::RangeInclusive<u32> = 2268..=2794;
@@ -470,7 +477,11 @@ impl UbertoothFacade {
     /// Stop the radio and throw away what it already queued.
     async fn halt(&mut self) -> Result<()> {
         self.set(REQ_STOP, 0, 0, CONTROL).await?;
+        let deadline = tokio::time::Instant::now() + HALT_TIME;
         for _ in 0..DRAIN_LIMIT {
+            if tokio::time::Instant::now() >= deadline {
+                break;
+            }
             match self.usb.bulk_in(DRAIN).await {
                 Ok(_) => {}
                 Err(Error::Timeout(_)) => return Ok(()),
@@ -499,7 +510,11 @@ impl UbertoothFacade {
 
     async fn scan(&mut self, low: u16, high: u16, passes: u32) -> Result<String> {
         self.halt().await?;
-        self.set(REQ_SPECAN, low, high, CONTROL).await?;
+        if let Err(failed) = self.set(REQ_SPECAN, low, high, CONTROL).await {
+            // A request that timed out may still have been taken: the radio may be scanning.
+            let _ = self.halt().await;
+            return Err(failed);
+        }
         let outcome = self.collect(low, high, passes).await;
         // Whatever happened, the radio must not be left scanning.
         let halted = self.halt().await;
@@ -515,7 +530,16 @@ impl UbertoothFacade {
         let needed = (u64::from(passes) + 1) * bins.div_ceil(BINS_PER_PACKET as u64) + 4;
         // Keep-alives and other packets may sit between scan packets.
         let budget = needed * 4 + 64;
+        // Packets that trickle in one per timeout would keep the count satisfied for hours.
+        let allowed = (SCAN_BASE + SCAN_PER_PACKET * needed.min(u64::from(u32::MAX)) as u32).min(SCAN_LIMIT);
+        let deadline = tokio::time::Instant::now() + allowed;
         for _ in 0..budget {
+            if tokio::time::Instant::now() >= deadline {
+                return Err(Error::Protocol(format!(
+                    "the scan did not complete {passes} pass(es) in {} s",
+                    allowed.as_secs()
+                )));
+            }
             let packet = self.usb.bulk_in(self.patience).await?;
             let Some(found) = specan_bins(&packet) else {
                 continue;
@@ -698,6 +722,8 @@ mod tests {
         answers: Vec<(u8, Result<Vec<u8>>)>,
         bulk: VecDeque<Vec<u8>>,
         refuse_out: Option<u8>,
+        /// Once the script is used up: a keep-alive packet this often, for ever.
+        trickle: Option<Duration>,
     }
 
     fn scripted(
@@ -710,6 +736,7 @@ mod tests {
             answers,
             bulk: bulk.into(),
             refuse_out: None,
+            trickle: None,
         };
         (device, sent)
     }
@@ -750,6 +777,10 @@ mod tests {
         }
 
         async fn bulk_in(&mut self, timeout: Duration) -> Result<Vec<u8>> {
+            if let (true, Some(every)) = (self.bulk.is_empty(), self.trickle) {
+                tokio::time::sleep(every).await;
+                return Ok(vec![3]);
+            }
             self.bulk
                 .pop_front()
                 .filter(|packet| !packet.is_empty())
@@ -1152,7 +1183,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_scan_the_device_refuses_is_an_instrument_error() {
-        let (mut device, _) = scripted(vec![], vec![]);
+        let (mut device, sent) = scripted(vec![], vec![]);
         device.refuse_out = Some(REQ_SPECAN);
         let mut facade = facade(device).await;
         facade
@@ -1163,6 +1194,45 @@ mod tests {
             error(&mut facade).await,
             "-230,\"the device refused the request\""
         );
+        // A request that failed may still have been taken, so the radio is stopped anyway.
+        assert_eq!(
+            sent.lock().unwrap()[2..],
+            [
+                Sent::Out(REQ_STOP, 0, 0),
+                Sent::Out(REQ_SPECAN, 2400, 2409),
+                Sent::Out(REQ_STOP, 0, 0),
+            ]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_scan_that_never_finishes_ends_by_the_clock() {
+        // One packet a second that is not scan data: each read succeeds, no pass completes.
+        let (mut device, sent) = scripted(vec![], vec![vec![], vec![]]);
+        device.trickle = Some(Duration::from_secs(1));
+        let mut facade = facade(device).await;
+        let started = tokio::time::Instant::now();
+        let outcome = facade.write_message(b"SPECAN? 2400000000 2409000000 1").await;
+        let why = match outcome {
+            Err(Error::Protocol(why)) => why,
+            Ok(()) => error(&mut facade).await,
+            other => panic!("{other:?}"),
+        };
+        // By the clock, not by the count of packets, which would take a minute and a half here.
+        assert!(why.contains("did not complete 1 pass(es) in 5 s"), "{why}");
+        assert!(
+            started.elapsed() < Duration::from_secs(15),
+            "{:?}",
+            started.elapsed()
+        );
+        assert!(sent.lock().unwrap().contains(&Sent::Out(REQ_STOP, 0, 0)));
+        let stops = sent
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|s| **s == Sent::Out(REQ_STOP, 0, 0))
+            .count();
+        assert_eq!(stops, 3, "stopped when connecting, before the scan and after it");
     }
 
     #[tokio::test]

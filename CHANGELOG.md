@@ -80,6 +80,16 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 - `restore` appears in the live view and event log, and says when the snapshot came from another unit
   of the same model. Automatically chosen aliases stay within 64 characters.
 - `hardware-mcp discover --wait nan` panicked.
+- **Ubertooth:** the radio is stopped when the scan request itself fails, and a scan or a stop that
+  the device never finishes ends by the clock (I had described the scan as always stopping the
+  radio; one error path did not).
+- **Modbus:** a write is accepted only when the device confirms the register and value that were
+  sent; a TCP reply must carry the Modbus protocol identifier and the length it announces; a read
+  must return whole registers; requests for more than 125 registers to read or 123 to write are
+  refused instead of being sent with a byte count that overflowed.
+- **Serial shells:** output over the size limit fails that command only, not every later one.
+- A command argument whose value contains another argument's placeholder (`{name}`) is sent as
+  written instead of being substituted again.
 
 ### Changed
 

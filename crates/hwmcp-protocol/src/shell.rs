@@ -89,13 +89,23 @@ impl ShellFacade {
     async fn until_prompt(&mut self, timeout: Duration) -> Result<String> {
         let prompt = self.settings.prompt.as_bytes().to_vec();
         let receive = async {
+            // What was searched already holds no prompt; only its tail can start one.
+            let mut from = 0;
             loop {
-                if let Some(at) = self.buffer.windows(prompt.len()).position(|w| w == prompt) {
+                let found = self.buffer[from..]
+                    .windows(prompt.len())
+                    .position(|w| w == prompt)
+                    .map(|at| at + from);
+                if let Some(at) = found {
                     let output = String::from_utf8_lossy(&self.buffer[..at]).into_owned();
                     self.buffer.drain(..at + prompt.len());
                     return Ok(output);
                 }
+                from = self.buffer.len().saturating_sub(prompt.len() - 1);
                 if self.buffer.len() > MAX_OUTPUT {
+                    // Keeping it would fail every later command on the same full buffer.
+                    self.buffer = Vec::new();
+                    self.abandoned = true;
                     return Err(Error::Protocol("shell output exceeds the size limit".into()));
                 }
                 let read = self

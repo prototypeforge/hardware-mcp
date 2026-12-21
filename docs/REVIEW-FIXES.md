@@ -14,7 +14,7 @@ Severity: **H** high, **M** medium, **L** low. "Repro" names the behaviour a reg
 | F3 | Hangs and unbounded memory against a misbehaving peer | **done**, one item open |
 | F4 | What a client can reach: connect targets, discovery, saved files | **done** |
 | F5 | Daemon and stored-state correctness | **done** |
-| F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | planned |
+| F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | **done except Bus Pirate** (waits for #5) |
 | F7 | Build, CI and release hardening | planned |
 
 ## F1. The safety policy cannot be bypassed
@@ -121,10 +121,13 @@ the file's time and size.
 ## F6. Device adapters
 
 - [ ] **L** Bus Pirate: sensor identity checked before ranging setup; supply off on disconnect;
-  the module's "never forwards caller bytes" statement made true or corrected.
-- [ ] **L** Ubertooth: the radio is stopped when the scan request itself fails; wall-clock deadline.
-- [ ] **L** Modbus: header and echo validated, odd byte counts and oversize writes refused.
-- [ ] **L** Shell: buffer reset on overflow; prompt search no longer rescans; template
+  the module's "never forwards caller bytes" statement made true or corrected; its write under a
+  timeout. **Waiting:** pull request #5 rewrites the same file; these follow once it is decided.
+- [x] **L** Ubertooth: the radio is stopped when the scan request itself fails; the scan and the
+  stop step each have a wall-clock deadline.
+- [x] **L** Modbus: protocol identifier and announced length validated on TCP; write echo checked;
+  odd byte counts refused; reads over 125 and writes over 123 registers refused.
+- [x] **L** Shell: buffer reset on overflow; prompt search no longer rescans; template
   substitution is single-pass.
 
 ## F7. Build, CI and release

@@ -156,10 +156,29 @@ impl Template {
 
     /// Substitute already rendered values. Every placeholder must be supplied.
     pub fn fill(&self, values: &[(String, String)]) -> String {
-        let mut out = self.text.clone();
-        for (name, value) in values {
-            out = out.replace(&format!("{{{name}}}"), value);
+        // One pass over the template: a value is never searched for placeholders, so a
+        // value containing `{other}` stays as it is instead of pulling in another argument.
+        let mut out = String::with_capacity(self.text.len());
+        let mut rest = self.text.as_str();
+        while let Some(open) = rest.find('{') {
+            out.push_str(&rest[..open]);
+            let after = &rest[open + 1..];
+            let named = after.find('}').and_then(|close| {
+                let value = values.iter().find(|(name, _)| name == &after[..close])?;
+                Some((close, &value.1))
+            });
+            match named {
+                Some((close, value)) => {
+                    out.push_str(value);
+                    rest = &after[close + 1..];
+                }
+                None => {
+                    out.push('{');
+                    rest = after;
+                }
+            }
         }
+        out.push_str(rest);
         out
     }
 }
@@ -516,5 +535,33 @@ impl Command {
             total += score;
         }
         total
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pairs(values: &[(&str, &str)]) -> Vec<(String, String)> {
+        values
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn a_template_is_filled_in_one_pass() {
+        let template = Template::parse("SET {name} {value};LIMIT {limit}").unwrap();
+        let plain = pairs(&[("name", "CH1"), ("value", "5"), ("limit", "10")]);
+        assert_eq!(template.fill(&plain), "SET CH1 5;LIMIT 10");
+        // A value that looks like a placeholder is text, whatever order the values come in.
+        for order in [[0, 1, 2], [2, 1, 0], [1, 0, 2]] {
+            let all = [("name", "{limit}"), ("value", "{name}{value}"), ("limit", "10")];
+            let values = pairs(&order.map(|i| all[i]));
+            assert_eq!(template.fill(&values), "SET {limit} {name}{value};LIMIT 10");
+        }
+        // A placeholder used twice is filled twice; braces that name nothing stay.
+        let twice = Template::parse("{a}:{a}").unwrap();
+        assert_eq!(twice.fill(&pairs(&[("a", "x{a}")])), "x{a}:x{a}");
     }
 }
