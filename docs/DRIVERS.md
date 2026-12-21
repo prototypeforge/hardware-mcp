@@ -107,6 +107,10 @@ Choose honestly; the operator's policy is built on them.
 | `actuate` | Anything that energizes or switches something outside the instrument: output enable, source voltage, current or power level, relays, loads |
 | `dangerous` | Calibration, firmware, protection thresholds, anything that can damage the instrument or what is connected, or that cannot be undone. Never runs |
 
+Reading a setting back with `get` is always treated as `read`. The exception is a query-only command
+(no `set`) classed `actuate` or `dangerous`, such as a bus read that drives the lines: its `get` is
+checked against the policy like an action.
+
 ## 4. Check it
 
 Lint it first; this needs no rebuild and no test run:
