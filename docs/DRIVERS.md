@@ -296,6 +296,10 @@ Nine more commands, all classed `actuate`, run only with `--allow-actuate`
 | `ranging.stop` | Stops continuous ranging |
 | `system.safe_state` | HiZ mode, supply off, pull-ups off |
 
+**The supply stays on until `system.safe_state` runs.** Disconnecting, closing the
+client or stopping the server does not switch it off. If a session ends early,
+reconnect and run `system.safe_state`, or unplug the board.
+
 SDA is IO0 and SCL is IO1, fixed by the firmware. Scan and read check that the
 board is in I2C mode first. Firmware `2deb6a4` reports a NACK, a timeout and a
 bus fault with the same error and returns without a STOP, so the adapter sends a
