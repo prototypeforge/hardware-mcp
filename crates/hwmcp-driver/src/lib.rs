@@ -69,6 +69,10 @@ const BUILTIN: &[(&str, &str)] = &[
         "greatscott/ubertooth_one.toml",
         include_str!("../../../drivers/greatscott/ubertooth_one.toml"),
     ),
+    (
+        "buspirate/5.toml",
+        include_str!("../../../drivers/buspirate/5.toml"),
+    ),
 ];
 
 /// How much a driver can be trusted.
@@ -106,6 +110,8 @@ pub enum Protocol {
     NanovnaV2,
     /// The USB vendor requests of the Ubertooth, through its receive-only text façade.
     Ubertooth,
+    /// Bus Pirate 5 BPIO2 status queries, through a read-only text façade.
+    Bpio2,
 }
 
 impl Protocol {
@@ -117,6 +123,7 @@ impl Protocol {
             Self::Shell => "shell",
             Self::NanovnaV2 => "nanovna_v2",
             Self::Ubertooth => "ubertooth",
+            Self::Bpio2 => "bpio2",
         }
     }
 }
@@ -730,7 +737,14 @@ impl Driver {
             (Some(_), Protocol::Scpi) => {
                 return Err(err("[identify] is for non-SCPI drivers; SCPI uses *IDN?".into()))
             }
-            (None, Protocol::Modbus | Protocol::Shell | Protocol::NanovnaV2 | Protocol::Ubertooth) => {
+            (
+                None,
+                Protocol::Modbus
+                | Protocol::Shell
+                | Protocol::NanovnaV2
+                | Protocol::Ubertooth
+                | Protocol::Bpio2,
+            ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
                 ))

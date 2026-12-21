@@ -107,6 +107,10 @@ Choose honestly; the operator's policy is built on them.
 | `actuate` | Anything that energizes or switches something outside the instrument: output enable, source voltage, current or power level, relays, loads |
 | `dangerous` | Calibration, firmware, protection thresholds, anything that can damage the instrument or what is connected, or that cannot be undone. Never runs |
 
+Reading a setting back with `get` is always treated as `read`. The exception is a query-only command
+(no `set`) classed `actuate` or `dangerous`, such as a bus read that drives the lines: its `get` is
+checked against the policy like an action.
+
 ## 4. Check it
 
 Lint it first; this needs no rebuild and no test run:
@@ -210,6 +214,143 @@ specific: with `map=`, a model number the driver does not list stays a number an
 
 Options go between the address and the value. A Modbus exception from the device becomes an instrument
 error with the exception code. Coils and discrete inputs are not supported yet.
+
+### Bus Pirate 5 BPIO2
+
+A contributor tested all four read-only commands on 2026-12-20 using one
+USB-only Bus Pirate 5 REV10 on Windows x64, firmware `2deb6a4`, BPIO2 2.0.
+The board stayed in HiZ with the PSU and pull-ups off. The descriptor keeps
+`status = "untested"` pending maintainer verification and `coverage = "partial"`
+because only status and I2C scans and reads are mapped.
+
+| Physical test | Result | Evidence |
+| --- | --- | --- |
+| MCP over stdio | 11 consecutive `status.device` calls and one after reconnect passed | [Two replayable sessions](../drivers/buspirate/sessions/) with COM1 as a placeholder |
+| MCP over HTTP | All five calls passed in order: `status.device`, `status.protocol`, `status.pins`, `status.power`, `status.device` | [Sanitized HTTP results](../drivers/buspirate/evidence/bp5-rev10-2deb6a4-http.jsonl) |
+
+The protocol query returned 2.0. The pins query returned eight ADC readings
+(66–74 mV), zero direction and value masks, and pull-ups off. The power query
+reported the PSU off, no error, 41 mV and 4 mA. The two full snapshots agreed
+on the logical state. Electrical accuracy was not independently checked.
+
+The HTTP log contains decoded results and client timings in milliseconds.
+Only the 12 stdio calls are covered by `hardware-mcp replay drivers/buspirate/sessions`.
+
+Run `hardware-mcp driver lint` and `hardware-mcp serve --record ./sessions`.
+With an MCP client connected over stdio, call these tools in order.
+
+| Tool | Arguments |
+|---|---|
+| `connect` | `{"address":"sim://bp5","alias":"bp"}` |
+| `describe` | `{"device":"bp"}` |
+| `search_commands` | `{"device":"bp","query":"status"}` |
+| `invoke` | `{"device":"bp","command":"status.device","args":{}}` |
+| `disconnect` | `{"device":"bp"}` |
+
+This example uses a **simulated** device with firmware string `SIMULATED`.
+Run `hardware-mcp replay ./sessions` to check the facade queries and responses.
+A transcript does not contain the binary handshake or establish physical compatibility.
+Run `cargo test --workspace --locked bp5` and `cargo test -p hwmcp-protocol --locked bpio`
+for the integration and wire tests.
+
+For a physical test, start with USB only, no target or external supply, PSU off
+and pins in HiZ. Check the revision and firmware with `i` on the console. Select
+[BPIO2](https://docs.buspirate.com/docs/binmode-reference/protocol-bpio2/)
+by label in the console's `binmode` menu if necessary. Identify the separate
+binary interface by USB metadata and exclude the confirmed console. Never guess
+from port order. Close other clients before using the binary port. Example addresses
+are `bpio2://COM7`, `bpio2:///dev/ttyACM1` and `bpio2:///dev/cu.usbmodem123`.
+The explicit scheme selects BPIO2 since `serial://` expects SCPI. The existing
+serial opener uses 115200 8N1 with no flow control, as in the official Rust
+example. Opening a port can affect control lines. Do not rely on software to
+establish an electrically safe state.
+
+Connect and each invocation send one status request. Hardware major 5 and
+protocol major 2 are required. The request asks for minimum minor 0.
+`status.device` returns JSON text with model, firmware Git hash, build date,
+mode, protocol, pins and power. `status.protocol` returns the protocol version.
+`status.pins` reports labels, direction and value bit masks, pull-ups and ADC mV.
+`status.power` reports PSU enable and error flags, settings and readings in mV
+and mA. Missing optional strings and vectors are null. FlatBuffers scalar defaults
+(false and zero) cannot distinguish an omitted field from its default. Treat
+readings as firmware reports, never as independent confirmation of safety.
+
+Raw commands are disabled even with `--allow-raw all`. Use an exclusive port.
+BPIO2 has no transaction IDs. Unsolicited input, invalid replies and timeouts
+invalidate the link. Disconnect, confirm the endpoint is quiet, then reconnect.
+
+#### I2C scan, register reads and VL53L0X ranging
+
+Nine more commands, all classed `actuate`, run only with `--allow-actuate`
+(or `--allow-actuate=confirm`). Without it they are refused before anything is sent.
+
+| Command | Sends |
+| --- | --- |
+| `power.enable` | Supply on at 3.3 V, 50 mA limit. No other voltage or limit can be requested |
+| `pullups.set` | On-board pull-ups on or off |
+| `i2c.begin` | I2C mode, 10 to 100 kHz, clock stretching off |
+| `i2c.scan` | START, address byte, STOP for each 7-bit address 0x08 to 0x77 |
+| `i2c.read` | START, address, one register index, repeated START, 1 to 32 bytes, STOP |
+| `ranging.start` | The fixed VL53L0X start-up sequence to 0x29, then continuous ranging |
+| `ranging.distance` | Waits for a sample, reads it and clears the sensor's interrupt |
+| `ranging.stop` | Stops continuous ranging |
+| `system.safe_state` | HiZ mode, supply off, pull-ups off |
+
+**The supply stays on until `system.safe_state` runs.** Disconnecting, closing the
+client or stopping the server does not switch it off. If a session ends early,
+reconnect and run `system.safe_state`, or unplug the board.
+
+SDA is IO0 and SCL is IO1, fixed by the firmware. Scan and read check that the
+board is in I2C mode first. Firmware `2deb6a4` reports a NACK, a timeout and a
+bus fault with the same error and returns without a STOP, so the adapter sends a
+STOP after every failed transfer. A read of a missing device is reported as an
+instrument error and the link stays open. A malformed reply, or one with the
+wrong number of bytes, still drops the link.
+
+The only data writes are the VL53L0X sequences, always to address 0x29. Their
+register values follow ST's VL53L0X API (data init, static init, default tuning
+and reference calibration) as documented by Pololu's `vl53l0x-arduino` port; the
+measurement timing budget stays at the sensor's default. `ranging.distance`
+returns `distance_mm`, the `range_status` (11 means valid) and `valid`. An I2C
+address register write is never part of the sequence. No other writes, modes,
+pin direction or level changes, voltages other than 3.3 V, LEDs, reset,
+bootloader or self-test can be requested: the adapter builds each
+ConfigurationRequest and DataRequest itself, and tests decode the frames.
+`sim://bp5` has a VL53L0X at 0x29 (model ID 0xEE at
+register 0xC0) that answers only while the supply is on and reports 123 mm while ranging.
+
+```text
+connect            {"address":"sim://bp5","alias":"bp"}
+invoke i2c.begin   {"speed":100}
+invoke power.enable
+invoke i2c.scan                                  -> [41]
+invoke i2c.read    {"address":41,"register":192,"count":3}  -> hex "EEAA10"
+invoke ranging.start
+invoke ranging.distance                          -> {"distance_mm":123,"range_status":11,"valid":true}
+invoke ranging.stop
+invoke system.safe_state
+```
+
+A contributor ran these commands on 2026-12-21 on the same REV10 board, firmware
+`2deb6a4`, Windows x64, over stdio, with a CJVL53L0XV2 module powered from VOUT.
+The module has its own pull-ups, so `pullups.set` was not used on hardware.
+
+| Physical test | Result | Evidence |
+| --- | --- | --- |
+| Supply on | Set 3299 mV, reported 3378 mV and 2 mA, no error | [I2C session](../drivers/buspirate/sessions/bp5-rev10-2deb6a4-i2c-vl53l0x.session) |
+| Scan at 100 kHz | Only 0x29 answered | same session |
+| Identification registers | `EEAA10` in 10 of 10 reads | same session |
+| Continuous ranging, one read per second | 10 of 10 samples valid, 68 to 100 mm | [Ranging session](../drivers/buspirate/sessions/bp5-rev10-2deb6a4-vl53l0x-ranging.session) |
+| `system.safe_state` | HiZ, supply off after both runs | both sessions |
+
+Both sessions use COM1 as a placeholder. The distance was not compared with a
+reference, so this shows that ranging works, not that it is accurate. The sensor
+ranges faster than it was read, so a sample can be older than the call.
+
+The [official Rust bindings](https://github.com/DangerousPrototypes/BusPirate-BPIO2-flatbuffer-interface/tree/eb898441a4ed2dd5019e511f2a374ff555f30309/rust/bpio2)
+are pinned by Git revision (0.2.1, Apache-2.0). They provide generated tables.
+The adapter uses the FlatBuffers verifier and the cobs crate for framing.
+No code generator, plugin or interpreter is required.
 
 ### NanoVNA V2 binary protocol
 

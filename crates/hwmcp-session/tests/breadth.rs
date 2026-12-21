@@ -816,3 +816,171 @@ async fn a_connected_device_can_be_renamed() {
         "V"
     );
 }
+
+#[tokio::test]
+async fn bp5_serializes_queries_and_refuses_raw_even_with_open_policy() {
+    let manager = manager();
+    let (a, b) = tokio::join!(
+        manager.connect("sim://bp5", Some("one")),
+        manager.connect("sim://bp5", Some("two"))
+    );
+    assert_ne!(a.is_ok(), b.is_ok());
+    let info = a.or(b).unwrap();
+    assert_eq!(info.driver, "buspirate.5");
+    assert_eq!(info.policy.raw, RawPolicy::Deny);
+    let alias = &info.alias;
+    for command in ["DEVICE?", "CONFIG", "*RST", "DATA?"] {
+        assert!(matches!(
+            manager.raw(alias, command).await,
+            Err(Error::PolicyDenied(_))
+        ));
+    }
+    let empty = Map::new();
+    assert!(manager.invoke(alias, "power.voltage", &empty).await.is_err());
+    assert!(manager
+        .invoke(alias, "status.power", &args(json!({"enable":true})))
+        .await
+        .is_err());
+    let (pins, power) = tokio::join!(
+        manager.invoke(alias, "status.pins", &empty),
+        manager.invoke(alias, "status.power", &empty)
+    );
+    assert!(pins.unwrap().value.unwrap().as_str().unwrap().contains("adc_mv"));
+    assert!(power
+        .unwrap()
+        .value
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .contains("measured_mv"));
+    manager.disconnect(alias).await.unwrap();
+    manager.connect("sim://bp5", Some("again")).await.unwrap();
+}
+
+#[tokio::test]
+async fn bp5_simulated_status_replays() {
+    let dir = scratch("bp5");
+    let manager = manager().with_recording(&dir);
+    manager.connect("sim://bp5", Some("bp")).await.unwrap();
+    manager.invoke("bp", "status.device", &Map::new()).await.unwrap();
+    manager.disconnect("bp").await.unwrap();
+    let path = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.contains("SIMULATED"));
+    let report = replay(Registry::builtin().unwrap(), &Transcript::parse(&text).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(report.operations, 1);
+    assert!(report.differences.is_empty(), "{report:?}");
+}
+
+fn text(result: hwmcp_core::Result<hwmcp_session::Invocation>) -> String {
+    result.unwrap().value.unwrap().as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn bp5_scans_and_reads_the_simulated_vl53l0x() {
+    let manager = manager();
+    manager.connect("sim://bp5", Some("bp")).await.unwrap();
+    let empty = Map::new();
+    // Not in I2C mode yet: refused by the adapter before any bus traffic.
+    assert!(matches!(
+        manager.invoke("bp", "i2c.scan", &empty).await,
+        Err(Error::Instrument(_))
+    ));
+    manager
+        .invoke("bp", "i2c.begin", &args(json!({"speed": 100})))
+        .await
+        .unwrap();
+    // Unpowered, the sensor does not answer.
+    assert_eq!(text(manager.invoke("bp", "i2c.scan", &empty).await), "[]");
+    manager.invoke("bp", "power.enable", &empty).await.unwrap();
+    assert_eq!(text(manager.invoke("bp", "i2c.scan", &empty).await), "[41]");
+    let id: Value = serde_json::from_str(&text(
+        manager
+            .invoke(
+                "bp",
+                "i2c.read",
+                &args(json!({"address": 41, "register": 192, "count": 3})),
+            )
+            .await,
+    ))
+    .unwrap();
+    assert_eq!(id["hex"], "EEAA10");
+    assert_eq!(id["data"], json!([238, 170, 16]));
+    // A missing device is the instrument's error; the link survives it.
+    let missing = manager
+        .invoke(
+            "bp",
+            "i2c.read",
+            &args(json!({"address": 48, "register": 0, "count": 1})),
+        )
+        .await;
+    assert!(
+        matches!(&missing, Err(Error::Instrument(e)) if e[0].message.contains("0x30")),
+        "{missing:?}"
+    );
+    for bad in [
+        json!({"address": 7, "register": 0, "count": 1}),
+        json!({"address": 41, "register": 0, "count": 33}),
+    ] {
+        assert!(manager.invoke("bp", "i2c.read", &args(bad)).await.is_err());
+    }
+    assert!(manager
+        .invoke("bp", "i2c.begin", &args(json!({"speed": 400})))
+        .await
+        .is_err());
+    // Ranging needs the start sequence first.
+    assert!(matches!(
+        manager.invoke("bp", "ranging.distance", &empty).await,
+        Err(Error::Instrument(_))
+    ));
+    manager.invoke("bp", "ranging.start", &empty).await.unwrap();
+    for _ in 0..3 {
+        let sample: Value =
+            serde_json::from_str(&text(manager.invoke("bp", "ranging.distance", &empty).await)).unwrap();
+        assert_eq!(sample["distance_mm"], hwmcp_sim::bpio::DISTANCE_MM);
+        assert_eq!(sample["valid"], true);
+    }
+    manager.invoke("bp", "ranging.stop", &empty).await.unwrap();
+    manager
+        .invoke("bp", "pullups.set", &args(json!({"state": true})))
+        .await
+        .unwrap();
+    manager.invoke("bp", "system.safe_state", &empty).await.unwrap();
+    let status: Value =
+        serde_json::from_str(&text(manager.invoke("bp", "status.device", &empty).await)).unwrap();
+    assert_eq!(status["mode"], "HiZ");
+    assert_eq!(status["power"]["enabled"], false);
+    assert_eq!(status["pins"]["pullups"], false);
+}
+
+#[tokio::test]
+async fn bp5_bus_and_power_commands_need_the_actuate_policy() {
+    let manager = SessionManager::new(
+        Registry::builtin().unwrap(),
+        Policy::new(RawPolicy::All, ActuatePolicy::Deny),
+    );
+    manager.connect("sim://bp5", Some("bp")).await.unwrap();
+    let empty = Map::new();
+    for (command, arguments) in [
+        ("power.enable", json!({})),
+        ("pullups.set", json!({"state": true})),
+        ("i2c.begin", json!({"speed": 100})),
+        ("i2c.scan", json!({})),
+        ("i2c.read", json!({"address": 41, "register": 192, "count": 1})),
+        ("ranging.start", json!({})),
+        ("ranging.distance", json!({})),
+        ("ranging.stop", json!({})),
+        ("system.safe_state", json!({})),
+    ] {
+        assert!(
+            matches!(
+                manager.invoke("bp", command, &args(arguments)).await,
+                Err(Error::PolicyDenied(_))
+            ),
+            "{command}"
+        );
+    }
+    assert!(manager.invoke("bp", "status.device", &empty).await.is_ok());
+}

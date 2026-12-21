@@ -75,6 +75,8 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
                 Ok(None) => Some("is not in the register dialect (REG, REG?, IREG?)".to_string()),
                 Err(why) => Some(why),
             },
+            Protocol::Bpio2 => (!hwmcp_protocol::bpio::allowed(&message))
+                .then(|| "is not in the Bus Pirate 5 facade dialect".to_string()),
             Protocol::NanovnaV2 => match hwmcp_protocol::nanovna2::Command::parse(&message) {
                 Ok(Some(_)) => None,
                 Ok(None) => {

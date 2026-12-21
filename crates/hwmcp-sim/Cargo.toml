@@ -8,6 +8,9 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+bpio2.workspace = true
+flatbuffers.workspace = true
+cobs.workspace = true
 hwmcp-core.workspace = true
 hwmcp-transport.workspace = true
 hwmcp-protocol.workspace = true
