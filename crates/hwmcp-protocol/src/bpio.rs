@@ -1,35 +1,144 @@
-//! Bus Pirate 5 status-only BPIO2 adapter. The facade never forwards caller bytes.
+//! Bus Pirate 5 BPIO2 adapter: status, a fixed set of configuration changes,
+//! I2C scans and register reads, and ranging with a VL53L0X sensor. The facade
+//! never forwards caller bytes: it builds every request itself from a closed set
+//! of commands. The only I2C writes are the fixed VL53L0X sequence in
+//! [`vl53l0x`], always to address 0x29.
+use std::collections::VecDeque;
+use std::ops::RangeInclusive;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use bpio2::{RequestPacket, RequestPacketArgs, RequestPacketContents, ResponsePacket, StatusRequest};
+use bpio2::{
+    ConfigurationRequest, ConfigurationRequestArgs, DataRequest, DataRequestArgs, ModeConfiguration,
+    ModeConfigurationArgs, RequestPacket, RequestPacketArgs, RequestPacketContents, ResponsePacket,
+    StatusRequest,
+};
+use flatbuffers::{FlatBufferBuilder, UnionWIPOffset, WIPOffset};
 use hwmcp_core::{Error, Result};
 use hwmcp_transport::{BoxStream, Transport};
 use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::timeout;
 
-// Local cap for an encoded status response, including the zero delimiter.
+mod vl53l0x;
+use vl53l0x as tof;
+
+// Local cap for an encoded response, including the zero delimiter. Firmware
+// 2deb6a4 caps packets at 640 bytes before COBS framing.
 const LIMIT: usize = 1024;
 
-pub fn allowed(command: &str) -> bool {
-    matches!(
-        command,
-        "MODEL?" | "FW?" | "DEVICE?" | "PROTOCOL?" | "PINS?" | "POWER?"
-    )
+/// The only supply setting the adapter can request: 3.3 V, limited to 50 mA.
+pub const PSU_MV: u32 = 3300;
+pub const PSU_MA: u16 = 50;
+/// I2C clock range in kHz.
+pub const I2C_KHZ: RangeInclusive<u32> = 10..=100;
+/// 7-bit addresses a scan visits and a read may target; reserved ones are excluded.
+pub const I2C_ADDRESSES: RangeInclusive<u8> = 0x08..=0x77;
+/// Most bytes one register read returns.
+pub const MAX_READ: u16 = 32;
+
+const NOT_I2C: &str = "the Bus Pirate is not in I2C mode; call i2c.begin first";
+/// Status polls before a VL53L0X step is given up, about 5 ms apart.
+const POLLS: usize = 100;
+
+/// Everything the facade accepts. Anything else is refused before a byte is sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Command {
+    Model,
+    Firmware,
+    Device,
+    Protocol,
+    Pins,
+    Power,
+    PowerEnable,
+    Pullups(bool),
+    I2cBegin { khz: u32 },
+    Safe,
+    Scan,
+    Read { address: u8, register: u8, count: u16 },
+    RangingStart,
+    RangingDistance,
+    RangingStop,
 }
 
-fn request() -> Vec<u8> {
-    let mut b = flatbuffers::FlatBufferBuilder::new();
-    // An absent query vector selects all status groups on firmware 2deb6a4.
-    let status = StatusRequest::create(&mut b, &Default::default());
+impl Command {
+    /// Parse one facade message; `Err` explains why it is not one.
+    pub fn parse(text: &str) -> std::result::Result<Self, String> {
+        let number = |s: &str, range: RangeInclusive<u32>, what: &str| {
+            let n: u32 = s
+                .parse()
+                .ok()
+                .filter(|_| s.bytes().all(|b| b.is_ascii_digit()))
+                .ok_or_else(|| format!("{what} {s:?} is not a decimal number"))?;
+            if range.contains(&n) {
+                Ok(n)
+            } else {
+                Err(format!(
+                    "{what} {n} is outside {} to {}",
+                    range.start(),
+                    range.end()
+                ))
+            }
+        };
+        let words: Vec<&str> = text.split_whitespace().collect();
+        Ok(match words.as_slice() {
+            ["MODEL?"] => Self::Model,
+            ["FW?"] => Self::Firmware,
+            ["DEVICE?"] => Self::Device,
+            ["PROTOCOL?"] => Self::Protocol,
+            ["PINS?"] => Self::Pins,
+            ["POWER?"] => Self::Power,
+            ["PSU:3V3"] => Self::PowerEnable,
+            ["PULLUP", "ON"] => Self::Pullups(true),
+            ["PULLUP", "OFF"] => Self::Pullups(false),
+            ["SAFE"] => Self::Safe,
+            ["I2C:BEGIN", khz] => Self::I2cBegin {
+                khz: number(khz, I2C_KHZ, "speed")?,
+            },
+            ["I2C:SCAN?"] => Self::Scan,
+            ["TOF:START"] => Self::RangingStart,
+            ["TOF:DISTANCE?"] => Self::RangingDistance,
+            ["TOF:STOP"] => Self::RangingStop,
+            ["I2C:READ?", address, register, count] => {
+                let addresses = u32::from(*I2C_ADDRESSES.start())..=u32::from(*I2C_ADDRESSES.end());
+                Self::Read {
+                    address: number(address, addresses, "address")? as u8,
+                    register: number(register, 0..=255, "register")? as u8,
+                    count: number(count, 1..=u32::from(MAX_READ), "count")? as u16,
+                }
+            }
+            _ => return Err(format!("{text:?} is not a Bus Pirate 5 facade command")),
+        })
+    }
+}
+
+/// True for a message the facade accepts.
+pub fn allowed(command: &str) -> bool {
+    Command::parse(command).is_ok()
+}
+
+/// The configuration changes the adapter can make. No other field of a
+/// ConfigurationRequest is ever set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Change {
+    PowerEnable,
+    Pullups(bool),
+    I2c { hz: u32 },
+    Safe,
+}
+
+fn frame(
+    b: &mut FlatBufferBuilder,
+    contents_type: RequestPacketContents,
+    contents: WIPOffset<UnionWIPOffset>,
+) -> Vec<u8> {
     let packet = RequestPacket::create(
-        &mut b,
+        b,
         &RequestPacketArgs {
             version_major: 2,
             minimum_version_minor: 0,
-            contents_type: RequestPacketContents::StatusRequest,
-            contents: Some(status.as_union_value()),
+            contents_type,
+            contents: Some(contents),
         },
     );
     b.finish(packet, None);
@@ -38,10 +147,91 @@ fn request() -> Vec<u8> {
     frame
 }
 
-fn decode(frame: &[u8]) -> Result<Value> {
-    let bytes = cobs::decode_vec(frame).map_err(|_| Error::Protocol("invalid BPIO2 COBS frame".into()))?;
-    let packet = flatbuffers::root::<ResponsePacket>(&bytes)
-        .map_err(|e| Error::Protocol(format!("invalid BPIO2 packet: {e}")))?;
+fn status_request() -> Vec<u8> {
+    let mut b = FlatBufferBuilder::new();
+    // An absent query vector selects all status groups on firmware 2deb6a4.
+    let status = StatusRequest::create(&mut b, &Default::default());
+    frame(
+        &mut b,
+        RequestPacketContents::StatusRequest,
+        status.as_union_value(),
+    )
+}
+
+fn configuration_request(change: Change) -> Vec<u8> {
+    let mut b = FlatBufferBuilder::new();
+    let mode = match change {
+        Change::I2c { .. } => Some(b.create_string("I2C")),
+        Change::Safe => Some(b.create_string("HiZ")),
+        _ => None,
+    };
+    // Firmware refuses a mode change without a mode configuration.
+    let mode_configuration = match change {
+        Change::I2c { hz } => Some(ModeConfiguration::create(
+            &mut b,
+            &ModeConfigurationArgs {
+                speed: hz,
+                clock_stretch: false,
+                ..Default::default()
+            },
+        )),
+        Change::Safe => Some(ModeConfiguration::create(&mut b, &Default::default())),
+        _ => None,
+    };
+    let mut args = ConfigurationRequestArgs {
+        mode,
+        mode_configuration,
+        ..Default::default()
+    };
+    match change {
+        Change::PowerEnable => {
+            args.psu_enable = true;
+            args.psu_set_mv = PSU_MV;
+            args.psu_set_ma = PSU_MA;
+        }
+        Change::Pullups(true) => args.pullup_enable = true,
+        Change::Pullups(false) => args.pullup_disable = true,
+        Change::I2c { .. } => {}
+        Change::Safe => {
+            args.psu_disable = true;
+            args.pullup_disable = true;
+        }
+    }
+    let request = ConfigurationRequest::create(&mut b, &args);
+    frame(
+        &mut b,
+        RequestPacketContents::ConfigurationRequest,
+        request.as_union_value(),
+    )
+}
+
+fn data_request(write: &[u8], bytes_read: u16, start: bool, stop: bool) -> Vec<u8> {
+    let mut b = FlatBufferBuilder::new();
+    let data_write = (!write.is_empty()).then(|| b.create_vector(write));
+    let request = DataRequest::create(
+        &mut b,
+        &DataRequestArgs {
+            start_main: start,
+            data_write,
+            bytes_read,
+            stop_main: stop,
+            ..Default::default()
+        },
+    );
+    frame(
+        &mut b,
+        RequestPacketContents::DataRequest,
+        request.as_union_value(),
+    )
+}
+
+fn packet(bytes: &[u8]) -> Result<ResponsePacket<'_>> {
+    flatbuffers::root::<ResponsePacket>(bytes)
+        .map_err(|e| Error::Protocol(format!("invalid BPIO2 packet: {e}")))
+}
+
+fn decode_status(bytes: &[u8]) -> Result<Value> {
+    let packet = packet(bytes)?;
     if let Some(error) = packet.error() {
         return Err(Error::Protocol(format!("BPIO2: {error}")));
     }
@@ -84,18 +274,60 @@ fn decode(frame: &[u8]) -> Result<Value> {
     }))
 }
 
+/// What the device itself refused, in a well-formed reply. The link stays usable.
+type Refusal<T> = std::result::Result<T, String>;
+
+fn decode_configuration(bytes: &[u8]) -> Result<Refusal<()>> {
+    let packet = packet(bytes)?;
+    if let Some(error) = packet.error() {
+        return Ok(Err(error.to_string()));
+    }
+    let reply = packet.contents_as_configuration_response().ok_or_else(|| {
+        Error::Protocol(format!(
+            "expected a configuration reply, received {:?}",
+            packet.contents_type()
+        ))
+    })?;
+    Ok(reply.error().map_or(Ok(()), |e| Err(e.to_string())))
+}
+
+fn decode_data(bytes: &[u8], expected: usize) -> Result<Refusal<Vec<u8>>> {
+    let packet = packet(bytes)?;
+    if let Some(error) = packet.error() {
+        return Ok(Err(error.to_string()));
+    }
+    let reply = packet.contents_as_data_response().ok_or_else(|| {
+        Error::Protocol(format!(
+            "expected a data reply, received {:?}",
+            packet.contents_type()
+        ))
+    })?;
+    if let Some(error) = reply.error() {
+        return Ok(Err(error.to_string()));
+    }
+    let data = reply.data_read().map(|v| v.bytes().to_vec()).unwrap_or_default();
+    if data.len() != expected {
+        return Err(Error::Protocol(format!(
+            "BPIO2 returned {} data bytes, expected {expected}",
+            data.len()
+        )));
+    }
+    Ok(Ok(data))
+}
+
 fn transport(e: std::io::Error) -> Error {
     Error::Transport(e.to_string())
 }
 
-async fn exchange(stream: &mut BoxStream) -> Result<Value> {
+/// Send one request and return the COBS-decoded reply.
+async fn exchange(stream: &mut BoxStream, request: &[u8]) -> Result<Vec<u8>> {
     let mut frame = [0u8; LIMIT];
     // No transaction IDs. Never consume queued bytes as a new answer.
     if let Ok(result) = timeout(Duration::from_millis(2), stream.read(&mut frame)).await {
         result.map_err(transport)?;
         return Err(Error::Protocol("BPIO2 disconnected or unsolicited input".into()));
     }
-    stream.write_all(&request()).await.map_err(transport)?;
+    stream.write_all(request).await.map_err(transport)?;
     let mut used = 0;
     while used < LIMIT {
         let n = stream.read(&mut frame[used..]).await.map_err(transport)?;
@@ -106,7 +338,8 @@ async fn exchange(stream: &mut BoxStream) -> Result<Value> {
             if end + 1 != n {
                 return Err(Error::Protocol("unsolicited bytes after BPIO2 reply".into()));
             }
-            return decode(&frame[..used + end]);
+            return cobs::decode_vec(&frame[..used + end])
+                .map_err(|_| Error::Protocol("invalid BPIO2 COBS frame".into()));
         }
         used += n;
     }
@@ -117,7 +350,8 @@ pub struct Facade {
     stream: Option<BoxStream>,
     patience: Duration,
     identity: Value,
-    response: Option<Vec<u8>>,
+    responses: VecDeque<String>,
+    errors: VecDeque<(i32, String)>,
 }
 
 impl Facade {
@@ -126,50 +360,389 @@ impl Facade {
             stream: Some(stream),
             patience,
             identity: Value::Null,
-            response: None,
+            responses: VecDeque::new(),
+            errors: VecDeque::new(),
         };
         f.identity = f.status().await?;
         Ok(f)
     }
 
-    async fn status(&mut self) -> Result<Value> {
-        // Drop the link on cancellation, timeout or malformed input. A late reply
-        // cannot be distinguished from the next successful status.
+    /// One request and its reply. Drop the link on cancellation, timeout or
+    /// malformed input: a late reply cannot be told apart from the next answer.
+    async fn transact<T>(&mut self, request: Vec<u8>, decode: impl FnOnce(&[u8]) -> Result<T>) -> Result<T> {
         let mut stream = self
             .stream
             .take()
             .ok_or_else(|| Error::Transport("reconnect BPIO2 after a failed exchange".into()))?;
-        let result = timeout(self.patience, exchange(&mut stream))
+        let bytes = timeout(self.patience, exchange(&mut stream, &request))
             .await
             .map_err(|_| Error::Timeout(self.patience.as_millis() as u64))??;
+        let value = decode(&bytes)?;
         self.stream = Some(stream);
-        Ok(result)
+        Ok(value)
+    }
+
+    async fn status(&mut self) -> Result<Value> {
+        self.transact(status_request(), decode_status).await
+    }
+
+    fn refuse(&mut self, code: i32, why: String) {
+        self.errors.push_back((code, why));
+    }
+
+    async fn configure(&mut self, change: Change) -> Result<()> {
+        if let Err(why) = self
+            .transact(configuration_request(change), decode_configuration)
+            .await?
+        {
+            self.refuse(
+                -200,
+                format!("Execution error; Bus Pirate refused the change: {why}"),
+            );
+        }
+        Ok(())
+    }
+
+    async fn data(&mut self, write: &[u8], read: u16, start: bool, stop: bool) -> Result<Refusal<Vec<u8>>> {
+        self.transact(data_request(write, read, start, stop), move |b| {
+            decode_data(b, read as usize)
+        })
+        .await
+    }
+
+    /// Firmware 2deb6a4 returns early on a NACK without a STOP, so send one.
+    async fn release(&mut self) -> Result<Refusal<Vec<u8>>> {
+        self.data(&[], 0, false, true).await
+    }
+
+    async fn in_i2c_mode(&mut self) -> Result<bool> {
+        let status = self.status().await?;
+        Ok(status["mode"]
+            .as_str()
+            .is_some_and(|m| m.eq_ignore_ascii_case("I2C")))
+    }
+
+    async fn run(&mut self, command: Command) -> Result<Option<String>> {
+        let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        Ok(match command {
+            Command::Model => Some(text(&self.identity["model"])),
+            Command::Firmware => Some(
+                self.identity["firmware"]
+                    .as_str()
+                    .unwrap_or("unavailable")
+                    .to_owned(),
+            ),
+            Command::Device => Some(self.status().await?.to_string()),
+            Command::Protocol => Some(self.status().await?["protocol"].to_string()),
+            Command::Pins => Some(self.status().await?["pins"].to_string()),
+            Command::Power => Some(self.status().await?["power"].to_string()),
+            Command::PowerEnable => {
+                self.configure(Change::PowerEnable).await?;
+                None
+            }
+            Command::Pullups(on) => {
+                self.configure(Change::Pullups(on)).await?;
+                None
+            }
+            Command::I2cBegin { khz } => {
+                self.configure(Change::I2c { hz: khz * 1000 }).await?;
+                None
+            }
+            Command::Safe => {
+                self.configure(Change::Safe).await?;
+                None
+            }
+            Command::Scan => self.scan().await?,
+            Command::Read {
+                address,
+                register,
+                count,
+            } => self.read(address, register, count).await?,
+            Command::RangingStart | Command::RangingDistance | Command::RangingStop => {
+                self.sensor(command).await?
+            }
+        })
+    }
+
+    async fn scan(&mut self) -> Result<Option<String>> {
+        if !self.in_i2c_mode().await? {
+            self.refuse(-221, format!("Settings conflict; {NOT_I2C}"));
+            return Ok(None);
+        }
+        let mut found = Vec::new();
+        for address in I2C_ADDRESSES {
+            // START, the write address alone, STOP: no data byte reaches a device.
+            if self.data(&[address << 1], 0, true, true).await?.is_ok() {
+                found.push(address);
+            } else if let Err(why) = self.release().await? {
+                self.refuse(
+                    -240,
+                    format!("Hardware error; I2C bus not released after 0x{address:02X}: {why}"),
+                );
+                return Ok(None);
+            }
+        }
+        Ok(Some(json!(found).to_string()))
+    }
+
+    async fn read(&mut self, address: u8, register: u8, count: u16) -> Result<Option<String>> {
+        if !self.in_i2c_mode().await? {
+            self.refuse(-221, format!("Settings conflict; {NOT_I2C}"));
+            return Ok(None);
+        }
+        // START, write address, register index, repeated START, read address, data, STOP.
+        match self.data(&[address << 1, register], count, true, true).await? {
+            Ok(data) => {
+                let hex: String = data.iter().map(|b| format!("{b:02X}")).collect();
+                Ok(Some(
+                    json!({"address": address, "register": register, "data": data, "hex": hex}).to_string(),
+                ))
+            }
+            Err(why) => {
+                let released = self.release().await?;
+                let note = if released.is_ok() {
+                    ""
+                } else {
+                    "; the bus was not released"
+                };
+                self.refuse(
+                    -240,
+                    format!("Hardware error; no reply from I2C address 0x{address:02X}: {why}{note}"),
+                );
+                Ok(None)
+            }
+        }
+    }
+
+    /// Run one VL53L0X step. A refused transfer aborts the step, releases the
+    /// bus and is reported like an instrument error; the link stays open.
+    async fn sensor(&mut self, command: Command) -> Result<Option<String>> {
+        if !self.in_i2c_mode().await? {
+            self.refuse(-221, format!("Settings conflict; {NOT_I2C}"));
+            return Ok(None);
+        }
+        let outcome = match command {
+            Command::RangingStart => self.ranging_start().await,
+            Command::RangingDistance => self.ranging_distance().await,
+            _ => self.ranging_stop().await,
+        };
+        match outcome {
+            Ok(answer) => Ok(answer),
+            Err(Step::Link(e)) => Err(e),
+            Err(Step::Refused(why)) => {
+                let _ = self.release().await?;
+                self.refuse(-240, format!("Hardware error; VL53L0X at 0x29: {why}"));
+                Ok(None)
+            }
+        }
+    }
+
+    async fn tof_write(&mut self, register: u8, values: &[u8]) -> Steps<()> {
+        let mut write = vec![tof::ADDRESS << 1, register];
+        write.extend_from_slice(values);
+        self.data(&write, 0, true, true)
+            .await?
+            .map(|_| ())
+            .map_err(|why| Step::Refused(format!("write to 0x{register:02X}: {why}")))
+    }
+
+    async fn tof_writes(&mut self, pairs: &[(u8, u8)]) -> Steps<()> {
+        for &(register, value) in pairs {
+            self.tof_write(register, &[value]).await?;
+        }
+        Ok(())
+    }
+
+    async fn tof_read(&mut self, register: u8, count: u16) -> Steps<Vec<u8>> {
+        self.data(&[tof::ADDRESS << 1, register], count, true, true)
+            .await?
+            .map_err(|why| Step::Refused(format!("read of 0x{register:02X}: {why}")))
+    }
+
+    async fn tof_reg(&mut self, register: u8) -> Steps<u8> {
+        Ok(self.tof_read(register, 1).await?[0])
+    }
+
+    async fn tof_wait(&mut self, register: u8, done: fn(u8) -> bool, what: &str) -> Steps<u8> {
+        for _ in 0..POLLS {
+            let value = self.tof_reg(register).await?;
+            if done(value) {
+                return Ok(value);
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        Err(Step::Refused(format!("timed out waiting for {what}")))
+    }
+
+    /// Reference SPAD count and type, from the sensor's non-volatile memory.
+    async fn tof_spad_info(&mut self) -> Steps<(u8, bool)> {
+        self.tof_writes(&[(0x80, 0x01), (0xFF, 0x01), (0x00, 0x00), (0xFF, 0x06)])
+            .await?;
+        let v = self.tof_reg(0x83).await?;
+        self.tof_write(0x83, &[v | 0x04]).await?;
+        self.tof_writes(&[
+            (0xFF, 0x07),
+            (0x81, 0x01),
+            (0x80, 0x01),
+            (0x94, 0x6B),
+            (0x83, 0x00),
+        ])
+        .await?;
+        self.tof_wait(0x83, |v| v != 0, "the SPAD information").await?;
+        self.tof_write(0x83, &[0x01]).await?;
+        let info = self.tof_reg(0x92).await?;
+        self.tof_writes(&[(0x81, 0x00), (0xFF, 0x06)]).await?;
+        let v = self.tof_reg(0x83).await?;
+        self.tof_write(0x83, &[v & !0x04]).await?;
+        self.tof_writes(&[(0xFF, 0x01), (0x00, 0x01), (0xFF, 0x00), (0x80, 0x00)])
+            .await?;
+        Ok((info & 0x7F, info & 0x80 != 0))
+    }
+
+    async fn tof_calibrate(&mut self, vhv: u8) -> Steps<()> {
+        self.tof_write(tof::SYSRANGE_START, &[0x01 | vhv]).await?;
+        self.tof_wait(
+            tof::RESULT_INTERRUPT_STATUS,
+            |v| v & 0x07 != 0,
+            "a reference calibration",
+        )
+        .await?;
+        self.tof_writes(&[(tof::SYSTEM_INTERRUPT_CLEAR, 0x01), (tof::SYSRANGE_START, 0x00)])
+            .await
+    }
+
+    async fn ranging_start(&mut self) -> Steps<Option<String>> {
+        // Data init: 2.8 V I/O, standard I2C mode, and the stop variable.
+        let pad = self.tof_reg(tof::PAD_SCL_SDA_EXTSUP_HV).await?;
+        self.tof_write(tof::PAD_SCL_SDA_EXTSUP_HV, &[pad | 0x01]).await?;
+        self.tof_writes(&[(0x88, 0x00), (0x80, 0x01), (0xFF, 0x01), (0x00, 0x00)])
+            .await?;
+        let stop = self.tof_reg(tof::STOP_VARIABLE).await?;
+        self.tof_writes(&[(0x00, 0x01), (0xFF, 0x00), (0x80, 0x00)])
+            .await?;
+        // Disable the MSRC and pre-range signal rate checks; final range limit 0.25 MCPS.
+        let msrc = self.tof_reg(tof::MSRC_CONFIG_CONTROL).await?;
+        self.tof_write(tof::MSRC_CONFIG_CONTROL, &[msrc | 0x12]).await?;
+        self.tof_write(tof::FINAL_RANGE_MIN_COUNT_RATE_RTN_LIMIT, &[0x00, 0x20])
+            .await?;
+        self.tof_write(tof::SYSTEM_SEQUENCE_CONFIG, &[0xFF]).await?;
+        // Static init: reference SPADs, then the default tuning.
+        let (count, aperture) = self.tof_spad_info().await?;
+        let mut map = [0u8; 6];
+        map.copy_from_slice(&self.tof_read(tof::SPAD_ENABLES_REF_0, 6).await?);
+        self.tof_writes(&[
+            (0xFF, 0x01),
+            (tof::DYNAMIC_SPAD_REF_EN_START_OFFSET, 0x00),
+            (tof::DYNAMIC_SPAD_NUM_REQUESTED_REF_SPAD, 0x2C),
+            (0xFF, 0x00),
+            (tof::REF_EN_START_SELECT, 0xB4),
+        ])
+        .await?;
+        tof::select_reference_spads(&mut map, count, aperture);
+        self.tof_write(tof::SPAD_ENABLES_REF_0, &map).await?;
+        self.tof_writes(tof::TUNING).await?;
+        // New-sample interrupt, active low, cleared.
+        self.tof_write(tof::SYSTEM_INTERRUPT_CONFIG_GPIO, &[0x04]).await?;
+        let gpio = self.tof_reg(tof::GPIO_HV_MUX_ACTIVE_HIGH).await?;
+        self.tof_write(tof::GPIO_HV_MUX_ACTIVE_HIGH, &[gpio & !0x10])
+            .await?;
+        self.tof_write(tof::SYSTEM_INTERRUPT_CLEAR, &[0x01]).await?;
+        // Reference calibration (VHV, then phase), then the usual sequence steps.
+        self.tof_write(tof::SYSTEM_SEQUENCE_CONFIG, &[0x01]).await?;
+        self.tof_calibrate(0x40).await?;
+        self.tof_write(tof::SYSTEM_SEQUENCE_CONFIG, &[0x02]).await?;
+        self.tof_calibrate(0x00).await?;
+        self.tof_write(tof::SYSTEM_SEQUENCE_CONFIG, &[0xE8]).await?;
+        // Continuous back-to-back ranging.
+        self.tof_writes(&[
+            (0x80, 0x01),
+            (0xFF, 0x01),
+            (0x00, 0x00),
+            (tof::STOP_VARIABLE, stop),
+        ])
+        .await?;
+        self.tof_writes(&[
+            (0x00, 0x01),
+            (0xFF, 0x00),
+            (0x80, 0x00),
+            (tof::SYSRANGE_START, 0x02),
+        ])
+        .await?;
+        Ok(None)
+    }
+
+    async fn ranging_distance(&mut self) -> Steps<Option<String>> {
+        self.tof_wait(
+            tof::RESULT_INTERRUPT_STATUS,
+            |v| v & 0x07 != 0,
+            "a sample; call ranging.start",
+        )
+        .await?;
+        let result = self.tof_read(tof::RESULT_RANGE_STATUS, 12).await?;
+        self.tof_write(tof::SYSTEM_INTERRUPT_CLEAR, &[0x01]).await?;
+        let status = result[0] >> 3 & 0x0F;
+        let mm = u16::from_be_bytes([result[10], result[11]]);
+        Ok(Some(
+            json!({"distance_mm": mm, "range_status": status, "valid": status == tof::RANGE_VALID})
+                .to_string(),
+        ))
+    }
+
+    async fn ranging_stop(&mut self) -> Steps<Option<String>> {
+        self.tof_writes(&[
+            (tof::SYSRANGE_START, 0x01),
+            (0xFF, 0x01),
+            (0x00, 0x00),
+            (tof::STOP_VARIABLE, 0x00),
+            (0x00, 0x01),
+            (0xFF, 0x00),
+        ])
+        .await?;
+        Ok(None)
     }
 }
+
+/// Why a VL53L0X step stopped: a broken link, or a transfer the device refused.
+enum Step {
+    Link(Error),
+    Refused(String),
+}
+
+impl From<Error> for Step {
+    fn from(e: Error) -> Self {
+        Self::Link(e)
+    }
+}
+
+type Steps<T> = std::result::Result<T, Step>;
 
 #[async_trait]
 impl Transport for Facade {
     async fn write_message(&mut self, message: &[u8]) -> Result<()> {
-        let command = std::str::from_utf8(message).unwrap_or_default();
-        if !allowed(command) || self.response.is_some() {
-            return Err(Error::Unsupported("expected one BPIO2 status query".into()));
+        let text = std::str::from_utf8(message).unwrap_or_default().trim();
+        // Refusals are queued like an instrument's error queue, for the SCPI client to collect.
+        if !text.contains(char::is_whitespace) && crate::scpi::header_matches("SYSTem:ERRor?", text) {
+            let reply = match self.errors.pop_front() {
+                Some((code, why)) => format!("{code},\"{}\"", why.replace('"', "'")),
+                None => "0,\"No error\"".into(),
+            };
+            self.responses.push_back(reply);
+            return Ok(());
         }
-        let answer = match command {
-            "MODEL?" => self.identity["model"].as_str().unwrap_or_default().to_owned(),
-            "FW?" => self.identity["firmware"]
-                .as_str()
-                .unwrap_or("unavailable")
-                .to_owned(),
-            "DEVICE?" => self.status().await?.to_string(),
-            _ => self.status().await?[command.trim_end_matches('?').to_ascii_lowercase()].to_string(),
-        };
-        self.response = Some(answer.into_bytes());
+        if !self.responses.is_empty() {
+            return Err(Error::Unsupported("expected one BPIO2 query at a time".into()));
+        }
+        let command = Command::parse(text).map_err(Error::Unsupported)?;
+        if let Some(answer) = self.run(command).await? {
+            self.responses.push_back(answer);
+        }
         Ok(())
     }
-    async fn read_message(&mut self, _timeout: Duration) -> Result<Vec<u8>> {
-        self.response
-            .take()
-            .ok_or_else(|| Error::Protocol("no pending BPIO2 reply".into()))
+    async fn read_message(&mut self, timeout: Duration) -> Result<Vec<u8>> {
+        self.responses
+            .pop_front()
+            .map(String::into_bytes)
+            .ok_or(Error::Timeout(timeout.as_millis() as u64))
     }
     async fn read_block(&mut self, _timeout: Duration) -> Result<Vec<u8>> {
         Err(Error::Unsupported("no BPIO2 block access".into()))
@@ -180,14 +753,49 @@ impl Transport for Facade {
 mod tests {
     use super::*;
     use bpio2::{
-        DataResponse, ResponsePacketArgs, ResponsePacketContents, StatusResponse, StatusResponseArgs,
+        ConfigurationResponse, ConfigurationResponseArgs, DataResponse, DataResponseArgs, ResponsePacketArgs,
+        ResponsePacketContents, StatusResponse, StatusResponseArgs,
     };
     use tokio::io::{duplex, DuplexStream};
 
     const QUICK: Duration = Duration::from_secs(1);
 
+    fn finish(
+        b: &mut FlatBufferBuilder,
+        kind: ResponsePacketContents,
+        body: WIPOffset<UnionWIPOffset>,
+    ) -> Vec<u8> {
+        let p = ResponsePacket::create(
+            b,
+            &ResponsePacketArgs {
+                contents_type: kind,
+                contents: Some(body),
+                error: None,
+            },
+        );
+        b.finish(p, None);
+        let mut frame = cobs::encode_vec(b.finished_data());
+        frame.push(0);
+        frame
+    }
+
+    fn status_reply(mode: &str) -> Vec<u8> {
+        let mut b = FlatBufferBuilder::new();
+        let mode = b.create_string(mode);
+        let s = StatusResponse::create(
+            &mut b,
+            &StatusResponseArgs {
+                version_flatbuffers_major: 2,
+                version_hardware_major: 5,
+                mode_current: Some(mode),
+                ..Default::default()
+            },
+        );
+        finish(&mut b, ResponsePacketContents::StatusResponse, s.as_union_value())
+    }
+
     fn reply(case: &str) -> Vec<u8> {
-        let mut b = flatbuffers::FlatBufferBuilder::new();
+        let mut b = FlatBufferBuilder::new();
         let err = b.create_string("rejected");
         let (kind, body) = if case == "data" {
             (
@@ -222,7 +830,26 @@ mod tests {
         frame
     }
 
-    async fn expect_status(peer: &mut DuplexStream) {
+    fn config_reply(error: Option<&str>) -> Vec<u8> {
+        let mut b = FlatBufferBuilder::new();
+        let error = error.map(|e| b.create_string(e));
+        let c = ConfigurationResponse::create(&mut b, &ConfigurationResponseArgs { error });
+        finish(
+            &mut b,
+            ResponsePacketContents::ConfigurationResponse,
+            c.as_union_value(),
+        )
+    }
+
+    fn data_reply(data: &[u8], error: Option<&str>) -> Vec<u8> {
+        let mut b = FlatBufferBuilder::new();
+        let error = error.map(|e| b.create_string(e));
+        let data_read = (!data.is_empty()).then(|| b.create_vector(data));
+        let d = DataResponse::create(&mut b, &DataResponseArgs { error, data_read });
+        finish(&mut b, ResponsePacketContents::DataResponse, d.as_union_value())
+    }
+
+    async fn next_request(peer: &mut DuplexStream) -> Vec<u8> {
         let mut frame = Vec::new();
         loop {
             let byte = peer.read_u8().await.unwrap();
@@ -231,10 +858,150 @@ mod tests {
             }
             frame.push(byte);
         }
-        let bytes = cobs::decode_vec(&frame).unwrap();
+        cobs::decode_vec(&frame).unwrap()
+    }
+
+    async fn expect_status(peer: &mut DuplexStream) {
+        let bytes = next_request(peer).await;
         let p = flatbuffers::root::<RequestPacket>(&bytes).unwrap();
         assert_eq!((p.version_major(), p.minimum_version_minor()), (2, 0));
         assert!(p.contents_as_status_request().unwrap().query().is_none());
+    }
+
+    /// Every configuration the facade can emit touches only the allowed fields.
+    fn assert_safe_configuration(bytes: &[u8]) -> String {
+        let p = flatbuffers::root::<RequestPacket>(bytes).unwrap();
+        let c = p.contents_as_configuration_request().unwrap();
+        assert!(!c.hardware_bootloader() && !c.hardware_reset() && !c.hardware_selftest());
+        assert_eq!(
+            (
+                c.io_direction_mask(),
+                c.io_direction(),
+                c.io_value_mask(),
+                c.io_value()
+            ),
+            (0, 0, 0, 0)
+        );
+        assert!(c.led_color().is_none() && !c.led_resume() && c.print_string().is_none());
+        assert!(!c.mode_bitorder_msb() && !c.mode_bitorder_lsb());
+        if c.psu_enable() {
+            assert_eq!((c.psu_set_mv(), c.psu_set_ma()), (PSU_MV, PSU_MA));
+        }
+        match c.mode() {
+            Some("I2C") => {
+                let m = c.mode_configuration().unwrap();
+                assert!(I2C_KHZ.contains(&(m.speed() / 1000)) && !m.clock_stretch());
+            }
+            Some("HiZ") => assert!(c.mode_configuration().is_some()),
+            None => assert!(c.mode_configuration().is_none()),
+            Some(other) => panic!("unexpected mode {other}"),
+        }
+        format!(
+            "{:?} psu+{} psu-{} pull+{} pull-{}",
+            c.mode(),
+            c.psu_enable(),
+            c.psu_disable(),
+            c.pullup_enable(),
+            c.pullup_disable()
+        )
+    }
+
+    #[test]
+    fn parses_only_the_facade_dialect() {
+        assert_eq!(
+            Command::parse("I2C:BEGIN 100"),
+            Ok(Command::I2cBegin { khz: 100 })
+        );
+        assert_eq!(Command::parse("TOF:DISTANCE?"), Ok(Command::RangingDistance));
+        assert_eq!(
+            Command::parse("I2C:READ? 41 192 1"),
+            Ok(Command::Read {
+                address: 41,
+                register: 192,
+                count: 1
+            })
+        );
+        for bad in [
+            "I2C:BEGIN 400",
+            "I2C:BEGIN 9",
+            "I2C:BEGIN +50",
+            "I2C:READ? 7 0 1",
+            "I2C:READ? 120 0 1",
+            "I2C:READ? 41 256 1",
+            "I2C:READ? 41 0 0",
+            "I2C:READ? 41 0 33",
+            "I2C:READ? 0x29 0 1",
+            "I2C:WRITE 41 0 1",
+            "PSU:5V",
+            "PSU:3V3 5000",
+            "PULLUP",
+            "SAFE;*RST",
+            "i2c:scan?",
+            "TOF:START 1",
+            "TOF:WRITE 0 2",
+            "TOF:DISTANCE",
+        ] {
+            assert!(Command::parse(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn configuration_requests_touch_only_allowed_fields() {
+        let cases = [
+            (
+                Change::PowerEnable,
+                "None psu+true psu-false pull+false pull-false",
+            ),
+            (
+                Change::Pullups(true),
+                "None psu+false psu-false pull+true pull-false",
+            ),
+            (
+                Change::Pullups(false),
+                "None psu+false psu-false pull+false pull-true",
+            ),
+            (
+                Change::I2c { hz: 100_000 },
+                "Some(\"I2C\") psu+false psu-false pull+false pull-false",
+            ),
+            (
+                Change::Safe,
+                "Some(\"HiZ\") psu+false psu-true pull+false pull-true",
+            ),
+        ];
+        for (change, expected) in cases {
+            let frame = configuration_request(change);
+            let bytes = cobs::decode_vec(&frame[..frame.len() - 1]).unwrap();
+            assert_eq!(assert_safe_configuration(&bytes), expected);
+        }
+    }
+
+    #[test]
+    fn data_requests_stay_within_scan_and_read_shapes() {
+        for (write, read, start, stop) in [
+            (vec![0x29 << 1], 0, true, true),
+            (vec![0x29 << 1, 0xC0], 32, true, true),
+            (vec![], 0, false, true),
+        ] {
+            let frame = data_request(&write, read, start, stop);
+            let bytes = cobs::decode_vec(&frame[..frame.len() - 1]).unwrap();
+            let p = flatbuffers::root::<RequestPacket>(&bytes).unwrap();
+            let d = p.contents_as_data_request().unwrap();
+            assert_eq!(
+                d.data_write().map(|v| v.bytes().to_vec()).unwrap_or_default(),
+                write
+            );
+            assert_eq!(
+                (
+                    d.bytes_read(),
+                    d.start_main(),
+                    d.stop_main(),
+                    d.start_alt(),
+                    d.stop_alt()
+                ),
+                (read, start, stop, false, false)
+            );
+        }
     }
 
     #[tokio::test]
@@ -248,7 +1015,15 @@ mod tests {
             assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
         });
         let mut f = Facade::connect(Box::new(host), QUICK).await.unwrap();
-        for bad in ["CONFIG", "DATA?", "DEVICE?;*RST", "POWER? 1", "raw", "*RST"] {
+        for bad in [
+            "CONFIG",
+            "DATA?",
+            "DEVICE?;*RST",
+            "POWER? 1",
+            "raw",
+            "*RST",
+            "I2C:WRITE 41 0",
+        ] {
             assert!(f.write_message(bad.as_bytes()).await.is_err());
         }
         f.write_message(b"DEVICE?").await.unwrap();
@@ -317,6 +1092,87 @@ mod tests {
         assert!(peer.write_all(&reply("ok")).await.is_err());
         assert!(matches!(
             f.write_message(b"POWER?").await,
+            Err(Error::Transport(_))
+        ));
+    }
+
+    async fn errors(f: &mut Facade) -> String {
+        f.write_message(b"SYST:ERR?").await.unwrap();
+        String::from_utf8(f.read_message(QUICK).await.unwrap()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn refusals_are_queued_and_keep_the_link() {
+        let (host, mut peer) = duplex(512);
+        let device = tokio::spawn(async move {
+            expect_status(&mut peer).await;
+            peer.write_all(&status_reply("HiZ")).await.unwrap();
+            let request = next_request(&mut peer).await;
+            assert_safe_configuration(&request);
+            peer.write_all(&config_reply(Some("PSU Voltage out of range")))
+                .await
+                .unwrap();
+            // A scan outside I2C mode checks the mode and stops there.
+            expect_status(&mut peer).await;
+            peer.write_all(&status_reply("HiZ")).await.unwrap();
+            expect_status(&mut peer).await;
+            peer.write_all(&status_reply("HiZ")).await.unwrap();
+            assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
+        });
+        let mut f = Facade::connect(Box::new(host), QUICK).await.unwrap();
+        f.write_message(b"PSU:3V3").await.unwrap();
+        assert!(errors(&mut f).await.starts_with("-200,"));
+        assert_eq!(errors(&mut f).await, "0,\"No error\"");
+        f.write_message(b"I2C:SCAN?").await.unwrap();
+        assert!(matches!(f.read_message(QUICK).await, Err(Error::Timeout(_))));
+        assert!(errors(&mut f).await.contains("i2c.begin"));
+        f.write_message(b"DEVICE?").await.unwrap();
+        assert!(f.read_message(QUICK).await.is_ok());
+        drop(f);
+        device.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_nack_is_followed_by_a_stop_and_a_short_reply_drops_the_link() {
+        let (host, mut peer) = duplex(512);
+        let device = tokio::spawn(async move {
+            expect_status(&mut peer).await;
+            peer.write_all(&status_reply("I2C")).await.unwrap();
+            // Read with a NACK, then the STOP-only release.
+            expect_status(&mut peer).await;
+            peer.write_all(&status_reply("I2C")).await.unwrap();
+            let read = next_request(&mut peer).await;
+            let p = flatbuffers::root::<RequestPacket>(&read).unwrap();
+            let d = p.contents_as_data_request().unwrap();
+            assert_eq!(d.data_write().unwrap().bytes(), &[0x52, 0xC0]);
+            assert_eq!(d.bytes_read(), 2);
+            peer.write_all(&data_reply(&[], Some("Protocol request failed")))
+                .await
+                .unwrap();
+            let stop = next_request(&mut peer).await;
+            let p = flatbuffers::root::<RequestPacket>(&stop).unwrap();
+            let d = p.contents_as_data_request().unwrap();
+            assert!(d.data_write().is_none() && !d.start_main() && d.stop_main() && d.bytes_read() == 0);
+            peer.write_all(&data_reply(&[], None)).await.unwrap();
+            // A reply one byte short is not trusted.
+            expect_status(&mut peer).await;
+            peer.write_all(&status_reply("I2C")).await.unwrap();
+            next_request(&mut peer).await;
+            peer.write_all(&data_reply(&[0xEE], None)).await.unwrap();
+            peer
+        });
+        let mut f = Facade::connect(Box::new(host), QUICK).await.unwrap();
+        f.write_message(b"I2C:READ? 41 192 2").await.unwrap();
+        assert!(f.read_message(QUICK).await.is_err());
+        let error = errors(&mut f).await;
+        assert!(error.starts_with("-240,") && error.contains("0x29"), "{error}");
+        assert!(matches!(
+            f.write_message(b"I2C:READ? 41 192 2").await,
+            Err(Error::Protocol(_))
+        ));
+        let _peer = device.await.unwrap();
+        assert!(matches!(
+            f.write_message(b"DEVICE?").await,
             Err(Error::Transport(_))
         ));
     }

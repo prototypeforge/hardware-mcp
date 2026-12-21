@@ -285,7 +285,11 @@ async fn simulators_implement_everything_their_drivers_declare() {
             assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id);
         }
 
-        for (id, args, operation) in invocations(&driver) {
+        for (id, mut args, operation) in invocations(&driver) {
+            if *model == "bp5" && id == "i2c.read" {
+                // The simulated bus has one device; the lowest address is empty.
+                args.insert("address".into(), json!(hwmcp_sim::bpio::SENSOR));
+            }
             manager
                 .invoke("sim", &id, &args)
                 .await
