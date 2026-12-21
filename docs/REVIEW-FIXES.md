@@ -15,7 +15,7 @@ Severity: **H** high, **M** medium, **L** low. "Repro" names the behaviour a reg
 | F4 | What a client can reach: connect targets, discovery, saved files | **done** |
 | F5 | Daemon and stored-state correctness | **done** |
 | F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | **done except Bus Pirate** (waits for #5) |
-| F7 | Build, CI and release hardening | planned |
+| F7 | Build, CI and release hardening | **done** |
 
 ## F1. The safety policy cannot be bypassed
 
@@ -132,6 +132,10 @@ the file's time and size.
 
 ## F7. Build, CI and release
 
-- [ ] Actions pinned to commits; advisory scan in CI; Dependabot; `SECURITY.md`.
-- [ ] Releases only from `main`, with build attestations.
-- [ ] Overflow checks on in release builds; the `claude/**` CI trigger removed.
+- [x] Actions pinned to commits; advisory scan in CI (and weekly); Dependabot; `SECURITY.md`.
+- [x] Releases only from `main`, with build attestations.
+- [x] Overflow checks on in release builds; the `claude/**` CI trigger removed.
+
+Left to the repository owner, because they are settings and not files: branch protection for `main`
+(require the CI jobs), private vulnerability reporting (Security tab), and Dependabot alerts.
+The release workflow changes run for the first time at the next release.

@@ -9,6 +9,8 @@ name: Release
 #    v<version> at the commit it runs on.
 #  - Running it by hand without "publish" only builds and runs them,
 #    keeping the archives with the run for a few days.
+# Only a commit that is on main can be published. Each published archive gets a
+# build attestation: `gh attestation verify <archive> --repo <owner>/<repo>`.
 on:
   push:
     tags: ["v[0-9]+.*"]
@@ -36,7 +38,9 @@ jobs:
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
       - name: Work out the release tag
         id: plan
         env:
@@ -52,6 +56,13 @@ jobs:
             }
           elif [[ "$PUBLISH" == "true" ]]; then
             tag="v$version"
+          fi
+          if [[ -n "$tag" ]]; then
+            git fetch --quiet origin main
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+              echo "commit $GITHUB_SHA is not on main; releases are published from main only" >&2
+              exit 1
+            }
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "release tag: ${tag:-none, build only}"
@@ -79,6 +90,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -109,11 +122,12 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ matrix.target }}
       - name: Build and package
@@ -129,6 +143,12 @@ jobs:
           file "$bin" || true
           ${{ matrix.qemu }} "$bin" --version
           ${{ matrix.qemu }} "$bin" drivers
+      # Signed record of which workflow run and commit produced each archive.
+      - name: Attest the archive
+        if: needs.draft.outputs.tag
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/*
       # A build that is being published goes straight onto the release, so publishing never
       # depends on the account's artifact storage.
       - name: Attach to the release
@@ -140,7 +160,7 @@ jobs:
       # A build that is not published keeps its archive with the run for a few days.
       # The build has already been proven by the steps above, so a full
       # artifact store does not fail it.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !needs.draft.outputs.tag }}
         continue-on-error: true
         with:

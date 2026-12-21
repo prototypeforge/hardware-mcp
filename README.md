@@ -648,7 +648,7 @@ A transcript dropped into `drivers/<vendor>/sessions/` is replayed automatically
 
 ## Roadmap
 
-What each release changed is in the [changelog](CHANGELOG.md).
+What each release changed is in the [changelog](CHANGELOG.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 - [x] **M0 — Walking skeleton.** Workspace, core types, TCP SCPI transport, generic SCPI driver, simulator,
       MCP server with `connect` / `devices` / `measure` / `raw`.

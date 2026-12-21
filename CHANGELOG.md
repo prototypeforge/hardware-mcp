@@ -105,6 +105,15 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
   `recalls_settings`). A global limit naming a command a device's driver does not have is reported on
   that device as `limits_not_applied`.
 
+### Build and releases
+
+- Release builds check integer overflow, so a wrapped number is an error and never a value sent to
+  an instrument.
+- Releases are published only from a commit on `main`, and each published archive gets a build
+  attestation (`gh attestation verify`).
+- Workflow actions are pinned to commits; CI scans the locked dependencies for known advisories on
+  every change and weekly; Dependabot proposes updates. `SECURITY.md` says how to report a flaw.
+
 ## [0.1.0-alpha.4] - 2026-12-21
 
 ### New hardware
