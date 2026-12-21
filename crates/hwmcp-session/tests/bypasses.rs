@@ -11,6 +11,14 @@ use serde_json::{json, Map, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
+/// The fake instruments in these tests listen on this computer.
+fn lab(mut policy: Policy) -> Policy {
+    policy
+        .connect
+        .extend(["127.0.0.1".to_string(), "localhost".to_string()]);
+    policy
+}
+
 type Log = Arc<Mutex<Vec<String>>>;
 
 fn args(value: Value) -> Map<String, Value> {
@@ -53,7 +61,7 @@ async fn instrument(idn: &'static str, idn_delay: Duration) -> (u16, Log) {
 }
 
 fn manager(policy: Policy) -> SessionManager {
-    SessionManager::new(Registry::builtin().unwrap(), policy).with_timeout(Duration::from_secs(2))
+    SessionManager::new(Registry::builtin().unwrap(), lab(policy)).with_timeout(Duration::from_secs(2))
 }
 
 fn policy(text: &str) -> Policy {
@@ -277,6 +285,7 @@ async fn respelling_an_address_gets_neither_another_policy_nor_a_second_connecti
         r#"
         raw = "all"
         actuate = "allow"
+        connect = ["any"]
         [[device]]
         address = "tcp://127.0.0.1:{port}"
         raw = "deny"
@@ -392,4 +401,109 @@ async fn operator_limits_are_not_sidestepped_by_presets_or_lost_by_naming() {
     assert_eq!(dp832.policy.limits_not_applied, ["output.voltage"]);
     let shown = serde_json::to_value(&dp832.policy).unwrap();
     assert_eq!(shown["limits_not_applied"], json!(["output.voltage"]));
+}
+
+/// A listener that counts connections and what it was sent; it never answers.
+async fn bystander() -> (u16, Arc<Mutex<Vec<u8>>>, Arc<Mutex<u32>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (bytes, connections) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(0)));
+    let (seen, counted) = (Arc::clone(&bytes), Arc::clone(&connections));
+    tokio::spawn(async move {
+        loop {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            *counted.lock().unwrap() += 1;
+            let seen = Arc::clone(&seen);
+            tokio::spawn(async move {
+                let mut buffer = [0u8; 256];
+                while let Ok(n @ 1..) = tokio::io::AsyncReadExt::read(&mut socket, &mut buffer).await {
+                    seen.lock().unwrap().extend_from_slice(&buffer[..n]);
+                }
+            });
+        }
+    });
+    (port, bytes, connections)
+}
+
+#[tokio::test]
+async fn connect_does_not_reach_a_host_nobody_vouched_for() {
+    // Some other service on this computer or network: not an instrument, and
+    // nothing the operator, the bench or discovery named.
+    let (port, bytes, connections) = bystander().await;
+    let strict = SessionManager::new(Registry::builtin().unwrap(), Policy::default())
+        .with_timeout(Duration::from_millis(300));
+    for spelling in [
+        format!("tcp://127.0.0.1:{port}"),
+        format!("tcp://localhost:{port}"),
+        format!("hislip://127.0.0.1:{port}"),
+        format!("vxi11://127.0.0.1:{port}"),
+        format!("modbus-tcp://127.0.0.1:{port}"),
+        format!("tcp://127.1:{port}"),
+    ] {
+        let refused = strict.connect(&spelling, None).await.unwrap_err();
+        assert!(
+            matches!(&refused, hwmcp_core::Error::PolicyDenied(why) if why.contains("--allow-connect")),
+            "{spelling}: {refused}"
+        );
+    }
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(
+        *connections.lock().unwrap(),
+        0,
+        "a refused address is not even connected to"
+    );
+    assert!(bytes.lock().unwrap().is_empty());
+
+    // Simulators stay reachable, and vouching for the host opens it (and only it).
+    strict.connect("sim://dmm", None).await.unwrap();
+    strict.trust(&format!("tcp://127.0.0.1:{}", port.wrapping_add(1).max(1)));
+    let not_scpi = strict
+        .connect(&format!("tcp://127.0.0.1:{port}"), None)
+        .await
+        .unwrap_err();
+    assert!(
+        not_scpi.to_string().contains("did not answer *IDN?"),
+        "{not_scpi}"
+    );
+    assert_eq!(*connections.lock().unwrap(), 1);
+    assert!(strict
+        .connect(&format!("tcp://localhost:{port}"), None)
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn what_a_non_instrument_answers_is_not_passed_on() {
+    // A service that greets with a banner, as many do. The banner must not come
+    // back through the error: that would make connect a way to read other services.
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            tokio::spawn(async move {
+                // Greets, then answers every line, as a real service would.
+                let _ = socket
+                    .write_all(b"220 mail.internal ESMTP secret-build-7\r\n")
+                    .await;
+                let mut buffer = [0u8; 256];
+                while let Ok(1..) = tokio::io::AsyncReadExt::read(&mut socket, &mut buffer).await {
+                    let _ = socket
+                        .write_all(b"500 mail.internal secret-build-7 unknown\r\n")
+                        .await;
+                }
+            });
+        }
+    });
+    let m = manager(Policy::default());
+    let refused = m
+        .connect(&format!("tcp://127.0.0.1:{port}"), None)
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("not an instrument identification"), "{refused}");
+    assert!(refused.contains("bytes"), "{refused}");
+    for leaked in ["mail.internal", "ESMTP", "secret-build-7", "220"] {
+        assert!(!refused.contains(leaked), "{refused}");
+    }
 }

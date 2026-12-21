@@ -20,6 +20,7 @@ mod clients;
 mod daemon;
 mod lint;
 mod mcp;
+mod store;
 
 /// The operator's configuration file.
 #[derive(Debug, Default, Deserialize)]
@@ -108,13 +109,18 @@ struct BenchArgs {
     /// Overrides the config file's default [default: deny].
     #[arg(long, value_enum, value_name = "MODE", num_args = 0..=1, require_equals = true, default_missing_value = "allow")]
     allow_actuate: Option<ActuateArg>,
+    /// Where `connect` may lead besides instruments that were discovered or saved under a
+    /// name: a host name, an IP address, a network such as `192.168.1.0/24`, a serial port,
+    /// or `any`. Repeat it or separate targets with commas. Adds to the config file's list.
+    #[arg(long, value_delimiter = ',', value_name = "TARGET")]
+    allow_connect: Vec<String>,
     /// Record every session (all messages exchanged with each instrument) to transcript
     /// files in this directory. Transcripts contain serial numbers.
     #[arg(long, value_name = "DIR")]
     record: Option<PathBuf>,
-    /// Where waveform captures and screenshots are saved. Defaults to a `hardware-mcp` folder
-    /// in the system's temporary directory.
-    #[arg(long, value_name = "DIR")]
+    /// Where captures, sweeps, screenshots and snapshots are saved. Defaults to a `hardware-mcp/data`
+    /// folder in your own data directory, readable by you only.
+    #[arg(long, env = "HARDWARE_MCP_DATA", value_name = "DIR")]
     data_dir: Option<PathBuf>,
     /// The file that remembers the instruments you have named. Defaults to `hardware-mcp/bench.toml`
     /// in your configuration directory; `hardware-mcp bench path` prints it.
@@ -519,6 +525,7 @@ impl BenchArgs {
             config,
             allow_raw,
             allow_actuate,
+            allow_connect,
             record,
             data_dir,
             bench_file,
@@ -551,6 +558,8 @@ impl BenchArgs {
                 ActuateArg::Allow => ActuatePolicy::Allow,
             };
         }
+        policy.connect.extend(allow_connect);
+        policy.validate()?;
         let plugins = config
             .plugin
             .into_iter()
@@ -571,12 +580,17 @@ impl BenchArgs {
         }
         for device in &config.connect {
             // An instrument that is switched off must not keep the server from starting.
+            manager.trust(&device.address);
             match manager.connect(&device.address, device.alias.as_deref()).await {
                 Ok(info) => eprintln!("hardware-mcp: connected {:?} at {}", info.alias, info.address),
                 Err(e) => eprintln!("hardware-mcp: could not connect {}: {e}", device.address),
             }
         }
-        let data_dir = data_dir.unwrap_or_else(|| std::env::temp_dir().join("hardware-mcp"));
+        // A directory the operator names may be reached through links; what it resolves to is used.
+        let data_dir = match data_dir {
+            Some(dir) => dir.canonicalize().unwrap_or(dir),
+            None => store::data_dir(),
+        };
         Ok((manager, data_dir, Arc::new(tokio::sync::Mutex::new(bench))))
     }
 }

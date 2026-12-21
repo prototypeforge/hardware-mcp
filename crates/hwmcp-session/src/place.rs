@@ -77,7 +77,7 @@ impl Place {
     }
 }
 
-fn port_name(path: &str) -> String {
+pub(crate) fn port_name(path: &str) -> String {
     match std::fs::canonicalize(path) {
         Ok(real) => real.to_string_lossy().into_owned(),
         // Not a file on this system (a Windows COM port, or not plugged in): compare the name.
@@ -127,16 +127,26 @@ mod tests {
         let link = dir.join("by-id-link");
         let _ = std::fs::remove_file(&link);
         std::os::unix::fs::symlink(&node, &link).unwrap();
+        // Addresses only name nodes under /dev; build these directly to use a scratch file.
+        let serial = |path: String, baud| Place::of(&Address::Serial { path, baud });
         let node = node.display().to_string();
-        let canonical = place(&format!("serial://{node}"));
-        for other in [
-            format!("serial://{node}?baud=115200"),
-            format!("serial://{}//ttyFAKE0", dir.display()),
-            format!("serial://{}", link.display()),
-            format!("shell://{node}"),
-            format!("modbus://{node}?unit=3"),
-        ] {
-            assert!(canonical.same(&place(&other)), "{other}");
+        let canonical = serial(node.clone(), 9600);
+        let others = [
+            serial(node.clone(), 115200),
+            serial(format!("{}//ttyFAKE0", dir.display()), 9600),
+            serial(link.display().to_string(), 9600),
+            Place::of(&Address::Shell {
+                path: node.clone(),
+                baud: 9600,
+            }),
+            Place::of(&Address::Modbus {
+                path: node.clone(),
+                baud: 9600,
+                unit: 3,
+            }),
+        ];
+        for other in others {
+            assert!(canonical.same(&other), "{other:?}");
         }
         assert!(!canonical.same(&place("serial:///dev/ttyOTHER0")));
         std::fs::remove_dir_all(&dir).unwrap();

@@ -27,6 +27,10 @@ pub struct Found {
     /// An address `connect` accepts, when the server has a transport for it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
+    /// The host a network announcement came from. Its other ports (see `note`) belong
+    /// to the same instrument.
+    #[serde(skip)]
+    pub host: Option<String>,
     /// What the device says about itself.
     pub description: String,
     /// Anything the user should know before connecting.
@@ -78,6 +82,7 @@ pub fn from_services(services: &[mdns::Service]) -> Vec<Found> {
                 .service_type
                 .trim_end_matches(".local")
                 .trim_end_matches("._tcp");
+            let announced_by = host.clone();
             let (address, note) = match (kind, host) {
                 ("_scpi-raw", Some(host)) => (
                     Some(format!("tcp://{host}:{}", service.port.unwrap_or(5025))),
@@ -107,6 +112,7 @@ pub fn from_services(services: &[mdns::Service]) -> Vec<Found> {
             }
             Found {
                 source: Source::Mdns,
+                host: announced_by,
                 address,
                 description,
                 note,
@@ -163,6 +169,7 @@ async fn usb_devices() -> Result<Vec<Found>, String> {
                 .join(" ");
             Some(Found {
                 source: Source::Usb,
+                host: None,
                 address: Some(address),
                 description: if name.is_empty() { what.into() } else { name },
                 note: String::new(),
@@ -201,6 +208,7 @@ fn serial_ports() -> Result<Vec<Found>, String> {
             };
             Some(Found {
                 source: Source::Serial,
+                host: None,
                 address: Some(format!("serial://{}?baud=9600", port.port_name)),
                 description,
                 note: "the baud rate is a guess; use the one set on the instrument".into(),

@@ -27,6 +27,23 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
   `127.1`, a symlink to the serial port). Addresses are compared by where they lead.
 - **One instrument could be connected twice**, by respelling its address or by two connects at once.
 
+- **`connect` could be pointed at any host, port or file.** A model that had read hostile text could
+  make the server open connections to other services on the computer or network, read their replies
+  through the error message, or open any file as a serial port. `connect` now reaches only
+  simulators, USB devices, and hosts and serial ports that were discovered, saved, or allowed by the
+  operator (`--allow-connect`, `[policy] connect`); serial addresses take device nodes and COM ports
+  only; a non-instrument's reply is no longer quoted. **An address typed for the first time needs
+  `--allow-connect`, `hardware-mcp bench add`, or a `discover` that finds it.**
+- **A single network packet could list any host as a discovered instrument.** An mDNS announcement is
+  now believed only about the address it came from.
+- **Saved files went to a shared temporary directory**, where another account could plant a link to
+  have a file of yours overwritten or read. They now go to a private directory of your own
+  (`--data-dir` or `HARDWARE_MCP_DATA` to choose), are written without following links, and a
+  directory other users can write to is refused. The bench file no longer falls back to the temporary
+  directory.
+- Text reported by instruments and announcements is stripped of control and text-direction characters
+  and cut to length; the confirmation prompt shows only the device's name and address.
+
 ### Fixed
 
 - **A reply that arrived after its timeout was returned as the answer to the next query**, and every

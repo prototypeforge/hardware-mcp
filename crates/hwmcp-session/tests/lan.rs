@@ -9,6 +9,14 @@ use hwmcp_session::{ActuatePolicy, Policy, RawPolicy, SessionManager};
 use serde_json::{json, Map};
 use tokio::net::TcpListener;
 
+/// The fake instruments in these tests listen on this computer.
+fn lab(mut policy: Policy) -> Policy {
+    policy
+        .connect
+        .extend(["127.0.0.1".to_string(), "localhost".to_string()]);
+    policy
+}
+
 async fn listener() -> (TcpListener, u16) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -31,7 +39,7 @@ async fn vxi11(model: &'static str) -> String {
 fn manager() -> SessionManager {
     SessionManager::new(
         Registry::builtin().unwrap(),
-        Policy::new(RawPolicy::All, ActuatePolicy::Deny),
+        lab(Policy::new(RawPolicy::All, ActuatePolicy::Deny)),
     )
     .with_timeout(std::time::Duration::from_millis(400))
 }

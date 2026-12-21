@@ -78,21 +78,7 @@ pub fn validate_name(name: &str) -> Result<(), String> {
 impl Bench {
     /// Where the bench is kept when nothing else is asked for: the user's configuration directory.
     pub fn default_path() -> PathBuf {
-        let var = |name: &str| {
-            std::env::var_os(name)
-                .filter(|v| !v.is_empty())
-                .map(PathBuf::from)
-        };
-        let dir = if cfg!(windows) {
-            var("APPDATA")
-        } else if cfg!(target_os = "macos") {
-            var("HOME").map(|home| home.join("Library").join("Application Support"))
-        } else {
-            var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|home| home.join(".config")))
-        };
-        dir.unwrap_or_else(std::env::temp_dir)
-            .join("hardware-mcp")
-            .join("bench.toml")
+        crate::store::config_dir().join("bench.toml")
     }
 
     /// Read the bench file. A file that does not exist yet is an empty bench.

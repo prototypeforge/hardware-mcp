@@ -126,6 +126,10 @@ pub struct Policy {
     /// Per-device overrides; the first matching rule applies.
     #[serde(default, rename = "device")]
     pub devices: Vec<DeviceRule>,
+    /// Where `connect` may lead besides instruments that were discovered or saved:
+    /// host names, IP addresses, networks (`192.168.1.0/24`), serial ports, or `any`.
+    #[serde(default)]
+    pub connect: Vec<String>,
 }
 
 /// The outcome of a policy check for something that is not refused outright.
@@ -259,6 +263,7 @@ impl Policy {
                 return Err(bad(format!("limit on {command:?} needs min or max")));
             }
         }
+        crate::reach::Reach::new(&self.connect).map_err(|e| bad(e.to_string()))?;
         Ok(())
     }
 

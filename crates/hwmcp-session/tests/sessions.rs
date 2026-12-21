@@ -6,10 +6,18 @@ use hwmcp_driver::Registry;
 use hwmcp_session::{ActuatePolicy, Policy, RawPolicy, SessionManager};
 use tokio::net::TcpListener;
 
+/// The fake instruments in these tests listen on this computer.
+fn lab(mut policy: Policy) -> Policy {
+    policy
+        .connect
+        .extend(["127.0.0.1".to_string(), "localhost".to_string()]);
+    policy
+}
+
 fn manager(raw: RawPolicy) -> SessionManager {
     SessionManager::new(
         Registry::builtin().unwrap(),
-        Policy::new(raw, ActuatePolicy::Deny),
+        lab(Policy::new(raw, ActuatePolicy::Deny)),
     )
 }
 

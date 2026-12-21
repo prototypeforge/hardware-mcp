@@ -33,6 +33,7 @@ pub mod events;
 mod place;
 mod plugin;
 mod policy;
+mod reach;
 pub mod transcript;
 
 pub use events::{Event, EventKind};
@@ -283,6 +284,8 @@ pub struct SessionManager {
     sessions: Mutex<HashMap<String, Session>>,
     /// Places being connected to right now.
     connecting: std::sync::Mutex<Vec<Place>>,
+    /// Where `connect` may lead.
+    reach: Arc<reach::Reach>,
     next_session: AtomicU64,
     events: events::Bus,
 }
@@ -290,6 +293,8 @@ pub struct SessionManager {
 impl SessionManager {
     pub fn new(registry: Registry, policy: Policy) -> Self {
         Self {
+            // `Policy::validate` reports a list that cannot be read; without it, nothing is allowed.
+            reach: Arc::new(reach::Reach::new(&policy.connect).unwrap_or_default()),
             registry: Arc::new(registry),
             policy,
             timeout: scpi::DEFAULT_TIMEOUT,
@@ -302,6 +307,15 @@ impl SessionManager {
             connecting: std::sync::Mutex::default(),
             next_session: AtomicU64::new(1),
             events: events::Bus::default(),
+        }
+    }
+
+    /// Vouch for an address: its host or serial port can be connected from now
+    /// on. For addresses that did not come from the model: discovery results,
+    /// saved devices, the operator's configuration.
+    pub fn trust(&self, address: &str) {
+        if let Ok(address) = Address::parse(address) {
+            self.reach.trust(&address);
         }
     }
 
@@ -378,6 +392,11 @@ impl SessionManager {
         } else {
             None
         };
+        // Before anything is resolved or opened: may this address be reached at all?
+        {
+            let (reach, address) = (self.reach.clone(), address.clone());
+            off_worker(move || reach.permits(&address)).await??;
+        }
         // Compare where the address leads, not its spelling, and hold the place for the
         // whole handshake: a second connect to it must not start while this one runs.
         let place = {

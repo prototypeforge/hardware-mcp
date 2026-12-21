@@ -27,13 +27,26 @@ impl Client {
     }
 
     fn launch(args: &[&str], capabilities: Value, isolated: bool) -> Self {
+        Self::launch_at(args, capabilities, isolated, None)
+    }
+
+    /// Start as a user whose home directory is `home`, with no data directory chosen.
+    fn start_at_home(args: &[&str], home: &std::path::Path) -> Self {
+        Self::launch_at(args, json!({}), false, Some(home))
+    }
+
+    fn launch_at(args: &[&str], capabilities: Value, isolated: bool, home: Option<&std::path::Path>) -> Self {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"));
         if isolated {
             cmd.env("PATH", "");
         }
-        let mut child = cmd
-            .args(args)
-            // Tests never read or write the real bench of whoever runs them; `--bench` overrides this.
+        cmd.args(args)
+            // Tests never read or write the real bench or data of whoever runs them;
+            // `--bench` and `--data-dir` override these.
+            .env(
+                "HARDWARE_MCP_DATA",
+                std::env::temp_dir().join(format!("hwmcp-test-data-{}", std::process::id())),
+            )
             .env(
                 "HARDWARE_MCP_BENCH",
                 std::env::temp_dir()
@@ -42,9 +55,14 @@ impl Client {
             )
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap();
+            .stderr(Stdio::null());
+        if let Some(home) = home {
+            cmd.env_remove("HARDWARE_MCP_DATA")
+                .env_remove("XDG_DATA_HOME")
+                .env("HOME", home)
+                .env("LOCALAPPDATA", home);
+        }
+        let mut child = cmd.spawn().unwrap();
         let stdin = child.stdin.take().unwrap();
         let stdout = BufReader::new(child.stdout.take().unwrap());
         let mut client = Self {
@@ -1347,4 +1365,154 @@ fn bp5_builtin_works_without_external_programs() {
     }
     let disconnected = c.call("disconnect", json!({"device":"bp"}));
     assert_ne!(disconnected["isError"], true, "{disconnected}");
+}
+
+/// A local port that accepts connections and counts them.
+fn listening_port() -> (u16, std::sync::Arc<std::sync::atomic::AtomicU32>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let count = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let counted = std::sync::Arc::clone(&count);
+    std::thread::spawn(move || {
+        for socket in listener.incoming().flatten() {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            drop(socket);
+        }
+    });
+    (port, count)
+}
+
+#[test]
+fn connect_only_reaches_known_addresses_unless_the_operator_allows_more() {
+    use std::sync::atomic::Ordering;
+    let (port, connections) = listening_port();
+    let address = format!("tcp://127.0.0.1:{port}");
+
+    // By default an address from nowhere is refused, and nothing is opened.
+    let mut client = Client::start(&["serve"]);
+    for unknown in [
+        address.as_str(),
+        "serial:///dev/console",
+        "tcp://169.254.169.254:80",
+    ] {
+        let refused = client.call("connect", json!({ "address": unknown }));
+        assert_eq!(refused["isError"], true, "{refused}");
+        let text = error_text(&refused);
+        assert!(
+            text.contains("denied by policy") && text.contains("--allow-connect"),
+            "{text}"
+        );
+    }
+    assert_eq!(connections.load(Ordering::SeqCst), 0);
+    // Files are not serial ports, whatever the policy.
+    let file = client.call("connect", json!({ "address": "serial:///etc/hostname" }));
+    assert!(error_text(&file).contains("invalid address"), "{file}");
+    // Simulators need no permission.
+    let sim = client.call("connect", json!({ "address": "sim://dmm" }));
+    assert_eq!(sim["structuredContent"]["driver"], "sim.dmm", "{sim}");
+    drop(client);
+
+    // The operator allows the host: now the connection is attempted (and finds no instrument).
+    let mut allowed = Client::start(&["serve", "--allow-connect", "127.0.0.1"]);
+    let attempted = allowed.call("connect", json!({ "address": address }));
+    assert!(
+        !error_text(&attempted).contains("denied by policy"),
+        "{attempted}"
+    );
+    assert_eq!(connections.load(Ordering::SeqCst), 1);
+    drop(allowed);
+
+    // A device the user saved is reachable by name and by its address.
+    let bench = bench_file(
+        "bench-reach",
+        &format!("[[device]]\nname = \"meter\"\naddress = \"{address}\"\n"),
+    );
+    let mut saved = Client::start(&["serve", "--bench", bench.to_str().unwrap()]);
+    let by_address = saved.call("connect", json!({ "address": address }));
+    assert!(
+        !error_text(&by_address).contains("denied by policy"),
+        "{by_address}"
+    );
+    assert_eq!(connections.load(Ordering::SeqCst), 2, "{by_address}");
+    drop(saved);
+    let mut saved = Client::start(&["serve", "--bench", bench.to_str().unwrap()]);
+    let by_name = saved.call("measure", json!({ "device": "meter", "quantity": "voltage_dc" }));
+    assert!(!error_text(&by_name).contains("denied by policy"), "{by_name}");
+    let by_address = saved.call("connect", json!({ "address": address }));
+    assert!(
+        !error_text(&by_address).contains("denied by policy"),
+        "{by_address}"
+    );
+    assert_eq!(connections.load(Ordering::SeqCst), 4, "{by_name}\n{by_address}");
+
+    // A list that cannot be read stops the server instead of allowing nothing or everything.
+    let output = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"))
+        .args(["serve", "--allow-connect", "10.0.0.0/40"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("prefix length"));
+}
+
+#[cfg(unix)]
+#[test]
+fn saved_files_are_private_and_never_written_through_a_link() {
+    use std::os::unix::fs::PermissionsExt;
+    let parent = scratch("private-data");
+    let data = parent.join("data");
+    let mut client = Client::start(&["serve", "--sim", "scope", "--data-dir", data.to_str().unwrap()]);
+    let capture = client.call("capture", json!({ "device": "scope", "channel": 1 }));
+    let path = capture["structuredContent"]["file"].as_str().unwrap().to_string();
+    let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(&data), 0o700);
+    assert_eq!(mode(std::path::Path::new(&path)), 0o600);
+
+    // A link planted in the data directory is not served as a saved file.
+    let secret = parent.join("secret.txt");
+    std::fs::write(&secret, "secret").unwrap();
+    std::os::unix::fs::symlink(&secret, data.join("1-000-scope-planted.csv")).unwrap();
+    let read = client.exchange(
+        "resources/read",
+        json!({ "uri": "hwmcp://data/1-000-scope-planted.csv" }),
+    );
+    assert!(
+        read["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("no saved file"),
+        "{read}"
+    );
+    let listed = client.request("resources/list", json!({})).to_string();
+    assert!(!listed.contains("planted"), "{listed}");
+    drop(client);
+
+    // A directory other users can write to is refused.
+    let shared = parent.join("shared");
+    std::fs::create_dir_all(&shared).unwrap();
+    std::fs::set_permissions(&shared, std::fs::Permissions::from_mode(0o777)).unwrap();
+    let mut client = Client::start(&["serve", "--sim", "scope", "--data-dir", shared.to_str().unwrap()]);
+    let refused = client.call("capture", json!({ "device": "scope", "channel": 1 }));
+    assert!(error_text(&refused).contains("other users"), "{refused}");
+    assert!(std::fs::read_dir(&shared).unwrap().next().is_none());
+}
+
+#[test]
+fn without_a_data_directory_files_go_under_the_users_own() {
+    let home = scratch("home");
+    let mut client = Client::start_at_home(&["serve", "--sim", "scope"], &home);
+    let capture = client.call("capture", json!({ "device": "scope", "channel": 1 }));
+    let path = std::path::PathBuf::from(capture["structuredContent"]["file"].as_str().unwrap());
+    let home = home.canonicalize().unwrap();
+    assert!(
+        path.starts_with(&home),
+        "{} is not under {}",
+        path.display(),
+        home.display()
+    );
+    assert!(
+        path.parent().unwrap().ends_with("hardware-mcp/data"),
+        "{}",
+        path.display()
+    );
 }

@@ -12,7 +12,7 @@ Severity: **H** high, **M** medium, **L** low. "Repro" names the behaviour a reg
 | F1 | Safety policy can be bypassed (4 high, 1 medium) | **done** |
 | F2 | A late reply makes a session return wrong data (1 high) | **done** |
 | F3 | Hangs and unbounded memory against a misbehaving peer | **done**, one item open |
-| F4 | What a client can reach: connect targets, discovery, saved files | planned |
+| F4 | What a client can reach: connect targets, discovery, saved files | **done** |
 | F5 | Daemon and stored-state correctness | planned |
 | F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | planned |
 | F7 | Build, CI and release hardening | planned |
@@ -83,13 +83,22 @@ mismatch, because the replay cannot know that input was waiting.
 
 ## F4. What a client can reach
 
-- [ ] **M** `connect` targets: operator policy for hosts and device paths; saved, discovered and
-  configured addresses by default. Errors no longer echo a non-instrument's reply.
-- [ ] **M** Serial-style addresses accept device paths only (`/dev/...` without `..`, or `COMn`).
-- [ ] **M** Discovery: accept only answers consistent with their sender; strip and cap text.
-- [ ] **M** Data directory: per-user by default, private permissions, no symlink following.
-- [ ] **L** Device-reported text: length-capped, control characters removed, marked as device text
-  in results and kept out of the confirmation prompt.
+- [x] **M** `connect` targets: simulators, USB devices, plugins and plugged-in USB serial adapters
+  always; network hosts and other serial ports only when discovered, saved, connected by the config
+  file or allowed by the operator (`--allow-connect`, `[policy] connect`). Checked before the address
+  is resolved. Errors no longer echo a non-instrument's reply.
+- [x] **M** Serial-style addresses accept device paths only (`/dev/...` without `.`/`..`, or `COMn`).
+- [x] **M** Discovery: a service is at its sender's address; text is stripped and capped; at most 256
+  services per search.
+- [x] **M** Data directory: per-user by default, private permissions, no symlink following; a
+  directory others can write to is refused. The bench file no longer falls back to the temp directory.
+- [x] **L** Device-reported text: length-capped, control and text-direction characters removed, kept
+  out of the confirmation prompt. The server's instructions tell the client to treat it as data; it
+  is not marked field by field.
+
+Known limits: trust is per host, so allowing an instrument allows every port on that host. A host
+name is trusted as a name; what it resolves to can change. An announcement's sender address can be
+forged by someone on the same network segment, who could then get that address listed.
 
 ## F5. Daemon and stored state
 

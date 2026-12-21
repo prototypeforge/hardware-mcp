@@ -10,12 +10,20 @@ use hwmcp_sim::{Scripted, SimTransport};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
+/// The fake instruments in these tests listen on this computer.
+fn lab(mut policy: Policy) -> Policy {
+    policy
+        .connect
+        .extend(["127.0.0.1".to_string(), "localhost".to_string()]);
+    policy
+}
+
 const DMM_IDN: &str = "hardware-mcp,SIM-DMM,SIM0001,0.1";
 
 fn manager() -> SessionManager {
     SessionManager::new(
         Registry::builtin().unwrap(),
-        Policy::new(RawPolicy::All, ActuatePolicy::Deny),
+        lab(Policy::new(RawPolicy::All, ActuatePolicy::Deny)),
     )
     .with_timeout(Duration::from_millis(200))
 }
@@ -178,7 +186,7 @@ async fn concurrent_requests_never_mix_up_responses() {
 
     let m = Arc::new(SessionManager::new(
         Registry::builtin().unwrap(),
-        Policy::default(),
+        lab(Policy::default()),
     ));
     m.connect("sim://dmm", Some("local")).await.unwrap();
     m.connect(&format!("tcp://127.0.0.1:{port}"), Some("remote"))
@@ -284,7 +292,7 @@ async fn disconnecting_a_session_stuck_in_an_exchange_frees_the_connection() {
     let m = Arc::new(
         SessionManager::new(
             Registry::builtin().unwrap(),
-            Policy::new(RawPolicy::All, ActuatePolicy::Deny),
+            lab(Policy::new(RawPolicy::All, ActuatePolicy::Deny)),
         )
         .with_timeout(Duration::from_secs(600)),
     );
