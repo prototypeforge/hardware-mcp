@@ -138,11 +138,26 @@ pub fn write_private(dir: &Path, name: &str, contents: &[u8]) -> std::io::Result
         file.sync_all()
     });
     let path = dir.join(name);
-    match written.and_then(|()| std::fs::rename(&partial, &path)) {
+    match written.and_then(|()| replace(&partial, &path)) {
         Ok(()) => Ok(path),
         Err(e) => {
             let _ = std::fs::remove_file(&partial);
             Err(e)
+        }
+    }
+}
+
+/// Put `from` in the place of `to`. Windows refuses while another program has `to` open, which a
+/// reader does for a moment; that is waited out for up to a second.
+fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut tries = if cfg!(windows) { 100 } else { 1 };
+    loop {
+        tries -= 1;
+        match std::fs::rename(from, to) {
+            Err(e) if tries > 0 && e.kind() == std::io::ErrorKind::PermissionDenied => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            done => return done,
         }
     }
 }
