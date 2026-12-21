@@ -516,6 +516,26 @@ and policy, the latest readings, and a running log of every operation, including
 
 The live view only watches. It has no controls, and nothing a browser can reach changes an instrument.
 
+#### Virtual bench
+
+`http://127.0.0.1:7878/bench` is a canvas you build yourself. "Add values" lists every connected device
+with the values its driver offers; place the ones you want, and each becomes a tile showing the device,
+the value's name, the current reading with its unit and its recent history. Mix devices freely: a
+supply's output voltage next to a meter's reading and a scope's frequency.
+
+![The virtual bench: tiles for a meter, a power supply and a scope, with the list of values to add on the left](docs/assets/virtual-bench.png)
+
+- **Arrange:** drag a tile by its top bar, resize it at the corner, double-click its name to rename it,
+  remove it with ✕. The arrow keys work too (Shift resizes, Delete removes).
+- **Rate:** each tile is read every 0.5, 1, 2, 5 or 10 seconds. A hidden browser tab reads nothing.
+- **Kept:** the layout is saved by the daemon next to your saved devices (`virtual-bench.json`), so it
+  is the same in every browser. A tile whose device is away stays and resumes when it is back.
+- **Data:** "CSV" on a tile downloads the readings it has collected.
+- **Read-only:** the bench reads values and sets nothing. It can read only what a driver marks
+  `dashboard`, which its author has declared safe to read repeatedly; see
+  [docs/DRIVERS.md](docs/DRIVERS.md#values-for-the-virtual-bench-dashboard). Bench reads do not appear
+  in the activity log, and with `--record` they are part of the transcript like any other exchange.
+
 | Path | What |
 |---|---|
 | `/mcp` | MCP over streamable HTTP |
@@ -523,6 +543,10 @@ The live view only watches. It has no controls, and nothing a browser can reach 
 | `/api/state` | connected devices and server facts, JSON |
 | `/api/events` | recent and live events as server-sent events; resumes after `Last-Event-ID` |
 | `/api/clients` | setup instructions for each AI client, filled in for this daemon |
+| `/bench` | the virtual bench, one self-contained page |
+| `/api/bench/values` | what each connected device offers to the bench, JSON |
+| `/api/bench/read?device=&value=&channel=` | one value, read from the instrument |
+| `/api/bench/layout` | the saved canvas: `GET` reads it, `PUT` replaces it |
 | `/healthz` | `ok`, for supervisors; never needs a token |
 
 Who is let in:

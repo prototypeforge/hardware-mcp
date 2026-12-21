@@ -143,6 +143,15 @@ impl Lock {
                         std::thread::sleep(std::time::Duration::from_millis(15));
                     }
                 }
+                // Windows answers "access is denied" while the previous holder's lock file
+                // is still being deleted: the lock is on its way out, not out of reach.
+                Err(e)
+                    if cfg!(windows)
+                        && e.kind() == std::io::ErrorKind::PermissionDenied
+                        && started.elapsed() <= Self::WAIT =>
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(15));
+                }
                 Err(e) => return Err(format!("cannot write {}: {e}", bench.display())),
             }
         }
@@ -273,7 +282,8 @@ impl Bench {
         let mut temporary = self.path.clone().into_os_string();
         temporary.push(".new");
         std::fs::write(&temporary, format!("{HEADER}{body}")).map_err(problem)?;
-        std::fs::rename(&temporary, &self.path).map_err(problem)
+        // A program reading the bench at this moment holds it open for an instant.
+        crate::store::replace(std::path::Path::new(&temporary), &self.path).map_err(problem)
     }
 }
 

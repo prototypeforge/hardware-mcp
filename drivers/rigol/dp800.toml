@@ -29,24 +29,28 @@ channel = { count = 3, scpi = "{n}" }
 
 [[capability.measure]]
 quantity = "voltage_dc"
+dashboard = "Output voltage"
 unit     = "V"
 query    = ":MEASure:VOLTage? CH{channel}"
 doc      = "Voltage at the channel's output terminals."
 
 [[capability.measure]]
 quantity = "current_dc"
+dashboard = "Output current"
 unit     = "A"
 query    = ":MEASure:CURRent? CH{channel}"
 doc      = "Current delivered by the channel."
 
 [[capability.measure]]
 quantity = "power"
+dashboard = "Output power"
 unit     = "W"
 query    = ":MEASure:POWEr? CH{channel}"
 doc      = "Power delivered by the channel."
 
 [[command]]
 id     = "source.voltage"
+dashboard = "Voltage setpoint"
 doc    = "Voltage setpoint of a channel. Takes effect at once if the output is on."
 safety = "actuate"
 args   = [
@@ -58,6 +62,7 @@ get    = ":SOURce{channel}:VOLTage?"
 
 [[command]]
 id     = "source.current"
+dashboard = "Current limit"
 doc    = "Current limit of a channel. The channel switches to constant current when the load reaches it."
 safety = "actuate"
 args   = [
@@ -69,6 +74,7 @@ get    = ":SOURce{channel}:CURRent?"
 
 [[command]]
 id     = "output.enabled"
+dashboard = "Output on"
 doc    = "Switch a channel's output on or off. Switching it on energizes whatever is connected."
 safety = "actuate"
 args   = [
@@ -80,6 +86,7 @@ get    = ":OUTPut? CH{channel}"
 
 [[command]]
 id      = "output.mode"
+dashboard = "Regulation mode"
 doc     = "Whether a channel is regulating voltage (cv), limiting current (cc) or unregulated (ur)."
 args    = [
   { name = "channel", type = "channel" },

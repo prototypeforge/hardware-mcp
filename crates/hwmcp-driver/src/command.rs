@@ -8,7 +8,7 @@ use hwmcp_core::{Error, Result, SafetyClass};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use crate::value::{parse_quantity, Channels, Keyword, Kind, TypeSpec};
+use crate::value::{parse_quantity, Channels, DashboardTag, Keyword, Kind, TypeSpec};
 
 /// A number in a descriptor, written either plainly (`0.001`) or with a unit (`"1mV"`).
 #[derive(Debug, Deserialize)]
@@ -64,6 +64,8 @@ pub(crate) struct RawCommand {
     /// state), so what it sets is not in its arguments.
     #[serde(default)]
     recalls_settings: bool,
+    /// The value `get` returns may be shown on the virtual bench.
+    dashboard: Option<DashboardTag>,
 }
 
 fn type_spec(
@@ -220,6 +222,9 @@ pub struct Command {
     /// Loads settings stored in the instrument: their values cannot be checked
     /// against operator limits before they take effect.
     pub recalls_settings: bool,
+    /// The value `get` returns may be shown on the virtual bench, where it is
+    /// read repeatedly.
+    pub dashboard: Option<DashboardTag>,
 }
 
 /// A validated request, ready for the wire.
@@ -358,6 +363,39 @@ impl Command {
         if raw.returns.is_some() && get.is_none() {
             return Err(err("returns is only meaningful with get".into()));
         }
+        if DashboardTag::shown(&raw.dashboard) {
+            DashboardTag::check(&raw.dashboard).map_err(&err)?;
+            let Some(get) = &get else {
+                return Err(err(
+                    "dashboard needs a get: the virtual bench shows values it can read".into(),
+                ));
+            };
+            // The bench reads without being asked each time, so only plain reads qualify.
+            let safety = raw.safety.unwrap_or(SafetyClass::Configure);
+            if set.is_none() && matches!(safety, SafetyClass::Actuate | SafetyClass::Dangerous) {
+                return Err(err(
+                    "dashboard: this get acts on the hardware (its class is kept), so it cannot be read repeatedly".into(),
+                ));
+            }
+            let selected: Vec<&Arg> = args
+                .iter()
+                .filter(|a| get.placeholders().contains(&a.name))
+                .collect();
+            if !matches!(
+                selected.as_slice(),
+                [] | [Arg {
+                    spec: TypeSpec {
+                        kind: Kind::Channel,
+                        ..
+                    },
+                    ..
+                }]
+            ) {
+                return Err(err(
+                    "dashboard: get may take no argument, or one channel; other arguments cannot be chosen on the bench".into(),
+                ));
+            }
+        }
 
         Ok(Self {
             id,
@@ -369,6 +407,10 @@ impl Command {
             get,
             action,
             returns,
+            dashboard: raw
+                .dashboard
+                .clone()
+                .filter(|_| DashboardTag::shown(&raw.dashboard)),
             settle: Duration::from_millis(raw.settle_ms),
             recalls_settings: raw.recalls_settings,
         })

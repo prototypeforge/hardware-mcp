@@ -73,6 +73,7 @@
   <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0b1220"/><path d="M11 33c3-13 9-13 12 0s9 13 12 0V22h8v22h8V33" fill="none" stroke="#3ddc97" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51" cy="33" r="3.5" fill="#0b1220" stroke="#3ddc97" stroke-width="2.5"/></svg>
   <h1>hardware<span>-mcp</span></h1>
   <span class="meta" id="facts"></span>
+  <a class="meta" id="to-bench" href="/bench">Virtual bench →</a>
   <span class="spacer"></span>
   <span class="link" id="link"><i></i><span>connecting</span></span>
 </header>
@@ -96,13 +97,14 @@
     <pre id="steps"></pre>
   </details>
 </section>
-<footer>This page only watches. Instruments are driven through MCP, under the operator's safety policy.</footer>
+<footer>This page only watches; the virtual bench shows chosen values continuously. Instruments are driven through MCP, under the operator's safety policy.</footer>
 <script>
 "use strict";
 // Everything instruments and clients say is put on the page as text, never as markup.
 const query = new URLSearchParams(location.search);
 const token = query.get("token");
 const url = path => token ? path + "?token=" + encodeURIComponent(token) : path;
+document.getElementById("to-bench").href = url("/bench");
 const FEED_LIMIT = 200;
 const readings = new Map();   // alias -> Map(label -> {value, at})
 const seen = new Set();

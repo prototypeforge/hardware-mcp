@@ -16,7 +16,7 @@ pub mod command;
 pub mod value;
 
 pub use command::{Command, Operation, Plan, Template};
-pub use value::Channels;
+pub use value::{Channels, DashboardTag};
 
 /// Descriptors compiled into the binary. Extra ones can be loaded from a directory.
 const BUILTIN: &[(&str, &str)] = &[
@@ -473,6 +473,39 @@ pub struct Measure {
     pub query: String,
     #[serde(default)]
     pub doc: String,
+    /// The value may be shown on the virtual bench, where it is read repeatedly.
+    #[serde(default)]
+    pub dashboard: Option<value::DashboardTag>,
+}
+
+/// One value a device offers to the virtual bench.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DashboardValue {
+    /// `measure:<quantity>` or `command:<id>`.
+    pub id: String,
+    /// What the tile is called.
+    pub label: String,
+    /// Base unit, empty for values without one.
+    pub unit: String,
+    /// `number`, `boolean` or `text`.
+    pub kind: &'static str,
+    /// How many channels the value exists for; 0 when it is not per channel.
+    pub channels: u32,
+    pub doc: String,
+}
+
+/// What reading a dashboard value means on the wire.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DashboardRead {
+    Measure {
+        quantity: String,
+        unit: String,
+        query: String,
+    },
+    Command {
+        command: String,
+        args: Map<String, Value>,
+    },
 }
 
 impl Measure {
@@ -683,6 +716,8 @@ impl Driver {
                 return Err(err(format!("measure #{i}: quantity and unit are required")));
             }
             channel_template(&format!("measure {:?}", m.quantity), &m.query)?;
+            value::DashboardTag::check(&m.dashboard)
+                .map_err(|e| err(format!("measure {:?}: {e}", m.quantity)))?;
             if !is_query(&m.query) {
                 return Err(err(format!(
                     "measure {:?}: {:?} is not a query",
@@ -1023,6 +1058,82 @@ impl Driver {
         self.rules
             .iter()
             .any(|r| r.manufacturer.is_match(&identity.manufacturer) && r.model.is_match(&identity.model))
+    }
+
+    /// The values this device offers to the virtual bench, in descriptor order:
+    /// measurements first, then readable commands.
+    pub fn dashboard(&self) -> Vec<DashboardValue> {
+        let count = self.channels.as_ref().map_or(0, |c| c.count);
+        let measures = self
+            .measures
+            .iter()
+            .filter(|m| value::DashboardTag::shown(&m.dashboard))
+            .map(|m| DashboardValue {
+                id: format!("measure:{}", m.quantity),
+                label: value::DashboardTag::label(&m.dashboard, &m.quantity),
+                unit: m.unit.clone(),
+                kind: "number",
+                channels: if m.needs_channel() { count } else { 0 },
+                doc: m.doc.clone(),
+            });
+        let commands = self.commands.iter().filter(|c| c.dashboard.is_some()).map(|c| {
+            let per_channel = c.get.as_ref().is_some_and(|get| !get.placeholders().is_empty());
+            DashboardValue {
+                id: format!("command:{}", c.id),
+                label: value::DashboardTag::label(&c.dashboard, &c.id),
+                unit: c.returns.unit.clone(),
+                kind: match c.returns.kind {
+                    value::Kind::Quantity | value::Kind::Int => "number",
+                    value::Kind::Bool => "boolean",
+                    _ => "text",
+                },
+                channels: if per_channel { count } else { 0 },
+                doc: c.doc.clone(),
+            }
+        });
+        measures.chain(commands).collect()
+    }
+
+    /// How to read one dashboard value. Only values the descriptor marks
+    /// `dashboard` can be read this way.
+    pub fn dashboard_read(&self, id: &str, channel: Option<u32>) -> Result<DashboardRead> {
+        let unknown =
+            || Error::Unsupported(format!("{id:?} is not a dashboard value of driver {:?}", self.id));
+        match id.split_once(':') {
+            Some(("measure", quantity)) => {
+                self.measure(quantity)
+                    .filter(|m| value::DashboardTag::shown(&m.dashboard))
+                    .ok_or_else(unknown)?;
+                let (measure, query) = self.measure_query(quantity, channel)?;
+                Ok(DashboardRead::Measure {
+                    quantity: measure.quantity.clone(),
+                    unit: measure.unit.clone(),
+                    query,
+                })
+            }
+            Some(("command", command)) => {
+                let found = self
+                    .commands
+                    .iter()
+                    .find(|c| c.id == command && c.dashboard.is_some())
+                    .ok_or_else(unknown)?;
+                let selector = found
+                    .get
+                    .as_ref()
+                    .and_then(|get| get.placeholders().iter().next().cloned());
+                let what = format!("reading {command}");
+                self.channel_text(channel, selector.is_some(), &what)?;
+                let args = match (selector, channel) {
+                    (Some(name), Some(n)) => Map::from_iter([(name, Value::from(n))]),
+                    _ => Map::new(),
+                };
+                Ok(DashboardRead::Command {
+                    command: found.id.clone(),
+                    args,
+                })
+            }
+            _ => Err(unknown()),
+        }
     }
 
     pub fn measure(&self, quantity: &str) -> Option<&Measure> {

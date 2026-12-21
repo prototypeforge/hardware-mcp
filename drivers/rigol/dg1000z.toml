@@ -30,6 +30,7 @@ channel = { count = 2, scpi = "{n}" }
 
 [[command]]
 id     = "source.function"
+dashboard = "Waveform"
 safety = "actuate"
 doc    = "Waveform shape of a channel."
 args   = [
@@ -41,6 +42,7 @@ get    = ":SOURce{channel}:FUNCtion?"
 
 [[command]]
 id     = "source.frequency"
+dashboard = "Frequency"
 safety = "actuate"
 doc    = "Output frequency of a channel."
 args   = [
@@ -52,6 +54,7 @@ get    = ":SOURce{channel}:FREQuency?"
 
 [[command]]
 id     = "source.amplitude"
+dashboard = "Amplitude"
 safety = "actuate"
 doc    = "Output amplitude of a channel, in the unit selected with source.amplitude_unit (Vpp by default)."
 args   = [
@@ -63,6 +66,7 @@ get    = ":SOURce{channel}:VOLTage?"
 
 [[command]]
 id     = "source.offset"
+dashboard = "Offset"
 safety = "actuate"
 doc    = "DC offset of a channel."
 args   = [
@@ -107,6 +111,7 @@ get    = ":SOURce{channel}:FUNCtion:SQUare:DCYCle?"
 
 [[command]]
 id     = "output.enabled"
+dashboard = "Output on"
 doc    = "Switch a channel's output on or off. Switching it on drives whatever is connected."
 safety = "actuate"
 args   = [
