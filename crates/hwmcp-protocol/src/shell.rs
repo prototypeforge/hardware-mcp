@@ -44,6 +44,9 @@ pub struct ShellFacade {
     errors: VecDeque<(i32, String)>,
     /// How long to wait for the output of a command nobody reads the reply of.
     patience: Duration,
+    /// The reader of the command in `awaiting` gave up waiting. Its output,
+    /// when it comes, answers nobody and must not be queued as a response.
+    abandoned: bool,
 }
 
 impl ShellFacade {
@@ -60,6 +63,7 @@ impl ShellFacade {
             responses: VecDeque::new(),
             errors: VecDeque::new(),
             patience,
+            abandoned: false,
         };
         // An empty line makes the device print its prompt, whatever state it was in.
         shell.send("").await?;
@@ -115,6 +119,9 @@ impl ShellFacade {
         };
         let output = self.until_prompt(timeout).await?;
         self.awaiting = None;
+        if std::mem::take(&mut self.abandoned) {
+            return Ok(());
+        }
         let mut lines: Vec<&str> = output.lines().map(str::trim_end).collect();
         if self.settings.echo && lines.first().is_some_and(|first| first.trim() == line) {
             lines.remove(0);
@@ -142,6 +149,8 @@ impl Transport for ShellFacade {
     async fn write_message(&mut self, message: &[u8]) -> Result<()> {
         // The previous command's output must be out of the way first.
         self.collect(self.patience).await?;
+        // A response nobody read answers an earlier request, not the one being sent.
+        self.responses.clear();
         let text = String::from_utf8_lossy(message);
         let text = text.trim();
         let (header, arguments) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
@@ -161,7 +170,10 @@ impl Transport for ShellFacade {
     }
 
     async fn read_message(&mut self, timeout: Duration) -> Result<Vec<u8>> {
-        self.collect(timeout).await?;
+        if let Err(e) = self.collect(timeout).await {
+            self.abandoned = self.awaiting.is_some();
+            return Err(e);
+        }
         self.responses
             .pop_front()
             .map(String::into_bytes)

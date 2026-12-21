@@ -192,6 +192,9 @@ pub struct HislipTransport {
     max_send: usize,
     /// Whether a response was fully read since the last write.
     response_read: bool,
+    /// The part of the awaited response that has arrived. Kept here so that a
+    /// wait cut short by the timeout does not turn its tail into a whole message.
+    partial: Vec<u8>,
 }
 
 impl HislipTransport {
@@ -241,27 +244,29 @@ impl HislipTransport {
             awaited_id: FIRST_MESSAGE_ID,
             max_send: server_max.clamp(64, MAX_MESSAGE) as usize,
             response_read: false,
+            partial: Vec::new(),
         })
     }
 
     async fn read_raw(&mut self, timeout: Duration) -> Result<Vec<u8>> {
+        let (sync, data, awaited_id) = (&mut self.sync, &mut self.partial, self.awaited_id);
         let receive = async {
-            let mut data = Vec::new();
             loop {
-                let (header, payload) = self.sync.receive().await?;
+                let (header, payload) = sync.receive().await?;
                 match header.kind {
                     message::DATA => data.extend_from_slice(&payload),
                     // A response to an earlier query that we stopped waiting for.
-                    message::DATA_END if header.parameter != self.awaited_id => data.clear(),
+                    message::DATA_END if header.parameter != awaited_id => data.clear(),
                     message::DATA_END => {
                         data.extend_from_slice(&payload);
-                        return Ok(data);
+                        return Ok(std::mem::take(data));
                     }
                     message::INTERRUPTED => data.clear(),
                     message::FATAL_ERROR | message::ERROR => return Err(refusal(&header, &payload)),
                     _ => {}
                 }
                 if data.len() > block::MAX_BLOCK {
+                    data.clear();
                     return Err(Error::Protocol("HiSLIP response exceeds the size limit".into()));
                 }
             }

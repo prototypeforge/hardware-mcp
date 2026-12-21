@@ -235,6 +235,17 @@ An instrument is only ever matched against drivers for the protocol of the addre
   transcripts. For instruments without `*IDN?` the transcript's header names the driver and identity,
   because identification happens before recording starts.
 
+### Keeping replies in step
+
+A bare byte stream (raw TCP, serial, a plugin's pipe) carries nothing that ties a reply to its request.
+If a query times out and its answer arrives later, that answer would be read as the reply to the next
+query, and every reply after it would be one behind. So after any failed read on such a transport the
+SCPI client considers itself out of step, and before it sends anything else it discards waiting input,
+sends `*IDN?` and reads until the identification it saw at connect comes back. If the instrument is
+still busy, the request fails and nothing else is sent. Input that is already waiting before a query is
+sent is treated the same way. HiSLIP, VXI-11, USBTMC and Modbus TCP match replies to requests by id and
+need none of this; the shell and NanoVNA V2 adapters do the equivalent themselves.
+
 ## Sessions and concurrency
 
 Instruments are strictly sequential devices. Each connected device is owned by one **actor** (a Tokio task)

@@ -27,6 +27,20 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
   `127.1`, a symlink to the serial port). Addresses are compared by where they lead.
 - **One instrument could be connected twice**, by respelling its address or by two connects at once.
 
+### Fixed
+
+- **A reply that arrived after its timeout was returned as the answer to the next query**, and every
+  answer after it was shifted by one, on raw TCP, serial, the NanoVNA shell and the NanoVNA V2 /
+  LiteVNA adapter. After a failed read the stream is now brought back in step before anything else is
+  sent: late input is discarded and, on SCPI, the instrument's identification is used as a known
+  reply to read up to. While an instrument is still busy with the earlier query, later requests fail
+  with a clear message instead of returning wrong data.
+- Input that is already waiting when a query is about to be sent is no longer taken for its answer.
+- A response without a line end within 1 MiB is an error, not a truncated response followed by its
+  tail; text where a binary block was expected is read only by its first 256 bytes.
+- An error queue entry such as `0,"No error"` is no longer accepted as a reading of 0.
+- HiSLIP: a response cut by the timeout between its parts is completed on the next read.
+
 ### Changed
 
 - A driver of class `power_supply`, `signal_generator` or `electronic_load` must state `safety` on

@@ -183,3 +183,30 @@ async fn instrument_errors_and_non_hislip_peers_are_reported() {
     let closed = transport.read_message(Duration::from_secs(2)).await;
     assert!(matches!(closed, Err(Error::Transport(_))), "{closed:?}");
 }
+
+/// The timeout can fall between the parts of one response. Reading again must
+/// give the whole response, not its tail as if that were all of it.
+#[tokio::test]
+async fn a_response_cut_by_the_timeout_is_completed_not_truncated() {
+    let (listener, port) = serve().await;
+    tokio::spawn(async move {
+        let (mut sync, _control) = handshake(&listener, 1 << 20).await;
+        let (query, _) = read(&mut sync).await;
+        sync.write_all(&encode(message::DATA, 0, query.parameter, b"12345."))
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        sync.write_all(&encode(message::DATA_END, 0, query.parameter, b"678\n"))
+            .await
+            .unwrap();
+        let _ = read(&mut sync).await;
+    });
+    let mut transport = HislipTransport::connect("127.0.0.1", port, "hislip0")
+        .await
+        .unwrap();
+    transport.write_message(b"MEAS?").await.unwrap();
+    let cut = transport.read_message(Duration::from_millis(100)).await;
+    assert!(matches!(cut, Err(Error::Timeout(100))), "{cut:?}");
+    let whole = transport.read_message(Duration::from_secs(2)).await.unwrap();
+    assert_eq!(whole, b"12345.678");
+}

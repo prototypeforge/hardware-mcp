@@ -10,7 +10,7 @@ Severity: **H** high, **M** medium, **L** low. "Repro" names the behaviour a reg
 | Milestone | What it closes | State |
 |---|---|---|
 | F1 | Safety policy can be bypassed (4 high, 1 medium) | **done** |
-| F2 | A late reply makes a session return wrong data (1 high) | planned |
+| F2 | A late reply makes a session return wrong data (1 high) | **done** |
 | F3 | Hangs and unbounded memory against a misbehaving peer | planned |
 | F4 | What a client can reach: connect targets, discovery, saved files | planned |
 | F5 | Daemon and stored-state correctness | planned |
@@ -48,21 +48,30 @@ The policy is the product's safety promise, so its holes come first.
 
 ## F2. A late reply cannot shift later answers
 
-- [ ] **H Stream transports (TCP, serial).** After a read timeout or a protocol error the stream is
+- [x] **H Stream transports (TCP, serial).** After a read timeout or a protocol error the stream is
   marked out of step and is brought back before the next exchange: input is drained until quiet
   within a bound, and the session checks it with a sentinel query. `SYST:ERR?` is not sent on an
   out-of-step stream. Repro: one slow reply, then `FAST?` returns the previous answer.
-- [ ] **H Shell adapter.** Output of a command whose reader gave up is discarded, not queued.
-- [ ] **H NanoVNA V2 adapter.** A receive timeout re-runs the connect-time resynchronisation.
-- [ ] **M Over-long line.** A line past the size limit is an error and consumes to its terminator.
-- [ ] **M Block errors.** `#0` and oversize headers leave the stream out of step, not misaligned.
-- [ ] **L** `parse_f64` rejects trailing text; HiSLIP keeps a partial message across a timeout.
+- [x] **H Shell adapter.** Output of a command whose reader gave up is discarded, not queued.
+- [x] **H NanoVNA V2 adapter.** A receive timeout re-runs the connect-time resynchronisation.
+- [x] **M Over-long line.** A line past the size limit is an error and consumes to its terminator.
+- [x] **M Block errors.** `#0` and oversize headers leave the stream out of step, not misaligned.
+- [x] **L** `parse_f64` rejects trailing text; HiSLIP keeps a partial message across a timeout.
+
+How it works: a transport says whether it is a bare stream (`Transport::unframed`), can report input
+nobody is waiting for (`has_unread_input`) and can discard it (`discard_input`). `ScpiClient` marks
+itself out of step after any failed read on such a transport, and before the next write discards
+input, sends `*IDN?` and reads until the identification it saw at connect comes back. Transports
+whose framing ties replies to requests (HiSLIP, VXI-11, USBTMC, Modbus TCP) are unaffected.
+
+Known limit: a session recorded while unasked-for input triggered a resynchronisation replays with a
+mismatch, because the replay cannot know that input was waiting.
 
 ## F3. A misbehaving peer cannot hang or exhaust the server
 
-- [ ] **M** Stale-byte drains (Modbus, NanoVNA V2) are bounded in time and bytes.
+- [ ] **M** Stale-byte drains are bounded in time: NanoVNA V2 done with F2, Modbus open.
 - [ ] **M** VXI-11 and USBTMC multi-round reads get one overall deadline and require progress.
-- [ ] **M** The text-instead-of-block path is bounded (300 MiB was buffered in the repro).
+- [x] **M** The text-instead-of-block path is bounded (300 MiB was buffered in the repro). Done with F2.
 - [ ] **M** Quantity exponent overflow (`1e2147483647k`) is rejected.
 - [ ] **M** Waveform memory: block size capped per capability; no 8x expansion of large records.
 - [ ] **L** Every write, and the HiSLIP connect, is under a timeout; disconnect aborts in-flight I/O.

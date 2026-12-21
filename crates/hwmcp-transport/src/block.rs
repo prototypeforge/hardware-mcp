@@ -3,7 +3,7 @@
 //! Instruments use it for waveforms, screenshots and other binary responses.
 
 use hwmcp_core::{Error, Result};
-use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt};
+use tokio::io::{AsyncBufRead, AsyncReadExt};
 
 /// Largest block accepted, to bound memory if a header is corrupt.
 pub const MAX_BLOCK: usize = 64 << 20;
@@ -72,6 +72,9 @@ pub fn parse(message: &[u8]) -> Result<Vec<u8>> {
         })
 }
 
+/// How much of a text response is read where a block was expected.
+const NOT_A_BLOCK_PREVIEW: usize = 256;
+
 /// Read one block from a byte stream (TCP, serial), consuming exactly the block.
 /// The message terminator that follows is left for the caller.
 pub async fn read_from<R: AsyncBufRead + Unpin>(reader: &mut R) -> Result<Vec<u8>> {
@@ -86,8 +89,16 @@ pub async fn read_from<R: AsyncBufRead + Unpin>(reader: &mut R) -> Result<Vec<u8
     if first != b'#' {
         // A text response where a block was expected. Consume the rest of the
         // line so the stream stays aligned with the next response.
+        // Only its start is kept, for the message: a peer that never ends the line
+        // must not be able to fill memory. What is left unread is discarded when the
+        // caller brings the stream back in step.
         let mut line = vec![first];
-        reader.read_until(b'\n', &mut line).await.map_err(io)?;
+        while line.len() < NOT_A_BLOCK_PREVIEW {
+            match reader.read_u8().await.map_err(io)? {
+                b'\n' => break,
+                byte => line.push(byte),
+            }
+        }
         while matches!(line.last(), Some(b'\n' | b'\r')) {
             line.pop();
         }

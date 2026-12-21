@@ -9,9 +9,17 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Stop draining after this many entries so a misbehaving device cannot loop us forever.
 const MAX_ERROR_QUEUE: usize = 32;
 
+/// How many stale lines to read past while looking for the sentinel's answer.
+const MAX_STALE_REPLIES: usize = 16;
+
 pub struct ScpiClient {
     transport: Box<dyn Transport>,
     timeout: Duration,
+    /// A read failed on a transport that cannot tell replies apart: the answer
+    /// may still arrive, and would be taken for the answer to the next query.
+    out_of_step: bool,
+    /// The instrument's `*IDN?` response, the one reply known in advance.
+    idn: Option<String>,
 }
 
 impl ScpiClient {
@@ -19,6 +27,8 @@ impl ScpiClient {
         Self {
             transport,
             timeout: DEFAULT_TIMEOUT,
+            out_of_step: false,
+            idn: None,
         }
     }
 
@@ -34,9 +44,68 @@ impl ScpiClient {
 
     /// Send a command that produces no response.
     pub async fn write(&mut self, command: &str) -> Result<()> {
-        self.transport
-            .write_message(check_command(command)?.as_bytes())
-            .await
+        let command = check_command(command)?;
+        // Input waiting before anything is asked answers an earlier request, or nobody.
+        if !self.out_of_step && self.transport.has_unread_input().await {
+            self.out_of_step = true;
+        }
+        self.regain_step().await?;
+        self.transport.write_message(command.as_bytes()).await
+    }
+
+    /// Whether a failed read has left replies and requests possibly out of step.
+    pub fn is_out_of_step(&self) -> bool {
+        self.out_of_step
+    }
+
+    /// Note the outcome of a read: a failed one may be answered later.
+    fn after_read<T>(&mut self, result: Result<T>) -> Result<T> {
+        if result.is_err() && self.transport.unframed() {
+            self.out_of_step = true;
+        }
+        result
+    }
+
+    /// Before sending anything after a failed read, make sure the next reply
+    /// read will be the answer to the next query: discard what has arrived,
+    /// then ask for the one reply known in advance and read until it comes.
+    /// Nothing else is sent until that has worked.
+    async fn regain_step(&mut self) -> Result<()> {
+        if !self.out_of_step {
+            return Ok(());
+        }
+        self.transport.discard_input().await?;
+        if let Some(idn) = self.idn.clone() {
+            self.transport.write_message(b"*IDN?").await?;
+            let mut stale = 0;
+            loop {
+                let line = match self.transport.read_message(self.timeout).await {
+                    Ok(line) => line,
+                    Err(Error::Timeout(_)) => {
+                        return Err(Error::Protocol(format!(
+                            "the instrument has not answered since an earlier query timed out \
+                             (waited another {} ms); it may still be busy with that query. \
+                             Nothing further was sent. Try again later, or reconnect",
+                            self.timeout.as_millis()
+                        )))
+                    }
+                    Err(other) => return Err(other),
+                };
+                if String::from_utf8_lossy(&line).trim() == idn {
+                    break;
+                }
+                stale += 1;
+                if stale > MAX_STALE_REPLIES {
+                    return Err(Error::Protocol(
+                        "the instrument's replies no longer match what is asked; reconnect".into(),
+                    ));
+                }
+            }
+            // An instrument that answered the earlier query twice over has more in flight.
+            self.transport.discard_input().await?;
+        }
+        self.out_of_step = false;
+        Ok(())
     }
 
     /// Send a query and return its response as text.
@@ -47,7 +116,8 @@ impl ScpiClient {
     /// Like [`query`](Self::query), for operations that take longer than an ordinary reply.
     pub async fn query_within(&mut self, command: &str, timeout: Duration) -> Result<String> {
         self.write(command).await?;
-        let bytes = self.transport.read_message(timeout).await?;
+        let read = self.transport.read_message(timeout).await;
+        let bytes = self.after_read(read)?;
         String::from_utf8(bytes)
             .map(|s| s.trim().to_string())
             .map_err(|_| Error::Protocol("response is not valid text".into()))
@@ -56,7 +126,8 @@ impl ScpiClient {
     /// Send a query whose response is a binary block; return the block's payload.
     pub async fn query_block(&mut self, command: &str, timeout: Duration) -> Result<Vec<u8>> {
         self.write(command).await?;
-        self.transport.read_block(timeout).await
+        let read = self.transport.read_block(timeout).await;
+        self.after_read(read)
     }
 
     pub async fn query_f64(&mut self, command: &str) -> Result<f64> {
@@ -65,7 +136,10 @@ impl ScpiClient {
     }
 
     pub async fn identify(&mut self) -> Result<Identity> {
-        Identity::parse_idn(&self.query("*IDN?").await?)
+        let response = self.query("*IDN?").await?;
+        let identity = Identity::parse_idn(&response)?;
+        self.idn = Some(response);
+        Ok(identity)
     }
 
     /// Read the error queue until it reports "no error".
@@ -103,7 +177,12 @@ pub fn is_query(command: &str) -> bool {
 
 /// Parse an SCPI numeric response (NR1/NR2/NR3), tolerating a trailing unit suffix.
 pub fn parse_f64(response: &str) -> Result<f64> {
-    let first = response.split(',').next().unwrap_or("").trim();
+    let (first, rest) = response.split_once(',').unwrap_or((response, ""));
+    // `0,"No error"` is an error queue entry, not a reading of zero.
+    if rest.trim_start().starts_with('"') {
+        return Err(Error::Protocol(format!("expected a number, got {response:?}")));
+    }
+    let first = first.trim();
     let numeric: String = first
         .char_indices()
         .take_while(|&(i, c)| {
