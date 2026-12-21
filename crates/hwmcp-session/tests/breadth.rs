@@ -900,8 +900,12 @@ async fn bp5_scans_and_reads_the_simulated_vl53l0x() {
         .invoke("bp", "i2c.begin", &args(json!({"speed": 100})))
         .await
         .unwrap();
-    // Unpowered, the sensor does not answer.
-    assert_eq!(text(manager.invoke("bp", "i2c.scan", &empty).await), "[]");
+    // Unpowered, nothing pulls the lines up: an error, not a bus full of devices.
+    let unpowered = manager.invoke("bp", "i2c.scan", &empty).await;
+    assert!(
+        matches!(&unpowered, Err(Error::Instrument(e)) if e[0].message.contains("the supply is off")),
+        "{unpowered:?}"
+    );
     manager.invoke("bp", "power.enable", &empty).await.unwrap();
     assert_eq!(text(manager.invoke("bp", "i2c.scan", &empty).await), "[41]");
     let id: Value = serde_json::from_str(&text(
@@ -961,6 +965,54 @@ async fn bp5_scans_and_reads_the_simulated_vl53l0x() {
     assert_eq!(status["mode"], "HiZ");
     assert_eq!(status["power"]["enabled"], false);
     assert_eq!(status["pins"]["pullups"], false);
+}
+
+#[tokio::test]
+async fn bp5_offers_its_supply_and_pins_to_the_virtual_bench() {
+    let manager = manager();
+    manager.connect("sim://bp5", Some("bp")).await.unwrap();
+    let offered: Vec<String> = manager
+        .dashboard("bp")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|v| v.id)
+        .collect();
+    let mut expected: Vec<String> = [
+        "measure:voltage_dc",
+        "measure:current_dc",
+        "command:power.enabled",
+    ]
+    .map(String::from)
+    .to_vec();
+    expected.extend((0..8).map(|n| format!("command:pins.io{n}_voltage")));
+    assert_eq!(offered, expected);
+    let watch = |id: &'static str| {
+        let manager = &manager;
+        async move { manager.watch("bp", id, None).await.unwrap() }
+    };
+    assert_eq!(watch("command:power.enabled").await.value, json!(false));
+    for (command, arguments) in [
+        ("power.set", json!({"voltage": 1.8, "current": 0.02})),
+        ("pins.output", json!({"pin": 2, "high": true})),
+        ("pins.output", json!({"pin": 3, "high": false})),
+    ] {
+        manager.invoke("bp", command, &args(arguments)).await.unwrap();
+    }
+    assert_eq!(watch("command:power.enabled").await.value, json!(true));
+    for (id, value, unit) in [
+        ("measure:voltage_dc", 1.8, "V"),
+        ("measure:current_dc", 0.005, "A"),
+        ("command:pins.io2_voltage", 1.8, "V"),
+        ("command:pins.io3_voltage", 0.0, "V"),
+    ] {
+        let seen = watch(id).await;
+        assert_eq!(
+            (seen.value.as_f64(), seen.unit.as_str()),
+            (Some(value), unit),
+            "{id}"
+        );
+    }
 }
 
 #[tokio::test]

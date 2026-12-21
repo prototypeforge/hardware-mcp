@@ -47,6 +47,8 @@ pub const LAST_PIN: u8 = 7;
 /// IO0 and IO1, which carry SDA and SCL in I2C mode.
 const I2C_PINS: u64 = 0b11;
 const NOT_I2C: &str = "the Bus Pirate is not in I2C mode; call i2c.begin first";
+/// Lowest level, in mV, an idle I2C line can have when the supply is off or very low.
+const LINE_FLOOR_MV: u64 = 200;
 /// Status polls before a VL53L0X step is given up, about 5 ms apart.
 const POLLS: usize = 100;
 
@@ -59,19 +61,51 @@ pub enum Command {
     Protocol,
     Pins,
     Power,
+    /// Measured voltage and current at VOUT, and whether the supply is on.
+    SupplyVolts,
+    SupplyAmps,
+    SupplyOn,
+    /// Measured voltage of one pin.
+    PinVolts {
+        pin: u8,
+    },
     PowerEnable,
-    PowerSet { mv: u32, ma: u16 },
+    PowerSet {
+        mv: u32,
+        ma: u16,
+    },
     PowerOff,
     Pullups(bool),
-    PinOutput { pin: u8, high: bool },
-    PinInput { pin: u8 },
-    I2cBegin { khz: u32 },
+    PinOutput {
+        pin: u8,
+        high: bool,
+    },
+    PinInput {
+        pin: u8,
+    },
+    I2cBegin {
+        khz: u32,
+    },
     Safe,
     Scan,
-    Read { address: u8, register: u8, count: u16 },
-    Write { address: u8, data: Vec<u8> },
-    Transfer { address: u8, data: Vec<u8>, count: u16 },
-    Receive { address: u8, count: u16 },
+    Read {
+        address: u8,
+        register: u8,
+        count: u16,
+    },
+    Write {
+        address: u8,
+        data: Vec<u8>,
+    },
+    Transfer {
+        address: u8,
+        data: Vec<u8>,
+        count: u16,
+    },
+    Receive {
+        address: u8,
+        count: u16,
+    },
     RangingStart,
     RangingDistance,
     RangingStop,
@@ -108,6 +142,10 @@ impl Command {
             ["PROTOCOL?"] => Self::Protocol,
             ["PINS?"] => Self::Pins,
             ["POWER?"] => Self::Power,
+            ["PSU:VOLT?"] => Self::SupplyVolts,
+            ["PSU:CURR?"] => Self::SupplyAmps,
+            ["PSU:STAT?"] => Self::SupplyOn,
+            ["PIN:VOLT?", n] => Self::PinVolts { pin: pin(n)? },
             ["PSU:3V3"] => Self::PowerEnable,
             ["PSU:SET", volts, amps] => Self::PowerSet {
                 mv: thousandths(volts, PSU_MV_RANGE, "voltage in mV")?,
@@ -615,8 +653,31 @@ impl Facade {
         self.data(&[], 0, false, true).await
     }
 
-    async fn in_i2c_mode(&mut self) -> Result<bool> {
-        Ok(is_mode(&self.status().await?, "I2C"))
+    /// Whether the bus can be used: I2C mode, and both lines idle high. A line that
+    /// stays low reads as an acknowledgement and as zeros, so without this check a
+    /// bus with nothing powered on it seems to have a device at every address.
+    async fn bus_is_ready(&mut self) -> Result<bool> {
+        let mut status = self.status().await?;
+        if !is_mode(&status, "I2C") {
+            self.refuse(-221, format!("Settings conflict; {NOT_I2C}"));
+            return Ok(false);
+        }
+        if low_lines(&status).is_some() {
+            // The lines may still be rising after the supply or the pull-ups came on.
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            status = self.status().await?;
+        }
+        if let Some(why) = low_lines(&status) {
+            self.refuse(-240, format!("Hardware error; {why}"));
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
+    /// A reading the status gives in thousandths, as volts or amps.
+    async fn reading(&mut self, group: &str, name: &str) -> Result<Option<String>> {
+        let status = self.status().await?;
+        Ok(status[group][name].as_u64().map(units))
     }
 
     /// Whether the current mode leaves the pin alone. Refuses the command if not.
@@ -649,6 +710,18 @@ impl Facade {
             Command::Protocol => Some(self.status().await?["protocol"].to_string()),
             Command::Pins => Some(self.status().await?["pins"].to_string()),
             Command::Power => Some(self.status().await?["power"].to_string()),
+            Command::SupplyVolts => self.reading("power", "measured_mv").await?,
+            Command::SupplyAmps => self.reading("power", "measured_ma").await?,
+            Command::SupplyOn => {
+                let on = self.status().await?["power"]["enabled"] == true;
+                Some(if on { "ON" } else { "OFF" }.to_owned())
+            }
+            Command::PinVolts { pin } => {
+                let mv = self.status().await?["pins"]["adc_mv"][usize::from(pin)].as_u64();
+                Some(units(mv.ok_or_else(|| {
+                    Error::Protocol(format!("the status has no reading for IO{pin}"))
+                })?))
+            }
             Command::PowerEnable => {
                 self.configure(Change::PowerOn {
                     mv: PSU_MV,
@@ -730,8 +803,7 @@ impl Facade {
     }
 
     async fn scan(&mut self) -> Result<Option<String>> {
-        if !self.in_i2c_mode().await? {
-            self.refuse(-221, format!("Settings conflict; {NOT_I2C}"));
+        if !self.bus_is_ready().await? {
             return Ok(None);
         }
         let mut found = Vec::new();
@@ -754,8 +826,7 @@ impl Facade {
     /// START, the read address and `count` bytes; STOP. With nothing to write the
     /// read address comes first. `None` if the device refused.
     async fn transfer(&mut self, address: u8, write: &[u8], count: u16) -> Result<Option<Vec<u8>>> {
-        if !self.in_i2c_mode().await? {
-            self.refuse(-221, format!("Settings conflict; {NOT_I2C}"));
+        if !self.bus_is_ready().await? {
             return Ok(None);
         }
         let mut bytes = vec![address << 1];
@@ -788,8 +859,7 @@ impl Facade {
     /// Run one VL53L0X step. A refused transfer aborts the step, releases the
     /// bus and is reported like an instrument error; the link stays open.
     async fn sensor(&mut self, command: Command) -> Result<Option<String>> {
-        if !self.in_i2c_mode().await? {
-            self.refuse(-221, format!("Settings conflict; {NOT_I2C}"));
+        if !self.bus_is_ready().await? {
             return Ok(None);
         }
         let outcome = match command {
@@ -988,6 +1058,33 @@ fn is_mode(status: &Value, mode: &str) -> bool {
         .is_some_and(|m| m.eq_ignore_ascii_case(mode))
 }
 
+/// Thousandths as a decimal number: 3395 is `3.395`.
+fn units(thousandths: u64) -> String {
+    format!("{}.{:03}", thousandths / 1000, thousandths % 1000)
+}
+
+/// Why the I2C lines cannot be used, if SDA or SCL is low while the bus is idle.
+/// `None` also when the board reports no pin voltages.
+fn low_lines(status: &Value) -> Option<String> {
+    let mv = |pin: usize| status["pins"]["adc_mv"][pin].as_u64();
+    let (sda, scl) = (mv(0)?, mv(1)?);
+    let power = &status["power"];
+    let vout = power["measured_mv"].as_u64().unwrap_or(0);
+    // An I2C input is low below 30 % of its supply.
+    let limit = (vout * 3 / 10).max(LINE_FLOOR_MV);
+    if sda >= limit && scl >= limit {
+        return None;
+    }
+    let advice = if power["enabled"] == true {
+        "check the target's power, wiring and pull-ups (pullups.set), or switch the supply off and on"
+    } else {
+        "the supply is off: switch it on with power.set, or power the target"
+    };
+    Some(format!(
+        "I2C lines low: SDA {sda} mV, SCL {scl} mV, VOUT {vout} mV; {advice}"
+    ))
+}
+
 fn hex(data: &[u8]) -> String {
     data.iter().map(|b| format!("{b:02X}")).collect()
 }
@@ -1093,14 +1190,24 @@ mod tests {
     }
 
     fn status_reply(mode: &str) -> Vec<u8> {
+        board_reply(mode, false, 0, None)
+    }
+
+    /// A status with the supply and, if given, the voltages of the pins.
+    fn board_reply(mode: &str, on: bool, vout: u32, pins: Option<[u32; 8]>) -> Vec<u8> {
         let mut b = FlatBufferBuilder::new();
         let mode = b.create_string(mode);
+        let adc_mv = pins.map(|mv| b.create_vector(&mv));
         let s = StatusResponse::create(
             &mut b,
             &StatusResponseArgs {
                 version_flatbuffers_major: 2,
                 version_hardware_major: 5,
                 mode_current: Some(mode),
+                psu_enabled: on,
+                psu_measured_mv: vout,
+                psu_measured_ma: 2,
+                adc_mv,
                 ..Default::default()
             },
         );
@@ -1702,6 +1809,92 @@ mod tests {
         f.write_message(b"TOF:START").await.unwrap();
         assert!(errors(&mut f).await.contains("not a VL53L0X"));
         drop(f);
+        device.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_bus_held_low_is_refused_before_any_traffic() {
+        // SDA, SCL, supply on, VOUT, and what the error must say; "" when the bus may be used.
+        let cases = [
+            (46, 64, true, 3395, "pullups.set"),
+            (46, 3350, true, 3395, "SDA 46 mV"),
+            (3350, 900, true, 3395, "SCL 900 mV"),
+            (40, 43, false, 41, "the supply is off"),
+            (3350, 3348, true, 3395, ""),
+            (780, 790, true, 800, ""),
+            // Pull-ups fed by the target itself.
+            (3300, 3300, false, 41, ""),
+        ];
+        for (sda, scl, on, vout, says) in cases {
+            for command in ["I2C:SCAN?", "I2C:WRITE 41 00", "I2C:READ? 41 0 1", "TOF:START"] {
+                let (host, mut peer) = duplex(512);
+                let status = board_reply("I2C", on, vout, Some([sda, scl, 0, 0, 0, 0, 0, 0]));
+                let device = tokio::spawn(async move {
+                    // Connect and the check; a low line is looked at twice.
+                    for _ in 0..if says.is_empty() { 2 } else { 3 } {
+                        expect_status(&mut peer).await;
+                        peer.write_all(&status).await.unwrap();
+                    }
+                    peer.read(&mut [0]).await.unwrap()
+                });
+                let mut f = Facade::connect(Box::new(host) as BoxStream, QUICK).await.unwrap();
+                if says.is_empty() {
+                    // The test's board hangs up on the first transfer.
+                    let _ = f.write_message(command.as_bytes()).await;
+                    assert!(device.await.unwrap() > 0, "{command}: nothing was sent");
+                    continue;
+                }
+                f.write_message(command.as_bytes()).await.unwrap();
+                let error = errors(&mut f).await;
+                assert!(error.starts_with("-240,") && error.contains(says), "{error}");
+                // Longer messages are cut short on their way to the client.
+                assert!(error.len() < 200, "{} characters: {error}", error.len());
+                drop(f);
+                assert_eq!(device.await.unwrap(), 0, "{command}: bus traffic");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_line_that_is_still_rising_is_given_time() {
+        let (host, mut peer) = duplex(512);
+        let device = tokio::spawn(async move {
+            for mv in [40, 40, 3350] {
+                expect_status(&mut peer).await;
+                let status = board_reply("I2C", true, 3395, Some([mv; 8]));
+                peer.write_all(&status).await.unwrap();
+            }
+            next_request(&mut peer).await;
+            peer.write_all(&data_reply(&[0xAA], None)).await.unwrap();
+        });
+        let mut f = Facade::connect(Box::new(host) as BoxStream, QUICK).await.unwrap();
+        f.write_message(b"I2C:RECEIVE? 41 1").await.unwrap();
+        assert!(f.read_message(QUICK).await.is_ok());
+        device.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn single_readings_are_plain_numbers_in_base_units() {
+        let (host, mut peer) = duplex(512);
+        let device = tokio::spawn(async move {
+            for _ in 0..6 {
+                expect_status(&mut peer).await;
+                let status = board_reply("HiZ", true, 3395, Some([46, 0, 3391, 0, 0, 0, 0, 5109]));
+                peer.write_all(&status).await.unwrap();
+            }
+        });
+        let mut f = Facade::connect(Box::new(host) as BoxStream, QUICK).await.unwrap();
+        for (query, answer) in [
+            ("PSU:VOLT?", "3.395"),
+            ("PSU:CURR?", "0.002"),
+            ("PSU:STAT?", "ON"),
+            ("PIN:VOLT? 0", "0.046"),
+            ("PIN:VOLT? 7", "5.109"),
+        ] {
+            f.write_message(query.as_bytes()).await.unwrap();
+            assert_eq!(f.read_message(QUICK).await.unwrap(), answer.as_bytes(), "{query}");
+        }
+        assert!(Command::parse("PIN:VOLT? 8").is_err());
         device.await.unwrap();
     }
 

@@ -104,14 +104,19 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
   written instead of being substituted again.
 - **Bus Pirate 5:** `ranging.start` checks that the device at 0x29 is a VL53L0X before it writes
   anything to it, and writing a request to the port is under the same deadline as its reply.
+- **Bus Pirate 5:** with SDA or SCL low, for example because the target has no power, `i2c.scan`
+  listed every address, reads returned zeros and writes seemed to succeed. I2C commands now report
+  the voltages of both lines instead, and send nothing.
 
 ### Added
 
 - **Bus Pirate 5: general commands for any target**: supply from 0.8 to 5 V with
   a limit of 1 to 500 mA (`power.set`, `power.off`), single IO pins (`pins.output`, `pins.input`) and
   I2C transfers of any bytes with any device (`i2c.write`, `i2c.transfer`, `i2c.receive`), up to
-  512 bytes and 1000 kHz. Run on a REV10 board at 3.3 V and 400 kHz; other voltages, `power.off` and
-  long transfers on the simulator only.
+  512 bytes and 1000 kHz. Run on a REV10 board at 1.8 to 5 V without a load and at 400 kHz; long
+  transfers on the simulator only.
+- **Bus Pirate 5 on the virtual bench**: supply voltage and current, whether the supply is on, and
+  the voltage of each IO pin. The same values can be read one at a time with `measure` and `invoke`.
 - Driver descriptors: argument type `bytes`, given in hex.
 
 ### Changed
