@@ -5,7 +5,7 @@
 //! [`vl53l0x`], always to address 0x29.
 use std::collections::VecDeque;
 use std::ops::RangeInclusive;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use bpio2::{
@@ -15,7 +15,7 @@ use bpio2::{
 };
 use flatbuffers::{FlatBufferBuilder, UnionWIPOffset, WIPOffset};
 use hwmcp_core::{Error, Result};
-use hwmcp_transport::{BoxStream, Transport};
+use hwmcp_transport::{BlockingPort, BoxStream, Transport};
 use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::timeout;
@@ -319,6 +319,20 @@ fn transport(e: std::io::Error) -> Error {
     Error::Transport(e.to_string())
 }
 
+/// The decoded reply once its delimiter is among the last `new` bytes received.
+fn complete(received: &[u8], new: usize) -> Result<Option<Vec<u8>>> {
+    let seen = received.len() - new;
+    let Some(end) = received[seen..].iter().position(|&b| b == 0) else {
+        return Ok(None);
+    };
+    if end + 1 != new {
+        return Err(Error::Protocol("unsolicited bytes after BPIO2 reply".into()));
+    }
+    cobs::decode_vec(&received[..seen + end])
+        .map(Some)
+        .map_err(|_| Error::Protocol("invalid BPIO2 COBS frame".into()))
+}
+
 /// Send one request and return the COBS-decoded reply.
 async fn exchange(stream: &mut BoxStream, request: &[u8]) -> Result<Vec<u8>> {
     let mut frame = [0u8; LIMIT];
@@ -334,20 +348,90 @@ async fn exchange(stream: &mut BoxStream, request: &[u8]) -> Result<Vec<u8>> {
         if n == 0 {
             return Err(Error::Transport("BPIO2 disconnected".into()));
         }
-        if let Some(end) = frame[used..used + n].iter().position(|&b| b == 0) {
-            if end + 1 != n {
-                return Err(Error::Protocol("unsolicited bytes after BPIO2 reply".into()));
-            }
-            return cobs::decode_vec(&frame[..used + end])
-                .map_err(|_| Error::Protocol("invalid BPIO2 COBS frame".into()));
-        }
         used += n;
+        if let Some(reply) = complete(&frame[..used], n)? {
+            return Ok(reply);
+        }
     }
     Err(Error::Protocol("oversized BPIO2 frame".into()))
 }
 
+/// `exchange` over a blocking port, within `patience` for the whole exchange.
+fn exchange_blocking(port: &mut dyn BlockingPort, request: &[u8], patience: Duration) -> Result<Vec<u8>> {
+    let expired = || Error::Timeout(patience.as_millis() as u64);
+    let failed = |e: std::io::Error| match e.kind() {
+        std::io::ErrorKind::TimedOut => expired(),
+        _ => transport(e),
+    };
+    let deadline = Instant::now() + patience;
+    // No transaction IDs. Never consume queued bytes as a new answer.
+    if port.queued().map_err(transport)? > 0 {
+        return Err(Error::Protocol("unsolicited BPIO2 input".into()));
+    }
+    port.set_patience(patience).map_err(transport)?;
+    port.write_all(request).map_err(failed)?;
+    let mut frame = [0u8; LIMIT];
+    let mut used = 0;
+    while used < LIMIT {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(expired());
+        }
+        port.set_patience(left).map_err(transport)?;
+        let n = port.read(&mut frame[used..]).map_err(failed)?;
+        if n == 0 {
+            return Err(Error::Transport("BPIO2 disconnected".into()));
+        }
+        used += n;
+        if let Some(reply) = complete(&frame[..used], n)? {
+            return Ok(reply);
+        }
+    }
+    Err(Error::Protocol("oversized BPIO2 frame".into()))
+}
+
+/// How the board is reached.
+pub enum Link {
+    Stream(BoxStream),
+    Port(Box<dyn BlockingPort>),
+}
+
+impl From<BoxStream> for Link {
+    fn from(stream: BoxStream) -> Self {
+        Self::Stream(stream)
+    }
+}
+
+impl From<Box<dyn BlockingPort>> for Link {
+    fn from(port: Box<dyn BlockingPort>) -> Self {
+        Self::Port(port)
+    }
+}
+
+impl Link {
+    /// Takes the link and returns it only after a complete reply.
+    async fn exchange(self, request: Vec<u8>, patience: Duration) -> Result<(Self, Vec<u8>)> {
+        match self {
+            Self::Stream(mut stream) => {
+                let bytes = timeout(patience, exchange(&mut stream, &request))
+                    .await
+                    .map_err(|_| Error::Timeout(patience.as_millis() as u64))??;
+                Ok((Self::Stream(stream), bytes))
+            }
+            // If the caller is cancelled, the task still ends within `patience`
+            // and closes the port.
+            Self::Port(mut port) => tokio::task::spawn_blocking(move || {
+                let bytes = exchange_blocking(port.as_mut(), &request, patience)?;
+                Ok((Self::Port(port), bytes))
+            })
+            .await
+            .map_err(|e| Error::Transport(format!("BPIO2 port task failed: {e}")))?,
+        }
+    }
+}
+
 pub struct Facade {
-    stream: Option<BoxStream>,
+    link: Option<Link>,
     patience: Duration,
     identity: Value,
     responses: VecDeque<String>,
@@ -355,9 +439,9 @@ pub struct Facade {
 }
 
 impl Facade {
-    pub async fn connect(stream: BoxStream, patience: Duration) -> Result<Self> {
+    pub async fn connect(link: impl Into<Link>, patience: Duration) -> Result<Self> {
         let mut f = Self {
-            stream: Some(stream),
+            link: Some(link.into()),
             patience,
             identity: Value::Null,
             responses: VecDeque::new(),
@@ -370,15 +454,13 @@ impl Facade {
     /// One request and its reply. Drop the link on cancellation, timeout or
     /// malformed input: a late reply cannot be told apart from the next answer.
     async fn transact<T>(&mut self, request: Vec<u8>, decode: impl FnOnce(&[u8]) -> Result<T>) -> Result<T> {
-        let mut stream = self
-            .stream
+        let link = self
+            .link
             .take()
             .ok_or_else(|| Error::Transport("reconnect BPIO2 after a failed exchange".into()))?;
-        let bytes = timeout(self.patience, exchange(&mut stream, &request))
-            .await
-            .map_err(|_| Error::Timeout(self.patience.as_millis() as u64))??;
+        let (link, bytes) = link.exchange(request, self.patience).await?;
         let value = decode(&bytes)?;
-        self.stream = Some(stream);
+        self.link = Some(link);
         Ok(value)
     }
 
@@ -1014,7 +1096,7 @@ mod tests {
             }
             assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
         });
-        let mut f = Facade::connect(Box::new(host), QUICK).await.unwrap();
+        let mut f = Facade::connect(Box::new(host) as BoxStream, QUICK).await.unwrap();
         for bad in [
             "CONFIG",
             "DATA?",
@@ -1053,24 +1135,107 @@ mod tests {
                 expect_status(&mut peer).await;
                 peer.write_all(&bad).await.unwrap();
             });
-            let err = Facade::connect(Box::new(host), QUICK).await.err().unwrap();
+            let err = Facade::connect(Box::new(host) as BoxStream, QUICK)
+                .await
+                .err()
+                .unwrap();
             assert!(matches!(err, Error::Protocol(_) | Error::Unsupported(_)), "{err}");
             device.await.unwrap();
         }
+    }
+
+    /// Hands out one chunk per read. An empty queue is an expired read.
+    #[derive(Default)]
+    struct ScriptedPort {
+        queued: usize,
+        chunks: VecDeque<Vec<u8>>,
+        written: std::sync::Arc<std::sync::Mutex<Vec<u8>>>,
+    }
+
+    impl std::io::Read for ScriptedPort {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            let chunk = self.chunks.pop_front().ok_or(std::io::ErrorKind::TimedOut)?;
+            buffer[..chunk.len()].copy_from_slice(&chunk);
+            Ok(chunk.len())
+        }
+    }
+
+    impl std::io::Write for ScriptedPort {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.written.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl BlockingPort for ScriptedPort {
+        fn queued(&mut self) -> std::io::Result<usize> {
+            Ok(self.queued)
+        }
+        fn set_patience(&mut self, patience: Duration) -> std::io::Result<()> {
+            assert!(!patience.is_zero());
+            Ok(())
+        }
+    }
+
+    fn scripted(chunks: &[&[u8]]) -> ScriptedPort {
+        ScriptedPort {
+            chunks: chunks.iter().map(|c| c.to_vec()).collect(),
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_blocking_port_reads_a_split_reply_and_fails_closed() {
+        let ok = reply("ok");
+        let (head, tail) = ok.split_at(7);
+        let port = scripted(&[head, tail]);
+        let written = port.written.clone();
+        let mut f = Facade::connect(Box::new(port) as Box<dyn BlockingPort>, QUICK)
+            .await
+            .unwrap();
+        assert_eq!(*written.lock().unwrap(), status_request());
+        // No second reply: the read expires and the link is gone.
+        assert!(matches!(f.status().await, Err(Error::Timeout(_))));
+        assert!(matches!(f.status().await, Err(Error::Transport(_))));
+
+        // A reply followed by more bytes is refused.
+        let mut long = ok.clone();
+        long.push(1);
+        // So is an empty read, which means the board is gone.
+        for port in [scripted(&[&long]), scripted(&[head, &[]])] {
+            let link = Box::new(port) as Box<dyn BlockingPort>;
+            assert!(Facade::connect(link, QUICK).await.is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_blocking_port_with_queued_bytes_is_refused_before_writing() {
+        let mut port = scripted(&[&reply("ok")]);
+        port.queued = 1;
+        let written = port.written.clone();
+        let link = Box::new(port) as Box<dyn BlockingPort>;
+        assert!(matches!(
+            Facade::connect(link, QUICK).await,
+            Err(Error::Protocol(_))
+        ));
+        assert!(written.lock().unwrap().is_empty());
     }
 
     #[tokio::test]
     async fn unsolicited_and_disconnected_endpoints_fail_closed() {
         let (host, mut peer) = duplex(512);
         peer.write_all(&reply("ok")).await.unwrap();
-        assert!(Facade::connect(Box::new(host), QUICK).await.is_err());
+        assert!(Facade::connect(Box::new(host) as BoxStream, QUICK).await.is_err());
         assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
         let (host, mut peer) = duplex(512);
         let device = tokio::spawn(async move {
             expect_status(&mut peer).await;
         });
         assert!(matches!(
-            Facade::connect(Box::new(host), QUICK).await,
+            Facade::connect(Box::new(host) as BoxStream, QUICK).await,
             Err(Error::Transport(_))
         ));
         device.await.unwrap();
@@ -1085,7 +1250,7 @@ mod tests {
             expect_status(&mut peer).await;
             peer
         });
-        let mut f = Facade::connect(Box::new(host), QUICK).await.unwrap();
+        let mut f = Facade::connect(Box::new(host) as BoxStream, QUICK).await.unwrap();
         f.patience = Duration::from_millis(100);
         assert!(matches!(f.write_message(b"PINS?").await, Err(Error::Timeout(_))));
         let mut peer = device.await.unwrap();
@@ -1119,7 +1284,7 @@ mod tests {
             peer.write_all(&status_reply("HiZ")).await.unwrap();
             assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
         });
-        let mut f = Facade::connect(Box::new(host), QUICK).await.unwrap();
+        let mut f = Facade::connect(Box::new(host) as BoxStream, QUICK).await.unwrap();
         f.write_message(b"PSU:3V3").await.unwrap();
         assert!(errors(&mut f).await.starts_with("-200,"));
         assert_eq!(errors(&mut f).await, "0,\"No error\"");
@@ -1161,7 +1326,7 @@ mod tests {
             peer.write_all(&data_reply(&[0xEE], None)).await.unwrap();
             peer
         });
-        let mut f = Facade::connect(Box::new(host), QUICK).await.unwrap();
+        let mut f = Facade::connect(Box::new(host) as BoxStream, QUICK).await.unwrap();
         f.write_message(b"I2C:READ? 41 192 2").await.unwrap();
         assert!(f.read_message(QUICK).await.is_err());
         let error = errors(&mut f).await;
