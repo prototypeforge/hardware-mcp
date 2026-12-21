@@ -418,3 +418,14 @@ fn the_client_guide_in_the_repository_is_the_generated_one() {
     );
     assert!(generated.contains("# Connecting AI clients") && generated.contains("/path/to/hardware-mcp"));
 }
+
+#[test]
+fn discover_takes_a_number_of_seconds() {
+    for wait in ["nan", "inf", "NaN"] {
+        let output = run(&["discover", "--wait", wait]);
+        assert!(!output.status.success(), "{wait}");
+        let said = text(&output.stderr);
+        assert!(said.contains("number of seconds"), "{wait}: {said}");
+        assert!(!said.contains("panicked"), "{said}");
+    }
+}

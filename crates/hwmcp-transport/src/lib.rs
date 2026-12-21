@@ -19,7 +19,8 @@ pub mod vxi11;
 pub use blocking::{open_blocking_serial, BlockingPort};
 pub use hislip::HislipTransport;
 pub use stream::{
-    open_serial, open_tcp, BoxStream, ByteStream, SerialTransport, StreamTransport, TcpTransport,
+    open_serial, open_tcp, write_all_within, BoxStream, ByteStream, SerialTransport, StreamTransport,
+    TcpTransport, WRITE_TIMEOUT,
 };
 pub use vendor_usb::{VendorUsb, VendorUsbId};
 pub use vxi11::Vxi11Transport;
@@ -174,7 +175,13 @@ impl Address {
             if path.is_empty() {
                 return Err(bad("missing port or host"));
             }
-            Ok((path.to_string(), baud, unit))
+            // A baud rate means a serial port: only a device node or a COM port will do.
+            let path = if default_baud != 0 {
+                device_path(path).map_err(bad)?
+            } else {
+                path.to_string()
+            };
+            Ok((path, baud, unit))
         };
         match scheme.to_ascii_lowercase().as_str() {
             "tcp" => {
@@ -219,23 +226,11 @@ impl Address {
                 let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
                 Ok(Self::Shell { path, baud })
             }
-            "bpio2" => {
-                let unix = rest.starts_with("/dev/")
-                    && !rest.contains("//")
-                    && !rest.split('/').any(|p| matches!(p, "." | ".."))
-                    && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b"/_-.".contains(&b));
-                if unix {
-                    return Ok(Self::Bpio2 { path: rest.to_owned() });
-                }
-                let path = rest.to_ascii_uppercase();
-                let valid = path.strip_prefix("COM")
-                    .and_then(|s| s.parse::<u16>().ok())
-                    .is_some_and(|n| n > 0 && format!("COM{n}") == path);
-                if !valid {
-                    return Err(bad("expected an explicit binary endpoint such as COM7 or /dev/ttyACM1"));
-                }
-                Ok(Self::Bpio2 { path })
-            }
+            "bpio2" => Ok(Self::Bpio2 {
+                path: device_path(rest).map_err(|_| {
+                    bad("expected an explicit binary endpoint such as COM7 or /dev/ttyACM1")
+                })?,
+            }),
             "nanovna2" => {
                 let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
                 Ok(Self::NanovnaV2 { path, baud })
@@ -314,6 +309,67 @@ impl std::fmt::Display for Address {
             Self::Sim { model } => write!(f, "sim://{model}"),
         }
     }
+}
+
+/// A serial port as an address may name it: a device node under `/dev` or a
+/// Windows COM port. Anything else (a regular file, a path that climbs out of
+/// `/dev`) is refused before it is opened.
+fn device_path(path: &str) -> std::result::Result<String, &'static str> {
+    const WHY: &str = "a serial port is a device such as /dev/ttyACM0 or COM7";
+    if let Some(below) = path.strip_prefix("/dev/") {
+        let plain = below
+            .split('/')
+            .all(|part| !part.is_empty() && part != "." && part != "..");
+        let printable = path
+            .chars()
+            .all(|c| c.is_ascii_graphic() && !matches!(c, '?' | '#' | '\\'));
+        return if plain && printable {
+            Ok(path.to_owned())
+        } else {
+            Err(WHY)
+        };
+    }
+    let upper = path.to_ascii_uppercase();
+    let number = upper.strip_prefix("COM").and_then(|n| n.parse::<u16>().ok());
+    match number {
+        Some(n) if n > 0 && format!("COM{n}") == upper => Ok(upper),
+        _ => Err(WHY),
+    }
+}
+
+impl Address {
+    /// The host a network address names.
+    pub fn host(&self) -> Option<&str> {
+        match self {
+            Self::Tcp { host, .. }
+            | Self::Hislip { host, .. }
+            | Self::Vxi11 { host, .. }
+            | Self::ModbusTcp { host, .. } => Some(host),
+            _ => None,
+        }
+    }
+
+    /// The serial port a serial-style address names.
+    pub fn port_path(&self) -> Option<&str> {
+        match self {
+            Self::Serial { path, .. }
+            | Self::Modbus { path, .. }
+            | Self::Shell { path, .. }
+            | Self::NanovnaV2 { path, .. }
+            | Self::Bpio2 { path } => Some(path),
+            _ => None,
+        }
+    }
+}
+
+/// Serial ports that are USB adapters or USB instruments plugged into this computer.
+pub fn usb_serial_ports() -> Vec<String> {
+    tokio_serial::available_ports()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|port| matches!(port.port_type, tokio_serial::SerialPortType::UsbPort(_)))
+        .map(|port| port.port_name)
+        .collect()
 }
 
 #[cfg(test)]
@@ -491,6 +547,18 @@ mod tests {
             "usbtmc://xyz:04ce",
             "usbtmc://1ab1:04ce:01",
             "serial://?baud=9600",
+            "serial:///etc/passwd",
+            "serial://notes.txt",
+            "serial:///dev/../etc/passwd",
+            "serial:///dev/./ttyUSB0",
+            "serial:///dev//ttyUSB0",
+            "serial:///dev/",
+            "shell:///tmp/pipe",
+            "nanovna2://./ttyACM0",
+            "modbus:///home/user/file?unit=1",
+            "serial://COM0",
+            "serial://COM1x",
+            "serial:///dev/tty USB0",
             "serial:///dev/ttyUSB0?baud=fast",
             "serial:///dev/ttyUSB0?parity=even",
             "serial:///dev/ttyUSB0?unit=2",

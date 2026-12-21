@@ -12,6 +12,14 @@ use hwmcp_session::transcript::Transcript;
 use hwmcp_session::{replay, ActuatePolicy, Bound, Limit, Policy, RawPolicy, SessionManager};
 use serde_json::{json, Map, Value};
 
+/// The fake instruments in these tests listen on this computer.
+fn lab(mut policy: Policy) -> Policy {
+    policy
+        .connect
+        .extend(["127.0.0.1".to_string(), "localhost".to_string()]);
+    policy
+}
+
 fn args(value: Value) -> Map<String, Value> {
     value.as_object().unwrap().clone()
 }
@@ -21,7 +29,7 @@ fn open() -> Policy {
 }
 
 fn manager() -> SessionManager {
-    SessionManager::new(Registry::builtin().unwrap(), open())
+    SessionManager::new(Registry::builtin().unwrap(), lab(open()))
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -171,7 +179,7 @@ async fn modbus_exceptions_and_bad_messages_surface_as_instrument_errors() {
 #[tokio::test]
 async fn the_policy_guards_a_modbus_supply_like_any_other_device() {
     // Default policy: nothing that energizes.
-    let cautious = SessionManager::new(Registry::builtin().unwrap(), Policy::default());
+    let cautious = SessionManager::new(Registry::builtin().unwrap(), lab(Policy::default()));
     cautious.connect("sim://psu", Some("psu")).await.unwrap();
     let denied = cautious
         .invoke("psu", "output.enabled", &args(json!({ "state": true })))
@@ -194,7 +202,7 @@ async fn the_policy_guards_a_modbus_supply_like_any_other_device() {
             max: Some(Bound::Text("5.5V".into())),
         },
     );
-    let limited = SessionManager::new(Registry::builtin().unwrap(), policy);
+    let limited = SessionManager::new(Registry::builtin().unwrap(), lab(policy));
     limited.connect("sim://psu", Some("psu")).await.unwrap();
     limited
         .invoke("psu", "output.voltage", &args(json!({ "value": 5 })))
@@ -234,8 +242,8 @@ async fn modbus_tcp_reaches_the_same_supply_over_a_socket() {
     );
 
     // Nobody answers as unit 9: say so instead of blaming the driver library.
-    let quick =
-        SessionManager::new(Registry::builtin().unwrap(), open()).with_timeout(Duration::from_millis(150));
+    let quick = SessionManager::new(Registry::builtin().unwrap(), lab(open()))
+        .with_timeout(Duration::from_millis(150));
     let silent = quick
         .connect(&format!("modbus-tcp://127.0.0.1:{port}?unit=9"), None)
         .await
@@ -352,7 +360,7 @@ async fn only_network_analyzers_sweep() {
 async fn sessions_without_idn_are_recorded_and_replayed() {
     for (model, alias) in [("psu", "sim-psu"), ("vna", "sim-vna")] {
         let dir = scratch(model);
-        let manager = SessionManager::new(Registry::builtin().unwrap(), open()).with_recording(&dir);
+        let manager = SessionManager::new(Registry::builtin().unwrap(), lab(open())).with_recording(&dir);
         manager.connect(&format!("sim://{model}"), None).await.unwrap();
         if model == "psu" {
             manager
@@ -419,7 +427,7 @@ done
 async fn a_bridge_program_attaches_an_instrument_hardware_mcp_cannot_speak_to() {
     let dir = scratch("plugin");
     let plugins = BTreeMap::from([("oven".to_string(), bridge(&dir))]);
-    let manager = SessionManager::new(Registry::builtin().unwrap(), open())
+    let manager = SessionManager::new(Registry::builtin().unwrap(), lab(open()))
         .with_plugins(plugins)
         .unwrap();
     assert_eq!(manager.plugins(), ["oven"]);
@@ -450,7 +458,7 @@ async fn a_bridge_program_attaches_an_instrument_hardware_mcp_cannot_speak_to() 
 #[tokio::test]
 async fn plugin_definitions_are_checked() {
     let build = |name: &str, command: Vec<String>| {
-        SessionManager::new(Registry::builtin().unwrap(), open())
+        SessionManager::new(Registry::builtin().unwrap(), lab(open()))
             .with_plugins(BTreeMap::from([(name.to_string(), command)]))
     };
     assert!(build("bad name", vec!["true".into()]).is_err());
@@ -488,7 +496,7 @@ async fn a_modbus_device_gets_the_driver_that_recognizes_it_not_the_first_one_tr
         "acme.lookalike"
     );
 
-    let manager = SessionManager::new(registry, open());
+    let manager = SessionManager::new(registry, lab(open()));
     let info = manager.connect("sim://psu", None).await.unwrap();
     assert_eq!(info.driver, "sim.psu");
     assert_eq!(info.identity.model, "SIM-PSU");
@@ -503,7 +511,7 @@ async fn a_modbus_device_gets_the_driver_that_recognizes_it_not_the_first_one_tr
     strangers
         .add(hwmcp_driver::Driver::from_toml(&other, "test").unwrap())
         .unwrap();
-    let refused = SessionManager::new(strangers, open())
+    let refused = SessionManager::new(strangers, lab(open()))
         .connect("sim://psu", None)
         .await
         .unwrap_err();
@@ -579,7 +587,7 @@ async fn a_v2_family_analyzer_sweeps_over_its_binary_protocol() {
 #[tokio::test]
 async fn a_v2_session_is_recorded_and_replayed() {
     let dir = scratch("vna2");
-    let manager = SessionManager::new(Registry::builtin().unwrap(), open()).with_recording(&dir);
+    let manager = SessionManager::new(Registry::builtin().unwrap(), lab(open())).with_recording(&dir);
     let alias = manager.connect("sim://vna2", None).await.unwrap().alias;
     manager.sweep(&alias, 90e6, 110e6, Some(5)).await.unwrap();
     manager
@@ -723,7 +731,7 @@ async fn an_ubertooth_is_only_ever_sent_receive_only_requests() {
 #[tokio::test]
 async fn an_ubertooth_session_is_recorded_and_replayed() {
     let dir = scratch("ubertooth");
-    let manager = SessionManager::new(Registry::builtin().unwrap(), open()).with_recording(&dir);
+    let manager = SessionManager::new(Registry::builtin().unwrap(), lab(open())).with_recording(&dir);
     let alias = manager.connect("sim://ubertooth", None).await.unwrap().alias;
     manager.spectrum(&alias, 2.402e9, 2.48e9, Some(3)).await.unwrap();
     manager.invoke(&alias, "radio.stop", &Map::new()).await.unwrap();
@@ -959,7 +967,7 @@ async fn bp5_scans_and_reads_the_simulated_vl53l0x() {
 async fn bp5_bus_and_power_commands_need_the_actuate_policy() {
     let manager = SessionManager::new(
         Registry::builtin().unwrap(),
-        Policy::new(RawPolicy::All, ActuatePolicy::Deny),
+        lab(Policy::new(RawPolicy::All, ActuatePolicy::Deny)),
     );
     manager.connect("sim://bp5", Some("bp")).await.unwrap();
     let empty = Map::new();

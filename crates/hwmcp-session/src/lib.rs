@@ -33,6 +33,7 @@ pub mod events;
 mod place;
 mod plugin;
 mod policy;
+mod reach;
 pub mod transcript;
 
 pub use events::{Event, EventKind};
@@ -203,6 +204,9 @@ pub struct Snapshot {
 #[derive(Debug, Clone, Serialize)]
 pub struct Restored {
     pub applied: usize,
+    /// Set when the snapshot came from a different unit than the one written to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other_instrument: Option<String>,
     /// Settings left alone, with the reason (policy, or the instrument refused).
     pub skipped: Vec<Skipped>,
 }
@@ -226,7 +230,13 @@ struct Session {
     driver: Arc<Driver>,
     policy: DevicePolicy,
     requests: mpsc::Sender<Request>,
+    /// The task that talks to the instrument.
+    actor: tokio::task::JoinHandle<()>,
 }
+
+/// How long a closed session's task may take to finish what it is doing
+/// before it is stopped, so a stuck instrument cannot keep a port open.
+const CLOSE_GRACE: Duration = Duration::from_secs(10);
 
 /// One session as it was when an operation began. An operation that checks the
 /// policy, or asks the user, works on this and sends on its channel: an alias
@@ -277,6 +287,8 @@ pub struct SessionManager {
     sessions: Mutex<HashMap<String, Session>>,
     /// Places being connected to right now.
     connecting: std::sync::Mutex<Vec<Place>>,
+    /// Where `connect` may lead.
+    reach: Arc<reach::Reach>,
     next_session: AtomicU64,
     events: events::Bus,
 }
@@ -284,6 +296,8 @@ pub struct SessionManager {
 impl SessionManager {
     pub fn new(registry: Registry, policy: Policy) -> Self {
         Self {
+            // `Policy::validate` reports a list that cannot be read; without it, nothing is allowed.
+            reach: Arc::new(reach::Reach::new(&policy.connect).unwrap_or_default()),
             registry: Arc::new(registry),
             policy,
             timeout: scpi::DEFAULT_TIMEOUT,
@@ -296,6 +310,15 @@ impl SessionManager {
             connecting: std::sync::Mutex::default(),
             next_session: AtomicU64::new(1),
             events: events::Bus::default(),
+        }
+    }
+
+    /// Vouch for an address: its host or serial port can be connected from now
+    /// on. For addresses that did not come from the model: discovery results,
+    /// saved devices, the operator's configuration.
+    pub fn trust(&self, address: &str) {
+        if let Ok(address) = Address::parse(address) {
+            self.reach.trust(&address);
         }
     }
 
@@ -372,6 +395,11 @@ impl SessionManager {
         } else {
             None
         };
+        // Before anything is resolved or opened: may this address be reached at all?
+        {
+            let (reach, address) = (self.reach.clone(), address.clone());
+            off_worker(move || reach.permits(&address)).await??;
+        }
         // Compare where the address leads, not its spelling, and hold the place for the
         // whole handshake: a second connect to it must not start while this one runs.
         let place = {
@@ -749,7 +777,7 @@ impl SessionManager {
         };
         let (requests, inbox) = mpsc::channel(16);
         let settle = self.settle;
-        tokio::spawn(run_actor(
+        let actor = tokio::spawn(run_actor(
             client,
             Arc::clone(&driver),
             inbox,
@@ -766,6 +794,7 @@ impl SessionManager {
                 driver,
                 policy,
                 requests,
+                actor,
             },
         );
         self.events.publish(
@@ -779,13 +808,26 @@ impl SessionManager {
 
     /// Close a session. Dropping the request channel stops the actor and closes the transport.
     pub async fn disconnect(&self, alias: &str) -> Result<DeviceInfo> {
-        let info = self
+        let session = self
             .sessions
             .lock()
             .await
             .remove(alias)
-            .map(|s| s.info)
             .ok_or_else(|| not_connected(alias))?;
+        let Session {
+            info,
+            requests,
+            mut actor,
+            ..
+        } = session;
+        // With its channel closed the task ends by itself once it is idle. One that is
+        // stuck in an exchange is stopped, which closes the port or socket it holds.
+        drop(requests);
+        tokio::spawn(async move {
+            if tokio::time::timeout(CLOSE_GRACE, &mut actor).await.is_err() {
+                actor.abort();
+            }
+        });
         self.events.publish(alias, EventKind::Disconnected);
         Ok(info)
     }
@@ -998,6 +1040,19 @@ impl SessionManager {
     /// Settings classed `actuate` are only written when the policy allows them
     /// outright; a restore never asks for confirmation.
     pub async fn restore(&self, alias: &str, snapshot: &Snapshot) -> Result<Restored> {
+        let request = json!({ "settings": snapshot.settings.len(), "from": snapshot.identity.serial });
+        let summary = |r: &Restored| format!("{} applied, {} skipped", r.applied, r.skipped.len());
+        self.observe(
+            alias,
+            "restore",
+            request,
+            summary,
+            self.restore_settings(alias, snapshot),
+        )
+        .await
+    }
+
+    async fn restore_settings(&self, alias: &str, snapshot: &Snapshot) -> Result<Restored> {
         let held = self.session(alias).await?;
         let (driver, policy) = (&held.driver, &held.policy);
         if driver.id != snapshot.driver {
@@ -1007,9 +1062,19 @@ impl SessionManager {
             )));
         }
         let writable = driver.settings();
+        // Copying a setup to a second unit of the same model is a normal thing to do; doing
+        // it by accident, to the wrong instrument on the bench, should not pass unnoticed.
+        let (from, to) = (snapshot.identity.serial.trim(), held.info.identity.serial.trim());
+        let other_instrument = (!from.is_empty() && !from.eq_ignore_ascii_case(to)).then(|| {
+            format!(
+                "the snapshot was taken on serial number {from:?}; {alias:?} is {to:?}, \
+                 another instrument of the same kind"
+            )
+        });
         let mut restored = Restored {
             applied: 0,
             skipped: Vec::new(),
+            other_instrument,
         };
         for setting in &snapshot.settings {
             let skip = |reason: String| Skipped {
@@ -1495,10 +1560,12 @@ fn unique_alias(model: &str, taken: impl Fn(&str) -> bool) -> String {
             }
         })
         .collect();
+    // Leave room for a number: the result must pass `validate_alias` (64 characters).
+    let base: String = base.trim_matches('-').chars().take(56).collect();
     let base = if base.trim_matches('-').is_empty() {
         "device".to_string()
     } else {
-        base
+        base.trim_end_matches('-').to_string()
     };
     if !taken(&base) {
         return base;
@@ -1757,6 +1824,12 @@ mod tests {
         );
         assert_eq!(unique_alias("DS1054Z/x", |_| false), "ds1054z-x");
         assert_eq!(unique_alias("//", |_| false), "device");
+        // A model name at the length limit, with every shorter alias taken.
+        let long = format!("{}…", "M".repeat(64));
+        let alias = unique_alias(&long, |a| !a.ends_with("-999"));
+        assert!(alias.len() <= 64 && alias.ends_with("-999"), "{alias}");
+        validate_alias(&alias).unwrap();
+        validate_alias(&unique_alias(&long, |_| false)).unwrap();
         assert!(validate_alias("bench-dmm_1.a").is_ok());
         assert!(validate_alias("bench dmm").is_err());
         assert!(validate_alias("").is_err());

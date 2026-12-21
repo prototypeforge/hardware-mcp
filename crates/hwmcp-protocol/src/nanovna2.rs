@@ -32,7 +32,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
 use hwmcp_transport::{BoxStream, Transport};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncReadExt;
 
 const OP_INDICATE: u8 = 0x0D;
 const OP_READ: u8 = 0x10;
@@ -304,8 +304,9 @@ impl V2Facade {
 
     async fn send(&mut self, bytes: &[u8]) -> Result<()> {
         let io = |e: std::io::Error| Error::Transport(format!("cannot write to the analyzer: {e}"));
-        self.stream.write_all(bytes).await.map_err(io)?;
-        self.stream.flush().await.map_err(io)
+        hwmcp_transport::write_all_within(&mut self.stream, bytes)
+            .await
+            .map_err(io)
     }
 
     async fn receive(&mut self, buffer: &mut [u8], timeout: Duration) -> Result<()> {

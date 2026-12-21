@@ -115,8 +115,22 @@ impl<P: BulkPipe> UsbtmcTransport<P> {
 
     /// Read one whole response message, across as many transfers as it takes.
     async fn read_raw(&mut self, timeout: Duration) -> Result<Vec<u8>> {
+        // The caller hears about its own timeout, not about what was left of it.
+        self.read_until_deadline(timeout).await.map_err(|e| match e {
+            Error::Timeout(_) => Error::Timeout(timeout.as_millis() as u64),
+            other => other,
+        })
+    }
+
+    async fn read_until_deadline(&mut self, timeout: Duration) -> Result<Vec<u8>> {
+        // One deadline for the whole response, however many transfers it takes.
+        let (deadline, whole) = (tokio::time::Instant::now() + timeout, timeout);
         let mut message = Vec::new();
         loop {
+            let timeout = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if timeout.is_zero() {
+                return Err(Error::Timeout(whole.as_millis() as u64));
+            }
             let tag = self.next_tag();
             self.pipe
                 .write(&encode_request(tag, REQUEST_SIZE), timeout)
@@ -136,6 +150,12 @@ impl<P: BulkPipe> UsbtmcTransport<P> {
                 data.extend_from_slice(&more);
             }
             data.truncate(header.size); // drop alignment padding
+            if data.is_empty() && !header.end_of_message {
+                // Neither data nor an end: asking again would get the same, forever.
+                return Err(Error::Protocol(
+                    "USBTMC: the instrument sent an empty transfer that does not end the message".into(),
+                ));
+            }
             message.extend_from_slice(&data);
 
             if header.end_of_message {

@@ -18,6 +18,31 @@ const QUIET: Duration = Duration::from_millis(50);
 /// How long to keep discarding input from a peer that does not go quiet.
 const DISCARD_FOR: Duration = Duration::from_secs(2);
 
+/// How long a write may make no progress before the peer counts as gone.
+pub const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Write and flush, giving up when the peer stops taking data: a peer that
+/// stops reading would otherwise block the writer for good once the buffers fill.
+pub async fn write_all_within<W: AsyncWrite + Unpin + ?Sized>(
+    writer: &mut W,
+    bytes: &[u8],
+) -> std::io::Result<()> {
+    let write = async {
+        writer.write_all(bytes).await?;
+        writer.flush().await
+    };
+    match tokio::time::timeout(WRITE_TIMEOUT, write).await {
+        Ok(result) => result,
+        Err(_) => Err(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            format!(
+                "the other end stopped accepting data ({} s without progress)",
+                WRITE_TIMEOUT.as_secs()
+            ),
+        )),
+    }
+}
+
 /// Messages over any byte stream. Text responses end with a newline; binary
 /// blocks carry their own length.
 pub struct StreamTransport<S> {
@@ -143,11 +168,7 @@ impl<S: AsyncRead + AsyncWrite + Send> Transport for StreamTransport<S> {
         let mut buf = Vec::with_capacity(message.len() + 1);
         buf.extend_from_slice(message);
         buf.push(b'\n');
-        let write = async {
-            self.writer.write_all(&buf).await?;
-            self.writer.flush().await
-        };
-        write
+        write_all_within(&mut self.writer, &buf)
             .await
             .map_err(|e| Error::Transport(format!("write failed: {e}")))
     }

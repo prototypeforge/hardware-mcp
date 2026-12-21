@@ -64,16 +64,18 @@ async fn instruments_announced_on_the_network_become_addresses() {
     let addresses: Vec<_> = found.iter().filter_map(|f| f.address.as_deref()).collect();
     assert_eq!(
         addresses,
+        // The responder runs on this computer; the addresses it claims are not believed.
         [
-            "hislip://192.168.1.60:4880",
-            "vxi11://192.168.1.60",
-            "tcp://192.168.1.50:5555"
+            "hislip://127.0.0.1:4880",
+            "vxi11://127.0.0.1",
+            "tcp://127.0.0.1:5555"
         ]
     );
     let scope_entry = found.iter().find(|f| f.description.starts_with("Rigol")).unwrap();
     assert_eq!(scope_entry.description, "Rigol DS1054Z #DS1ZA1 (DS1054Z, DS1ZA1)");
     let web = found.iter().find(|f| f.address.is_none()).unwrap();
-    assert!(web.note.contains("192.168.1.60"), "{}", web.note);
+    assert!(web.note.contains("tcp://127.0.0.1:5025"), "{}", web.note);
+    assert_eq!(web.host.as_deref(), Some("127.0.0.1"));
     assert_eq!(found.len(), 4);
 }
 

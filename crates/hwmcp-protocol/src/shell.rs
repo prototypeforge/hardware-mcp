@@ -15,7 +15,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
 use hwmcp_transport::{BoxStream, Transport};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncReadExt;
 
 /// Upper bound for one command's output.
 const MAX_OUTPUT: usize = 4 << 20;
@@ -80,21 +80,32 @@ impl ShellFacade {
     async fn send(&mut self, line: &str) -> Result<()> {
         let io = |e: std::io::Error| Error::Transport(format!("shell connection failed: {e}"));
         let bytes = format!("{line}{}", self.settings.terminator);
-        self.stream.write_all(bytes.as_bytes()).await.map_err(io)?;
-        self.stream.flush().await.map_err(io)
+        hwmcp_transport::write_all_within(&mut self.stream, bytes.as_bytes())
+            .await
+            .map_err(io)
     }
 
     /// Read up to the next prompt and return what came before it. Cancel safe.
     async fn until_prompt(&mut self, timeout: Duration) -> Result<String> {
         let prompt = self.settings.prompt.as_bytes().to_vec();
         let receive = async {
+            // What was searched already holds no prompt; only its tail can start one.
+            let mut from = 0;
             loop {
-                if let Some(at) = self.buffer.windows(prompt.len()).position(|w| w == prompt) {
+                let found = self.buffer[from..]
+                    .windows(prompt.len())
+                    .position(|w| w == prompt)
+                    .map(|at| at + from);
+                if let Some(at) = found {
                     let output = String::from_utf8_lossy(&self.buffer[..at]).into_owned();
                     self.buffer.drain(..at + prompt.len());
                     return Ok(output);
                 }
+                from = self.buffer.len().saturating_sub(prompt.len() - 1);
                 if self.buffer.len() > MAX_OUTPUT {
+                    // Keeping it would fail every later command on the same full buffer.
+                    self.buffer = Vec::new();
+                    self.abandoned = true;
                     return Err(Error::Protocol("shell output exceeds the size limit".into()));
                 }
                 let read = self

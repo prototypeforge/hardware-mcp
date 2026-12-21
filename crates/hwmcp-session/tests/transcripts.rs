@@ -228,6 +228,25 @@ async fn snapshot_and_restore_bring_settings_back() {
     let restored = m.restore("scope", &snapshot).await.unwrap();
     assert_eq!(restored.applied, snapshot.settings.len());
     assert!(restored.skipped.is_empty(), "{:?}", restored.skipped);
+    assert_eq!(restored.other_instrument, None, "the same unit");
+
+    // The live view and the event log show a restore like any other operation.
+    let (history, _) = m.subscribe();
+    let shown = history
+        .iter()
+        .map(|e| serde_json::to_value(e).unwrap())
+        .find(|e| e["op"] == "restore")
+        .expect("a restore event");
+    assert_eq!(shown["ok"], true, "{shown}");
+    assert!(shown["summary"].as_str().unwrap().contains("applied"), "{shown}");
+
+    // A snapshot from another unit of the same model is written, and says so.
+    let mut from_elsewhere = snapshot.clone();
+    from_elsewhere.identity.serial = "OTHER-UNIT-7".into();
+    let copied = m.restore("scope", &from_elsewhere).await.unwrap();
+    assert_eq!(copied.applied, snapshot.settings.len());
+    let note = copied.other_instrument.expect("a note about the other unit");
+    assert!(note.contains("OTHER-UNIT-7"), "{note}");
     assert_eq!(get("timebase.scale", json!({})).await["value"], 0.005);
     assert_eq!(get("channel.scale", json!({ "channel": 2 })).await["value"], 0.5);
     assert_eq!(m.snapshot("scope").await.unwrap(), snapshot);

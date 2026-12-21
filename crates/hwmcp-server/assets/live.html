@@ -219,8 +219,11 @@ function describe(event) {
 }
 
 function show(event) {
-  if (seen.has(event.seq)) return;
-  seen.add(event.seq);
+  // The id names the server run as well as the event, so numbers that start
+  // again after a restart are not taken for events already shown.
+  const key = event.id || event.seq;
+  if (seen.has(key)) return;
+  seen.add(key);
   if (event.kind === "operation" && event.op === "measure" && event.ok) {
     const label = event.request.quantity + (event.request.channel ? ` ch${event.request.channel}` : "");
     if (!readings.has(event.device)) readings.set(event.device, new Map());
@@ -270,6 +273,7 @@ function listen() {
   source.addEventListener("lagged", () => refresh().catch(() => {}));
   source.onmessage = message => {
     const event = JSON.parse(message.data);
+    event.id = message.lastEventId;
     show(event);
     if (event.kind === "operation") renderDevices(); else refresh().catch(() => {});
   };

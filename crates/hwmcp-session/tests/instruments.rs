@@ -8,12 +8,20 @@ use hwmcp_sim::{Scripted, SimTransport};
 use serde_json::{json, Map, Value};
 use tokio::net::TcpListener;
 
+/// The fake instruments in these tests listen on this computer.
+fn lab(mut policy: Policy) -> Policy {
+    policy
+        .connect
+        .extend(["127.0.0.1".to_string(), "localhost".to_string()]);
+    policy
+}
+
 fn args(value: Value) -> Map<String, Value> {
     value.as_object().unwrap().clone()
 }
 
 async fn scope() -> SessionManager {
-    let manager = SessionManager::new(Registry::builtin().unwrap(), Policy::default());
+    let manager = SessionManager::new(Registry::builtin().unwrap(), lab(Policy::default()));
     manager.connect("sim://scope", Some("scope")).await.unwrap();
     manager
 }
@@ -23,7 +31,7 @@ async fn over_tcp(model: &'static str) -> SessionManager {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(hwmcp_sim::serve_tcp(listener, model));
-    let manager = SessionManager::new(Registry::builtin().unwrap(), Policy::default());
+    let manager = SessionManager::new(Registry::builtin().unwrap(), lab(Policy::default()));
     manager
         .connect(&format!("tcp://127.0.0.1:{port}"), Some(model))
         .await
@@ -104,7 +112,7 @@ async fn actions_change_instrument_state() {
 async fn invalid_invocations_never_reach_the_instrument() {
     let instrument = Scripted::new("hardware-mcp,SIM-SCOPE,SIM0002,0.1");
     let log = instrument.log();
-    let m = SessionManager::new(Registry::builtin().unwrap(), Policy::default());
+    let m = SessionManager::new(Registry::builtin().unwrap(), lab(Policy::default()));
     m.connect_transport(
         "test://x",
         Box::new(SimTransport::new(Box::new(instrument))),
@@ -247,7 +255,7 @@ async fn waveform_and_screenshot_over_a_real_socket() {
 
 #[tokio::test]
 async fn capabilities_a_device_lacks_are_refused_clearly() {
-    let m = SessionManager::new(Registry::builtin().unwrap(), Policy::default());
+    let m = SessionManager::new(Registry::builtin().unwrap(), lab(Policy::default()));
     m.connect("sim://dmm", Some("dmm")).await.unwrap();
     assert!(matches!(m.capture("dmm", 1).await, Err(Error::Unsupported(_))));
     assert!(matches!(m.screenshot("dmm").await, Err(Error::Unsupported(_))));
@@ -347,7 +355,7 @@ async fn connect_supply(
         .accept("DISP:BRIG 3")
         .accept("CAL:STOR");
     let log = instrument.log();
-    let m = SessionManager::new(supply(), Policy::new(RawPolicy::Deny, actuate));
+    let m = SessionManager::new(supply(), lab(Policy::new(RawPolicy::Deny, actuate)));
     m.connect_transport(
         "test://psu",
         Box::new(SimTransport::new(Box::new(instrument))),

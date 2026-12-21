@@ -20,6 +20,7 @@ mod clients;
 mod daemon;
 mod lint;
 mod mcp;
+mod store;
 
 /// The operator's configuration file.
 #[derive(Debug, Default, Deserialize)]
@@ -108,14 +109,23 @@ struct BenchArgs {
     /// Overrides the config file's default [default: deny].
     #[arg(long, value_enum, value_name = "MODE", num_args = 0..=1, require_equals = true, default_missing_value = "allow")]
     allow_actuate: Option<ActuateArg>,
+    /// Where `connect` may lead besides instruments that were discovered or saved under a
+    /// name: a host name, an IP address, a network such as `192.168.1.0/24`, a serial port,
+    /// or `any`. Repeat it or separate targets with commas. Adds to the config file's list.
+    #[arg(long, value_delimiter = ',', value_name = "TARGET")]
+    allow_connect: Vec<String>,
     /// Record every session (all messages exchanged with each instrument) to transcript
     /// files in this directory. Transcripts contain serial numbers.
     #[arg(long, value_name = "DIR")]
     record: Option<PathBuf>,
-    /// Where waveform captures and screenshots are saved. Defaults to a `hardware-mcp` folder
-    /// in the system's temporary directory.
-    #[arg(long, value_name = "DIR")]
+    /// Where captures, sweeps, screenshots and snapshots are saved. Defaults to a `hardware-mcp/data`
+    /// folder in your own data directory, readable by you only.
+    #[arg(long, env = "HARDWARE_MCP_DATA", value_name = "DIR")]
     data_dir: Option<PathBuf>,
+    /// How many megabytes of saved files to keep. When a new file takes the total over this
+    /// (or over 5000 files), the oldest saved files are removed. 0 keeps everything.
+    #[arg(long, value_name = "MB", default_value_t = store::DEFAULT_LIMIT_MB)]
+    data_limit: u64,
     /// The file that remembers the instruments you have named. Defaults to `hardware-mcp/bench.toml`
     /// in your configuration directory; `hardware-mcp bench path` prints it.
     #[arg(long = "bench", env = "HARDWARE_MCP_BENCH", value_name = "FILE")]
@@ -346,7 +356,10 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                     description,
                 } => {
                     // What the server learned about a device stays when only its description changes.
-                    let known = bench.get(&name).filter(|e| e.address == address).cloned();
+                    let known = bench
+                        .get(&name)
+                        .filter(|e| bench::same_address(&e.address, &address))
+                        .cloned();
                     bench.put(Entry {
                         name: name.clone(),
                         address,
@@ -380,6 +393,9 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         Command::Discover { wait } => {
+            if !wait.is_finite() {
+                return Err("--wait takes a number of seconds".into());
+            }
             let wait = std::time::Duration::from_secs_f64(wait.clamp(0.1, 60.0));
             let report = hwmcp_discovery::discover(wait).await;
             for found in &report.found {
@@ -512,15 +528,17 @@ impl BenchArgs {
     async fn open(
         self,
         registry: Registry,
-    ) -> Result<(Arc<SessionManager>, PathBuf, Arc<tokio::sync::Mutex<Bench>>), Box<dyn std::error::Error>>
+    ) -> Result<(Arc<SessionManager>, store::Saved, Arc<tokio::sync::Mutex<Bench>>), Box<dyn std::error::Error>>
     {
         let Self {
             sim,
             config,
             allow_raw,
             allow_actuate,
+            allow_connect,
             record,
             data_dir,
+            data_limit,
             bench_file,
         } = self;
         let bench = Bench::load(&bench_file.unwrap_or_else(Bench::default_path))?;
@@ -551,6 +569,8 @@ impl BenchArgs {
                 ActuateArg::Allow => ActuatePolicy::Allow,
             };
         }
+        policy.connect.extend(allow_connect);
+        policy.validate()?;
         let plugins = config
             .plugin
             .into_iter()
@@ -571,12 +591,21 @@ impl BenchArgs {
         }
         for device in &config.connect {
             // An instrument that is switched off must not keep the server from starting.
+            manager.trust(&device.address);
             match manager.connect(&device.address, device.alias.as_deref()).await {
                 Ok(info) => eprintln!("hardware-mcp: connected {:?} at {}", info.alias, info.address),
                 Err(e) => eprintln!("hardware-mcp: could not connect {}: {e}", device.address),
             }
         }
-        let data_dir = data_dir.unwrap_or_else(|| std::env::temp_dir().join("hardware-mcp"));
-        Ok((manager, data_dir, Arc::new(tokio::sync::Mutex::new(bench))))
+        // A directory the operator names may be reached through links; what it resolves to is used.
+        let data_dir = match data_dir {
+            Some(dir) => dir.canonicalize().unwrap_or(dir),
+            None => store::data_dir(),
+        };
+        let saved = store::Saved {
+            dir: data_dir,
+            limit_bytes: data_limit.saturating_mul(1 << 20),
+        };
+        Ok((manager, saved, Arc::new(tokio::sync::Mutex::new(bench))))
     }
 }

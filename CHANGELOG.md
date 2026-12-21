@@ -27,6 +27,23 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
   `127.1`, a symlink to the serial port). Addresses are compared by where they lead.
 - **One instrument could be connected twice**, by respelling its address or by two connects at once.
 
+- **`connect` could be pointed at any host, port or file.** A model that had read hostile text could
+  make the server open connections to other services on the computer or network, read their replies
+  through the error message, or open any file as a serial port. `connect` now reaches only
+  simulators, USB devices, and hosts and serial ports that were discovered, saved, or allowed by the
+  operator (`--allow-connect`, `[policy] connect`); serial addresses take device nodes and COM ports
+  only; a non-instrument's reply is no longer quoted. **An address typed for the first time needs
+  `--allow-connect`, `hardware-mcp bench add`, or a `discover` that finds it.**
+- **A single network packet could list any host as a discovered instrument.** An mDNS announcement is
+  now believed only about the address it came from.
+- **Saved files went to a shared temporary directory**, where another account could plant a link to
+  have a file of yours overwritten or read. They now go to a private directory of your own
+  (`--data-dir` or `HARDWARE_MCP_DATA` to choose), are written without following links, and a
+  directory other users can write to is refused. The bench file no longer falls back to the temporary
+  directory.
+- Text reported by instruments and announcements is stripped of control and text-direction characters
+  and cut to length; the confirmation prompt shows only the device's name and address.
+
 ### Fixed
 
 - **A reply that arrived after its timeout was returned as the answer to the next query**, and every
@@ -43,17 +60,64 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 - Bus Pirate 5 on Windows: the first connect after another program had used the port could fail with
   "BPIO2 disconnected". Input left over from that program is now discarded when the port opens.
 
+- **A misbehaving instrument or network peer could hang a session or exhaust memory.** VXI-11 and
+  USBTMC reads have one deadline for the whole response and refuse a round that brings neither data
+  nor an end; the stale-byte drains of the Modbus and NanoVNA V2 adapters are bounded; every write and
+  the HiSLIP connect are under a timeout; a closed session whose instrument is stuck is stopped after
+  ten seconds, which frees its port.
+- A quantity with an absurd exponent (`1e2147483647k`) is refused. A release build used to send a
+  different number instead.
+
+- **A token containing `+`, `/`, `=` or other characters that URLs encode was refused in
+  `?token=`.** The value is now decoded before it is compared.
+- **Saved devices could be lost** when two programs saved at once (two servers, or `hardware-mcp bench
+  add` while a server ran): each wrote its own view of the file. Changes are now merged with the file
+  under a lock, and a running server picks up what another program saved.
+- A saved address is one address however it is spelled (`TCP://Scope.lab:5025/`, `tcp://scope.lab`).
+- The live view kept showing nothing after the daemon restarted, until its event numbers passed the old
+  ones. Event ids now name the server run.
+- A daemon listening on a loopback address other than `127.0.0.1` (`127.0.0.2`, `[::1]`) refused its
+  own MCP endpoint.
+- One saved device that is slow to connect no longer holds up calls for the others.
+- `restore` appears in the live view and event log, and says when the snapshot came from another unit
+  of the same model. Automatically chosen aliases stay within 64 characters.
+- `hardware-mcp discover --wait nan` panicked.
+- **Ubertooth:** the radio is stopped when the scan request itself fails, and a scan or a stop that
+  the device never finishes ends by the clock (I had described the scan as always stopping the
+  radio; one error path did not).
+- **Modbus:** a write is accepted only when the device confirms the register and value that were
+  sent; a TCP reply must carry the Modbus protocol identifier and the length it announces; a read
+  must return whole registers; requests for more than 125 registers to read or 123 to write are
+  refused instead of being sent with a byte count that overflowed.
+- **Serial shells:** output over the size limit fails that command only, not every later one.
+- A command argument whose value contains another argument's placeholder (`{name}`) is sent as
+  written instead of being substituted again.
+
 ### Changed
 
+- Saved files are limited to 1 GiB and 5000 files by default; the oldest are removed to make room
+  (`--data-limit`, `0` keeps everything).
+- The daemon sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and, for the live
+  view, a `Content-Security-Policy`; more proxy headers are recognised as "came through a tunnel".
 - **Bus Pirate 5 is about ten times faster on Windows.** The port is read with blocking calls: a
   status takes 4.4 ms instead of 45 ms and an I2C scan 0.27 s instead of 10.2 s, measured on a REV10
   board.
 - A driver of class `power_supply`, `signal_generator` or `electronic_load` must state `safety` on
   every command that writes; a descriptor that does not is refused. **Custom drivers of these classes
   need the key added.**
+- Binary blocks are limited to 16 MiB (was 64 MiB) and waveform records to 4,000,000 samples.
 - With operator limits in force, a command that loads a stored preset is refused (new descriptor key
   `recalls_settings`). A global limit naming a command a device's driver does not have is reported on
   that device as `limits_not_applied`.
+
+### Build and releases
+
+- Release builds check integer overflow, so a wrapped number is an error and never a value sent to
+  an instrument.
+- Releases are published only from a commit on `main`, and each published archive gets a build
+  attestation (`gh attestation verify`).
+- Workflow actions are pinned to commits; CI scans the locked dependencies for known advisories on
+  every change and weekly; Dependabot proposes updates. `SECURITY.md` says how to report a flaw.
 
 ## [0.1.0-alpha.4] - 2026-12-21
 

@@ -11,11 +11,11 @@ Severity: **H** high, **M** medium, **L** low. "Repro" names the behaviour a reg
 |---|---|---|
 | F1 | Safety policy can be bypassed (4 high, 1 medium) | **done** |
 | F2 | A late reply makes a session return wrong data (1 high) | **done** |
-| F3 | Hangs and unbounded memory against a misbehaving peer | planned |
-| F4 | What a client can reach: connect targets, discovery, saved files | planned |
-| F5 | Daemon and stored-state correctness | planned |
-| F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | planned |
-| F7 | Build, CI and release hardening | planned |
+| F3 | Hangs and unbounded memory against a misbehaving peer | **done**, one item open |
+| F4 | What a client can reach: connect targets, discovery, saved files | **done** |
+| F5 | Daemon and stored-state correctness | **done** |
+| F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | **done except Bus Pirate** (waits for #5) |
+| F7 | Build, CI and release hardening | **done** |
 
 ## F1. The safety policy cannot be bypassed
 
@@ -69,46 +69,73 @@ mismatch, because the replay cannot know that input was waiting.
 
 ## F3. A misbehaving peer cannot hang or exhaust the server
 
-- [ ] **M** Stale-byte drains are bounded in time: NanoVNA V2 done with F2, Modbus open.
-- [ ] **M** VXI-11 and USBTMC multi-round reads get one overall deadline and require progress.
+- [x] **M** Stale-byte drains (Modbus, NanoVNA V2) are bounded in time.
+- [x] **M** VXI-11 and USBTMC multi-round reads get one overall deadline and require progress.
 - [x] **M** The text-instead-of-block path is bounded (300 MiB was buffered in the repro). Done with F2.
-- [ ] **M** Quantity exponent overflow (`1e2147483647k`) is rejected.
-- [ ] **M** Waveform memory: block size capped per capability; no 8x expansion of large records.
-- [ ] **L** Every write, and the HiSLIP connect, is under a timeout; disconnect aborts in-flight I/O.
+- [x] **M** Quantity exponent overflow (`1e2147483647k`) is rejected.
+- [x] **M** Waveform memory: blocks limited to 16 MiB and records to 4,000,000 samples. A per-capability
+  block limit and a compact sample type are left for later; the limits bound the cost today.
+- [x] **L** Every write, and the HiSLIP connect, is under a timeout; a closed session's stuck task is
+  stopped after a grace period. Not covered: the Bus Pirate adapter's write (F6).
 - [ ] **L** Transcripts: large blocks recorded by length and hash; writes off the device task.
+  **Open**: with blocks limited to 16 MiB the cost is bounded, and recording a hash instead of the data
+  would make such sessions impossible to replay. Needs a decision, not a patch.
 
 ## F4. What a client can reach
 
-- [ ] **M** `connect` targets: operator policy for hosts and device paths; saved, discovered and
-  configured addresses by default. Errors no longer echo a non-instrument's reply.
-- [ ] **M** Serial-style addresses accept device paths only (`/dev/...` without `..`, or `COMn`).
-- [ ] **M** Discovery: accept only answers consistent with their sender; strip and cap text.
-- [ ] **M** Data directory: per-user by default, private permissions, no symlink following.
-- [ ] **L** Device-reported text: length-capped, control characters removed, marked as device text
-  in results and kept out of the confirmation prompt.
+- [x] **M** `connect` targets: simulators, USB devices, plugins and plugged-in USB serial adapters
+  always; network hosts and other serial ports only when discovered, saved, connected by the config
+  file or allowed by the operator (`--allow-connect`, `[policy] connect`). Checked before the address
+  is resolved. Errors no longer echo a non-instrument's reply.
+- [x] **M** Serial-style addresses accept device paths only (`/dev/...` without `.`/`..`, or `COMn`).
+- [x] **M** Discovery: a service is at its sender's address; text is stripped and capped; at most 256
+  services per search.
+- [x] **M** Data directory: per-user by default, private permissions, no symlink following; a
+  directory others can write to is refused. The bench file no longer falls back to the temp directory.
+- [x] **L** Device-reported text: length-capped, control and text-direction characters removed, kept
+  out of the confirmation prompt. The server's instructions tell the client to treat it as data; it
+  is not marked field by field.
+
+Known limits: trust is per host, so allowing an instrument allows every port on that host. A host
+name is trusted as a name; what it resolves to can change. An announcement's sender address can be
+forged by someone on the same network segment, who could then get that address listed.
 
 ## F5. Daemon and stored state
 
-- [ ] **M** Saved devices: merge under a file lock; addresses stored and compared canonically.
-- [ ] **M** Token in the URL is percent-decoded before comparison.
-- [ ] **L** `restore` checks the serial number and publishes events.
-- [ ] **L** Auto aliases respect the 64-character rule.
-- [ ] **L** Live view survives a daemon restart; any loopback listen address works; tunnel check
-  covers more proxy headers; hardening headers on the page.
-- [ ] **L** Saved data has a retention limit; `discover --wait nan` is rejected; one unreachable
-  saved device no longer stalls the others.
+- [x] **M** Saved devices: changes merge with the file on disk under a lock file; a running server
+  reloads what another program saved; addresses stored and compared canonically.
+- [x] **M** Token in the URL is percent-decoded before comparison.
+- [x] **L** `restore` publishes an event and reports a snapshot taken on another unit. It does not
+  refuse it: copying a setup to a second instrument of the same model is a normal use.
+- [x] **L** Auto aliases respect the 64-character rule.
+- [x] **L** Live view survives a daemon restart (event ids name the server run); any loopback listen
+  address works; the tunnel check covers more proxy headers; hardening headers on every response and
+  a content security policy on the page.
+- [x] **L** Saved data has a retention limit (`--data-limit`, default 1 GiB and 5000 files);
+  `discover --wait nan` is rejected; saved devices connect under a lock of their own.
+
+Known limits: the lock is a file next to the bench, not an OS lock (the minimum Rust version has
+none); a lock left behind is ignored after 30 seconds. A change another program made is noticed by
+the file's time and size.
 
 ## F6. Device adapters
 
 - [ ] **L** Bus Pirate: sensor identity checked before ranging setup; supply off on disconnect;
-  the module's "never forwards caller bytes" statement made true or corrected.
-- [ ] **L** Ubertooth: the radio is stopped when the scan request itself fails; wall-clock deadline.
-- [ ] **L** Modbus: header and echo validated, odd byte counts and oversize writes refused.
-- [ ] **L** Shell: buffer reset on overflow; prompt search no longer rescans; template
+  the module's "never forwards caller bytes" statement made true or corrected; its write under a
+  timeout. **Waiting:** pull request #5 rewrites the same file; these follow once it is decided.
+- [x] **L** Ubertooth: the radio is stopped when the scan request itself fails; the scan and the
+  stop step each have a wall-clock deadline.
+- [x] **L** Modbus: protocol identifier and announced length validated on TCP; write echo checked;
+  odd byte counts refused; reads over 125 and writes over 123 registers refused.
+- [x] **L** Shell: buffer reset on overflow; prompt search no longer rescans; template
   substitution is single-pass.
 
 ## F7. Build, CI and release
 
-- [ ] Actions pinned to commits; advisory scan in CI; Dependabot; `SECURITY.md`.
-- [ ] Releases only from `main`, with build attestations.
-- [ ] Overflow checks on in release builds; the `claude/**` CI trigger removed.
+- [x] Actions pinned to commits; advisory scan in CI (and weekly); Dependabot; `SECURITY.md`.
+- [x] Releases only from `main`, with build attestations.
+- [x] Overflow checks on in release builds; the `claude/**` CI trigger removed.
+
+Left to the repository owner, because they are settings and not files: branch protection for `main`
+(require the CI jobs), private vulnerability reporting (Security tab), and Dependabot alerts.
+The release workflow changes run for the first time at the next release.

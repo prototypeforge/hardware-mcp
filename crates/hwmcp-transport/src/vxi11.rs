@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncReadExt;
 use tokio::net::TcpStream;
 
 use crate::{block, Transport};
@@ -190,10 +190,12 @@ impl Rpc {
         self.xid = self.xid.wrapping_add(1);
         let xid = self.xid;
         let io = |e: std::io::Error| Error::Transport(format!("VXI-11 connection failed: {e}"));
-        self.stream
-            .write_all(&encode_call(xid, program, version, procedure, &args.0))
-            .await
-            .map_err(io)?;
+        crate::write_all_within(
+            &mut self.stream,
+            &encode_call(xid, program, version, procedure, &args.0),
+        )
+        .await
+        .map_err(io)?;
         let stream = &mut self.stream;
         let receive = async {
             let mut record = Vec::new();
@@ -280,9 +282,23 @@ impl Vxi11Transport {
     }
 
     async fn read_raw(&mut self, timeout: Duration) -> Result<Vec<u8>> {
-        let millis = timeout.as_millis().min(u128::from(u32::MAX)) as u32;
+        // The caller hears about its own timeout, not about what was left of it.
+        self.read_until_deadline(timeout).await.map_err(|e| match e {
+            Error::Timeout(_) => Error::Timeout(timeout.as_millis() as u64),
+            other => other,
+        })
+    }
+
+    async fn read_until_deadline(&mut self, timeout: Duration) -> Result<Vec<u8>> {
+        // One deadline for the whole response, however many rounds it takes.
+        let (deadline, whole) = (tokio::time::Instant::now() + timeout, timeout);
         let mut data = Vec::new();
         loop {
+            let timeout = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if timeout.is_zero() {
+                return Err(Error::Timeout(whole.as_millis() as u64));
+            }
+            let millis = timeout.as_millis().clamp(1, u128::from(u32::MAX)) as u32;
             let args = Xdr::default()
                 .u32(self.link)
                 .u32(READ_REQUEST)
@@ -301,7 +317,14 @@ impl Vxi11Transport {
                 error => return Err(device_error(error, "read")),
             }
             let reason = reader.u32()?;
-            data.extend_from_slice(&reader.opaque()?);
+            let part = reader.opaque()?;
+            if part.is_empty() && reason & (REASON_END | REASON_CHR) == 0 {
+                // Neither data nor an end: asking again would get the same, forever.
+                return Err(Error::Protocol(
+                    "VXI-11: the instrument returned no data and did not end the response".into(),
+                ));
+            }
+            data.extend_from_slice(&part);
             if data.len() > block::MAX_BLOCK {
                 return Err(Error::Protocol("VXI-11 response exceeds the size limit".into()));
             }

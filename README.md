@@ -273,6 +273,31 @@ address = "tcp://192.168.1.60:5025"
 alias   = "bench-psu"
 ```
 
+### What connect can reach
+
+The address given to `connect` comes from the model, and a model can be talked into things by text it
+reads. Without a rule, `connect` would open a connection from your computer to any host and port, or
+open any serial device. So an address must be known before it is connected:
+
+- **Always reachable:** simulators, USB instruments (USBTMC, Ubertooth), configured plugins, and USB
+  serial adapters that are plugged in.
+- **Reachable once known:** a network host or other serial port that `discover` found, that is saved on
+  the [bench](#name-your-devices) (`hardware-mcp bench add scope tcp://192.168.1.50`), that the config
+  file connects at startup, or that the operator allowed.
+- **Allowing more:** `--allow-connect 192.168.1.0/24` (or a host name, an IP address, a serial port), or
+  in the config file `[policy] connect = ["192.168.1.0/24", "scope.lab"]`. `--allow-connect any` lifts
+  the rule.
+
+A refused address is not resolved and nothing is sent to it. Hosts are compared as written: an IP
+address in an unusual spelling (`127.1`) is treated as a name and matches no network. Serial-style
+addresses only take device nodes (`/dev/...`) and `COMn` ports, never other files. When something that
+is not an instrument answers, its reply is not passed back to the model.
+
+Discovery trusts a network announcement only about its sender: an instrument is listed at the address
+its announcement came from, whatever addresses the announcement names. What instruments and
+announcements say about themselves (names, serial numbers, error messages) is cut to a sensible length,
+stripped of control and text-direction characters, and kept out of confirmation prompts.
+
 - **Limits** are tighter bounds on a command's numeric argument than the instrument's own. A value outside
   them is refused before anything is sent. A device rule's limit that the driver cannot enforce (unknown
   command, wrong unit) refuses the connection instead of being silently ignored.
@@ -384,8 +409,10 @@ to connect to.
 | `--config <file>` | Policy, startup connections and bridge plugins, see [Safety](#safety) |
 | `--allow-raw deny\|queries\|confirm\|all` | What the `raw` tool may send. Overrides the config file's default |
 | `--allow-actuate[=deny\|confirm\|allow]` | Commands that energize or switch hardware. Bare flag means `allow`. Overrides the config file's default |
+| `--allow-connect <target>` | Where `connect` may lead besides discovered and saved instruments: a host, an IP, a network (`192.168.1.0/24`), a serial port, or `any`. Repeatable. See [What connect can reach](#what-connect-can-reach) |
 | `--record <dir>` | Record every session to a transcript file, see [Record and replay](#record-and-replay) |
-| `--data-dir <dir>` | Where captures, sweeps, screenshots and snapshots are saved. Default: `hardware-mcp` in the system temp directory |
+| `--data-dir <dir>` | Where captures, sweeps, screenshots and snapshots are saved (also `HARDWARE_MCP_DATA`). Default: `hardware-mcp/data` in your own data directory, readable by you only. A directory other users can write to is refused |
+| `--data-limit <MB>` | How much saved data is kept (default 1024, and at most 5000 files). The oldest saved files are removed to make room; `0` keeps everything |
 | `--bench <file>` | The file with your [named devices](#name-your-devices). Default: `hardware-mcp/bench.toml` in your configuration directory |
 | `--drivers <dir>` | Load additional driver descriptors; they override built-in ones with the same id |
 
@@ -621,7 +648,7 @@ A transcript dropped into `drivers/<vendor>/sessions/` is replayed automatically
 
 ## Roadmap
 
-What each release changed is in the [changelog](CHANGELOG.md).
+What each release changed is in the [changelog](CHANGELOG.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 - [x] **M0 — Walking skeleton.** Workspace, core types, TCP SCPI transport, generic SCPI driver, simulator,
       MCP server with `connect` / `devices` / `measure` / `raw`.

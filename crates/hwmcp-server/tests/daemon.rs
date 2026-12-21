@@ -207,12 +207,12 @@ fn events(url: &str, headers: &[(&str, &str)], mut enough: impl FnMut(&[Value]) 
         if let Some(value) = line.trim_end().strip_prefix("id: ") {
             id = value.to_string();
         } else if let Some(data) = line.trim_end().strip_prefix("data: ") {
-            let event: Value = serde_json::from_str(data).unwrap();
-            assert_eq!(
-                event["seq"].to_string(),
-                id,
-                "the event id is its sequence number"
+            let mut event: Value = serde_json::from_str(data).unwrap();
+            assert!(
+                id.ends_with(&format!("-{}", event["seq"])),
+                "{id}: the event id is the server run and the sequence number"
             );
+            event["id"] = json!(id);
             found.push(event);
         }
     }
@@ -379,15 +379,30 @@ fn events_report_what_happened_and_resume_where_a_viewer_left_off() {
     assert_eq!(all[5]["device"], "sim-psu");
 
     // A browser that reconnects says what it saw last and gets only the rest.
-    let rest = events(&url, &[("Last-Event-ID", "4")], |found| found.len() == 2);
+    let run = all[0]["id"]
+        .as_str()
+        .unwrap()
+        .split('-')
+        .next()
+        .unwrap()
+        .to_string();
+    let id = move |seq: u64| format!("{run}-{seq}");
+    let rest = events(&url, &[("Last-Event-ID", &id(4))], |found| found.len() == 2);
     assert_eq!(rest[0]["seq"], 5);
+
+    // A browser that was watching before a restart names an event of the earlier run.
+    // Its number means nothing now, so it gets everything, not "the rest" after it.
+    for stale in ["12345-4", "4", "nonsense"] {
+        let again = events(&url, &[("Last-Event-ID", stale)], |found| found.len() == 6);
+        assert_eq!(again[0]["seq"], 1, "{stale}");
+    }
 
     // A viewer that is already watching sees new activity as it happens.
     let base = daemon.base.clone();
     let watcher = std::thread::spawn(move || {
         events(
             &format!("{base}/api/events"),
-            &[("Last-Event-ID", "6")],
+            &[("Last-Event-ID", &id(6))],
             |found| !found.is_empty(),
         )
     });
@@ -502,6 +517,10 @@ fn a_tunnel_gets_in_only_with_a_token() {
             "Forwarded",
             "Cf-Connecting-Ip",
             "X-Real-Ip",
+            "Via",
+            "True-Client-Ip",
+            "X-Forwarded-Port",
+            "Fly-Client-Ip",
         ] {
             let (status, body) = get(&url, &[(header, "203.0.113.9")]);
             assert_eq!(status, 403, "{path} {header}");
@@ -559,6 +578,16 @@ fn a_token_when_set_is_required_everywhere_but_the_health_check() {
     );
     // The live view cannot set headers on its event stream, so it passes the token in the URL.
     assert_eq!(get(&format!("{}/?token={TOKEN}", daemon.base), &[]).0, 200);
+    // Written the way a browser or library may encode it.
+    let encoded: String = TOKEN.bytes().map(|b| format!("%{b:02X}")).collect();
+    assert_eq!(
+        get(&format!("{}/api/state?token={encoded}", daemon.base), &[]).0,
+        200
+    );
+    assert_eq!(
+        get(&format!("{}/api/state?token={encoded}%41", daemon.base), &[]).0,
+        401
+    );
     assert_eq!(
         get(&format!("{}/api/state?token={TOKEN}", daemon.base), &[]).0,
         200
@@ -628,4 +657,69 @@ fn the_token_can_come_from_the_environment() {
     // It got as far as judging the token, so the variable was read.
     let said = refusal(&["--listen", "0.0.0.0:0"], Some("short"));
     assert!(said.contains("at least 16 characters"), "{said}");
+}
+
+#[test]
+fn a_token_with_characters_urls_encode_works_in_the_url() {
+    let token = "p+a/s=s&w#o%rd with space!";
+    let daemon = Daemon::start(&["--sim", "dmm", "--token", token]);
+    let url = format!("{}/api/state", daemon.base);
+    assert_eq!(get(&url, &[("Authorization", &format!("Bearer {token}"))]).0, 200);
+    assert_eq!(
+        get(
+            &format!("{url}?token=p%2Ba%2Fs%3Ds%26w%23o%25rd%20with%20space!"),
+            &[]
+        )
+        .0,
+        200
+    );
+    assert_eq!(get(&format!("{url}?token=p+a/s=s"), &[]).0, 401);
+}
+
+#[test]
+fn every_loopback_address_is_this_machine() {
+    // 127.0.0.0/8 is all loopback; on Linux any of it can be listened on.
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let daemon = Daemon::start_on("127.0.0.2:0", &["--sim", "dmm"]);
+    assert!(daemon.base.starts_with("http://127.0.0.2:"), "{}", daemon.base);
+    assert_eq!(get(&format!("{}/api/state", daemon.base), &[]).0, 200);
+    let mut client = Client::connect(&daemon);
+    client.ok(
+        "measure",
+        json!({ "device": "sim-dmm", "quantity": "voltage_dc" }),
+    );
+    // A name that only looks like one is still refused.
+    let (status, _) = get(
+        &format!("{}/api/state", daemon.base),
+        &[("Host", "127.0.0.2.evil.example")],
+    );
+    assert_eq!(status, 403);
+}
+
+#[test]
+fn responses_carry_headers_that_keep_the_page_to_itself() {
+    let daemon = Daemon::start(&["--sim", "dmm"]);
+    for path in ["/", "/api/state"] {
+        let response = agent().get(&format!("{}{path}", daemon.base)).call().unwrap();
+        let header = |name: &str| {
+            response
+                .headers()
+                .get(name)
+                .map(|v| v.to_str().unwrap().to_string())
+                .unwrap_or_default()
+        };
+        assert_eq!(header("x-content-type-options"), "nosniff", "{path}");
+        assert_eq!(header("x-frame-options"), "DENY", "{path}");
+        assert_eq!(header("referrer-policy"), "no-referrer", "{path}");
+        if path == "/" {
+            let policy = header("content-security-policy");
+            assert!(
+                policy.contains("default-src 'none'") && policy.contains("frame-ancestors 'none'"),
+                "{policy}"
+            );
+            assert!(policy.contains("connect-src 'self'"), "{policy}");
+        }
+    }
 }

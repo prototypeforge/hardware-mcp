@@ -91,7 +91,7 @@ impl ScpiClient {
                     }
                     Err(other) => return Err(other),
                 };
-                if String::from_utf8_lossy(&line).trim() == idn {
+                if hwmcp_core::device_text(String::from_utf8_lossy(&line).trim()) == idn {
                     break;
                 }
                 stale += 1;
@@ -119,7 +119,7 @@ impl ScpiClient {
         let read = self.transport.read_message(timeout).await;
         let bytes = self.after_read(read)?;
         String::from_utf8(bytes)
-            .map(|s| s.trim().to_string())
+            .map(|s| hwmcp_core::device_text(s.trim()))
             .map_err(|_| Error::Protocol("response is not valid text".into()))
     }
 
@@ -154,6 +154,9 @@ impl ScpiClient {
         Ok(errors)
     }
 }
+
+/// The longest error queue message that is kept.
+const ERROR_MESSAGE_CHARS: usize = 200;
 
 /// A command must be a single line; an embedded newline would smuggle in a second message.
 fn check_command(command: &str) -> Result<&str> {
@@ -201,13 +204,15 @@ pub fn parse_f64(response: &str) -> Result<f64> {
 /// Parse a `SYST:ERR?` response such as `-113,"Undefined header"`. `0` means no error.
 pub fn parse_error(response: &str) -> Result<Option<InstrumentError>> {
     let (code, message) = response.split_once(',').unwrap_or((response, ""));
-    let code: i32 = code
-        .trim()
-        .parse()
-        .map_err(|_| Error::Protocol(format!("unexpected error queue entry: {response:?}")))?;
+    let code: i32 = code.trim().parse().map_err(|_| {
+        Error::Protocol(format!(
+            "unexpected error queue entry: {:?}",
+            hwmcp_core::short_device_text(response, 80)
+        ))
+    })?;
     Ok((code != 0).then(|| InstrumentError {
         code,
-        message: message.trim().trim_matches('"').to_string(),
+        message: hwmcp_core::short_device_text(message.trim().trim_matches('"'), ERROR_MESSAGE_CHARS),
     }))
 }
 

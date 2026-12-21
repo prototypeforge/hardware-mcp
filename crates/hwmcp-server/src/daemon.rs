@@ -15,12 +15,13 @@
 use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::net::SocketAddr;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
 use axum::extract::{Request, State};
-use axum::http::header::{AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE, HOST, ORIGIN, WWW_AUTHENTICATE};
+use axum::http::header::{
+    AUTHORIZATION, CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, HOST, ORIGIN, WWW_AUTHENTICATE,
+};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
@@ -39,13 +40,23 @@ use crate::mcp;
 const PAGE: &str = include_str!("../assets/live.html");
 
 /// Headers that proxies and tunnels add: their presence means the request did not start on this machine.
-const FORWARDED: [&str; 6] = [
+const FORWARDED: [&str; 16] = [
     "forwarded",
+    "via",
     "x-forwarded-for",
     "x-forwarded-host",
     "x-forwarded-proto",
+    "x-forwarded-port",
+    "x-forwarded-server",
+    "x-original-forwarded-for",
+    "x-original-host",
     "x-real-ip",
+    "x-client-ip",
+    "true-client-ip",
     "cf-connecting-ip",
+    "fastly-client-ip",
+    "fly-client-ip",
+    "x-envoy-external-address",
 ];
 
 struct Shared {
@@ -57,12 +68,14 @@ struct Shared {
     /// The MCP address clients on this machine use, for the setup instructions.
     mcp_url: String,
     started: Instant,
+    /// Tells this run of the server from the one before it in event ids.
+    run: u64,
 }
 
 /// Serve until interrupted.
 pub async fn run(
     manager: Arc<SessionManager>,
-    data_dir: PathBuf,
+    data_dir: crate::store::Saved,
     bench: Arc<tokio::sync::Mutex<crate::bench::Bench>>,
     listen: SocketAddr,
     token: Option<String>,
@@ -131,26 +144,26 @@ async fn interrupted() {
 
 fn router(
     manager: Arc<SessionManager>,
-    data_dir: PathBuf,
+    data_dir: crate::store::Saved,
     bench: Arc<tokio::sync::Mutex<crate::bench::Bench>>,
     token: Option<String>,
     loopback: bool,
     mcp_url: String,
 ) -> Router {
-    let has_token = token.is_some();
     let shared = Arc::new(Shared {
         manager: Arc::clone(&manager),
         token,
         loopback,
         mcp_url,
         started: Instant::now(),
+        run: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos() as u64),
     });
-    // The guard below checks the Host header for every route. With a token, the token is what
-    // keeps strangers out, and the host name is whatever the network or a tunnel calls this machine.
-    let mut config = StreamableHttpServerConfig::default();
-    if !loopback || has_token {
-        config = config.disable_allowed_hosts();
-    }
+    // The guard below checks the Host header for every route, MCP included: any loopback
+    // address without a token, anything with one. The MCP service's own list would only
+    // know localhost and 127.0.0.1 and refuse a daemon listening on another loopback address.
+    let config = StreamableHttpServerConfig::default().disable_allowed_hosts();
     // One prototype, cloned per client session, so saved files are numbered together.
     let prototype = mcp::Server::new(manager, data_dir, bench);
     let mcp = StreamableHttpService::new(
@@ -216,7 +229,7 @@ async fn guard(State(shared): State<Arc<Shared>>, request: Request, next: Next) 
         let query = request.uri().query().and_then(|q| {
             q.split('&')
                 .find_map(|pair| pair.strip_prefix("token="))
-                .map(str::to_string)
+                .map(percent_decoded)
         });
         let given = bearer.or(query).unwrap_or_default();
         if !same_bytes(given.as_bytes(), expected.as_bytes()) {
@@ -227,7 +240,41 @@ async fn guard(State(shared): State<Arc<Shared>>, request: Request, next: Next) 
             return response;
         }
     }
-    next.run(request).await
+    let mut response = next.run(request).await;
+    // Whatever is served stays what it says it is, is not framed by another page, and the
+    // address (which may carry the token) is not passed on to pages it links to.
+    for (name, value) in [
+        ("x-content-type-options", "nosniff"),
+        ("x-frame-options", "DENY"),
+        ("referrer-policy", "no-referrer"),
+    ] {
+        response
+            .headers_mut()
+            .insert(name, value.parse().expect("static header"));
+    }
+    response
+}
+
+/// A query value as the client meant it: browsers and HTTP libraries write
+/// characters such as `+`, `/` and `=` in a token as `%2B`, `%2F`, `%3D`.
+fn percent_decoded(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = |i: usize| bytes.get(i).and_then(|b| (*b as char).to_digit(16));
+        match (bytes[at], hex(at + 1), hex(at + 2)) {
+            (b'%', Some(high), Some(low)) => {
+                out.push((high * 16 + low) as u8);
+                at += 3;
+            }
+            (other, _, _) => {
+                out.push(other);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 fn refuse(status: StatusCode, why: &str) -> Response {
@@ -240,7 +287,9 @@ fn is_loopback_host(host: &str) -> bool {
         Some(rest) => rest.split(']').next().unwrap_or(""),
         None => host.rsplit_once(':').map_or(host, |(name, _port)| name),
     };
-    name.eq_ignore_ascii_case("localhost") || name == "127.0.0.1" || name == "::1"
+    // Any address in 127.0.0.0/8 is this machine: the daemon may listen on one of them.
+    name.eq_ignore_ascii_case("localhost")
+        || name.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
 /// Compare without stopping at the first difference, so timing does not leak the token.
@@ -253,6 +302,13 @@ async fn page() -> impl IntoResponse {
         [
             (CONTENT_TYPE, "text/html; charset=utf-8"),
             (CACHE_CONTROL, "no-store"),
+            // The page is one file: its own script and styles, and requests to this server only.
+            (
+                CONTENT_SECURITY_POLICY,
+                "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; \
+                 connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; \
+                 frame-ancestors 'none'",
+            ),
         ],
         PAGE,
     )
@@ -286,20 +342,25 @@ async fn events(
     State(shared): State<Arc<Shared>>,
     headers: HeaderMap,
 ) -> Sse<impl Stream<Item = Result<SseEvent, Infallible>>> {
+    // A browser that reconnects says what it saw last. After a restart that id belongs to
+    // the run before, whose numbers mean nothing now: then everything is sent.
+    let run = shared.run;
     let seen: Option<u64> = headers
         .get("last-event-id")
         .and_then(|h| h.to_str().ok())
-        .and_then(|h| h.parse().ok());
+        .and_then(|h| h.split_once('-'))
+        .filter(|(of_run, _)| of_run.parse() == Ok(run))
+        .and_then(|(_, seq)| seq.parse().ok());
     let (history, live) = shared.manager.subscribe();
     let backlog: VecDeque<Event> = history
         .into_iter()
         .filter(|e| seen.is_none_or(|seen| e.seq > seen))
         .collect();
-    let stream = stream::unfold((backlog, live), |(mut backlog, mut live)| async move {
+    let stream = stream::unfold((backlog, live), move |(mut backlog, mut live)| async move {
         let message = match backlog.pop_front() {
-            Some(event) => frame(&event),
+            Some(event) => frame(run, &event),
             None => match live.recv().await {
-                Ok(event) => frame(&event),
+                Ok(event) => frame(run, &event),
                 Err(RecvError::Lagged(missed)) => {
                     SseEvent::default().event("lagged").data(missed.to_string())
                 }
@@ -311,9 +372,9 @@ async fn events(
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
-fn frame(event: &Event) -> SseEvent {
+fn frame(run: u64, event: &Event) -> SseEvent {
     SseEvent::default()
-        .id(event.seq.to_string())
+        .id(format!("{run}-{}", event.seq))
         .data(serde_json::to_string(event).unwrap_or_default())
 }
 

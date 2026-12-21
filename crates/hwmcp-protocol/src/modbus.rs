@@ -23,8 +23,11 @@ use std::time::Duration;
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
 use hwmcp_transport::{BoxStream, Transport};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncReadExt;
 
+/// The most registers one request may read or write (Modbus application protocol, 6.3 and 6.12).
+const MAX_READ: u16 = 125;
+const MAX_WRITE: u16 = 123;
 const READ_HOLDING: u8 = 0x03;
 const READ_INPUT: u8 = 0x04;
 const WRITE_SINGLE: u8 = 0x06;
@@ -129,6 +132,9 @@ impl ModbusClient {
         let io = |e: std::io::Error| Error::Transport(format!("Modbus connection failed: {e}"));
         if self.dirty {
             // Throw away whatever a late or broken response left behind.
+            // Until the line is quiet, but not forever: a device that never stops
+            // sending is not one waiting for a request.
+            let deadline = tokio::time::Instant::now() + Duration::from_millis(500);
             let mut scrap = [0u8; 256];
             while let Ok(Ok(n)) =
                 tokio::time::timeout(Duration::from_millis(20), self.stream.read(&mut scrap)).await
@@ -136,16 +142,19 @@ impl ModbusClient {
                 if n == 0 {
                     break;
                 }
+                if tokio::time::Instant::now() >= deadline {
+                    return Err(Error::Protocol(
+                        "the Modbus line is not quiet: data keeps arriving that no request asked for".into(),
+                    ));
+                }
             }
         }
         self.dirty = true;
         self.transaction = self.transaction.wrapping_add(1);
         let (framing, unit, transaction) = (self.framing, self.unit, self.transaction);
-        self.stream
-            .write_all(&encode_frame(framing, unit, transaction, pdu))
+        hwmcp_transport::write_all_within(&mut self.stream, &encode_frame(framing, unit, transaction, pdu))
             .await
             .map_err(io)?;
-        self.stream.flush().await.map_err(io)?;
 
         let function = pdu[0];
         let stream = &mut self.stream;
@@ -157,6 +166,8 @@ impl ModbusClient {
                 _ => io(e),
             };
             let mut frame = Vec::new();
+            // Modbus TCP says how long the rest is; what is read must agree with it.
+            let mut announced = None;
             if framing == Framing::Tcp {
                 let mut header = [0u8; 7];
                 stream.read_exact(&mut header).await.map_err(closed)?;
@@ -165,6 +176,12 @@ impl ModbusClient {
                         "Modbus response answers a different request".into(),
                     ));
                 }
+                if header[2..4] != [0, 0] {
+                    return Err(Error::Protocol(
+                        "the response is not Modbus (its protocol identifier is not 0)".into(),
+                    ));
+                }
+                announced = Some(usize::from(u16::from_be_bytes([header[4], header[5]])));
                 frame.push(header[6]);
             } else {
                 frame.push(stream.read_u8().await.map_err(closed)?);
@@ -191,6 +208,13 @@ impl ModbusClient {
                     return Err(Error::Protocol("Modbus response has a bad checksum".into()));
                 }
                 frame.truncate(frame.len() - 2);
+            }
+            if announced.is_some_and(|length| length != frame.len()) {
+                return Err(Error::Protocol(format!(
+                    "Modbus response announces {} bytes but its function code implies {}",
+                    announced.unwrap_or_default(),
+                    frame.len()
+                )));
             }
             Ok(frame)
         };
@@ -223,6 +247,11 @@ impl ModbusClient {
         address: u16,
         count: u16,
     ) -> Result<std::result::Result<Vec<u16>, Exception>> {
+        if !(1..=MAX_READ).contains(&count) {
+            return Err(Error::Unsupported(format!(
+                "one Modbus request reads 1 to {MAX_READ} registers, not {count}"
+            )));
+        }
         let function = if input { READ_INPUT } else { READ_HOLDING };
         let mut pdu = vec![function];
         pdu.extend_from_slice(&address.to_be_bytes());
@@ -231,7 +260,15 @@ impl ModbusClient {
             Ok(data) => data,
             Err(exception) => return Ok(Err(exception)),
         };
-        // The first byte is the byte count.
+        // The first byte is the byte count: two per register, and as many as follow it.
+        let announced = data.first().map(|n| usize::from(*n));
+        if announced != Some(data.len().saturating_sub(1)) || data.len() % 2 == 0 {
+            return Err(Error::Protocol(format!(
+                "Modbus response carries {} data byte(s), which is not a whole number of registers \
+                 or not what it announced",
+                data.len().saturating_sub(1)
+            )));
+        }
         let words: Vec<u16> = data[1..]
             .as_chunks::<2>()
             .0
@@ -253,6 +290,12 @@ impl ModbusClient {
         address: u16,
         values: &[u16],
     ) -> Result<std::result::Result<(), Exception>> {
+        if values.is_empty() || values.len() > usize::from(MAX_WRITE) {
+            return Err(Error::Unsupported(format!(
+                "one Modbus request writes 1 to {MAX_WRITE} registers, not {}",
+                values.len()
+            )));
+        }
         let mut pdu = Vec::new();
         if let [single] = values {
             pdu.push(WRITE_SINGLE);
@@ -267,7 +310,20 @@ impl ModbusClient {
                 pdu.extend_from_slice(&value.to_be_bytes());
             }
         }
-        Ok(self.exchange(&pdu).await?.map(|_| ()))
+        let echo = match self.exchange(&pdu).await? {
+            Ok(echo) => echo,
+            Err(exception) => return Ok(Err(exception)),
+        };
+        // The device repeats the address and the value (or the count). Anything else
+        // means it wrote something other than what was asked, or is not Modbus.
+        if echo != pdu[1..5] {
+            return Err(Error::Protocol(format!(
+                "the Modbus device confirmed a different write than the one sent \
+                 (register {address}: sent {:02x?}, confirmed {echo:02x?})",
+                &pdu[1..5]
+            )));
+        }
+        Ok(Ok(()))
     }
 }
 

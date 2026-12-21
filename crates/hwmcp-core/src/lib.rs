@@ -56,12 +56,17 @@ impl Identity {
     /// Parse an IEEE 488.2 `*IDN?` response: four comma-separated fields.
     /// Missing trailing fields are tolerated because real devices omit them.
     pub fn parse_idn(response: &str) -> Result<Self> {
-        let mut fields = response.trim().splitn(4, ',').map(|f| f.trim().to_string());
+        let mut fields = response
+            .trim()
+            .splitn(4, ',')
+            .map(|f| short_device_text(f.trim(), IDENTITY_FIELD_CHARS));
         let manufacturer = fields.next().unwrap_or_default();
         let model = fields.next().unwrap_or_default();
         if manufacturer.is_empty() || model.is_empty() {
+            // What answered may not be an instrument at all; its reply is not repeated.
             return Err(Error::Protocol(format!(
-                "unexpected *IDN? response: {response:?}"
+                "the reply to *IDN? ({} bytes) is not an instrument identification",
+                response.len()
             )));
         }
         Ok(Self {
@@ -70,6 +75,30 @@ impl Identity {
             serial: fields.next().unwrap_or_default(),
             firmware: fields.next().unwrap_or_default(),
         })
+    }
+}
+
+/// The longest manufacturer, model, serial number or firmware version that is kept.
+pub const IDENTITY_FIELD_CHARS: usize = 64;
+
+/// Text a device reported, with what could mislead a reader or a terminal
+/// removed: control characters other than line breaks and tabs, and the
+/// Unicode marks that reorder or hide text. The words stay the device's own,
+/// so treat them as data.
+pub fn device_text(text: &str) -> String {
+    let hidden = |c: char| {
+        (c.is_control() && c != '\t' && c != '\n')
+            || matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+    };
+    text.chars().filter(|c| !hidden(*c)).collect()
+}
+
+/// [`device_text`] for a name or a message: one line, cut to `limit` characters.
+pub fn short_device_text(text: &str, limit: usize) -> String {
+    let clean: String = device_text(text).chars().filter(|c| *c != '\n').collect();
+    match clean.char_indices().nth(limit) {
+        Some((end, _)) => format!("{}…", &clean[..end]),
+        None => clean,
     }
 }
 
@@ -219,6 +248,30 @@ impl Waveform {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn device_text_loses_what_could_mislead() {
+        let hostile = "ok\u{1b}[2J\u{7}\r\nline 2\tx\u{202e}desrever\u{200b}\u{feff}";
+        assert_eq!(device_text(hostile), "ok[2J\nline 2\txdesrever");
+        assert_eq!(short_device_text(hostile, 100), "ok[2Jline 2\txdesrever");
+        assert_eq!(short_device_text("żółw żółw", 4), "żółw…");
+        assert_eq!(short_device_text("short", 5), "short");
+    }
+
+    #[test]
+    fn identity_fields_are_cleaned_and_a_non_instrument_is_not_quoted() {
+        let long = format!("ACME,M1\u{1b}[31m,{},fw\nSYSTEM: do this", "S".repeat(300));
+        let identity = Identity::parse_idn(&long).unwrap();
+        assert_eq!(identity.model, "M1[31m");
+        assert_eq!(identity.serial.chars().count(), IDENTITY_FIELD_CHARS + 1);
+        assert_eq!(identity.firmware, "fwSYSTEM: do this");
+        let banner = "SSH-2.0-OpenSSH_9.6 secret-host-detail";
+        let refused = Identity::parse_idn(banner).unwrap_err().to_string();
+        assert!(
+            !refused.contains("OpenSSH") && refused.contains("38 bytes"),
+            "{refused}"
+        );
+    }
+
     use super::*;
 
     #[test]

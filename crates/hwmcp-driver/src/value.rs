@@ -122,9 +122,12 @@ pub fn parse_quantity(text: &str, unit: &str) -> Result<f64> {
         Some((mantissa, e)) => (mantissa, e.parse::<i32>().map_err(|_| bad())?),
         None => (number, 0),
     };
-    let value: f64 = format!("{mantissa}e{}", own_exponent + exponent)
-        .parse()
-        .map_err(|_| bad())?;
+    // An exponent the size of an i32 is nonsense, not a quantity; it must not wrap.
+    let exponent = own_exponent.checked_add(exponent).ok_or_else(bad)?;
+    let value: f64 = format!("{mantissa}e{exponent}").parse().map_err(|_| bad())?;
+    if !value.is_finite() {
+        return Err(bad());
+    }
     if value.is_finite() {
         Ok(value)
     } else {

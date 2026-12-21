@@ -351,8 +351,24 @@ with everything else.)
 - **Serial**: USB serial adapters. Whether an instrument is attached, and its baud rate, cannot be known
   without talking to it, so these are listed as candidates.
 
-Instruments that do not announce themselves (many only offer a raw socket) are not found; connecting by
-address always works.
+Instruments that do not announce themselves (many only offer a raw socket) are not found; they are
+connected by address once the operator has allowed or saved it.
+
+An mDNS response is one unauthenticated datagram, so it is believed only about its sender: the service
+is listed at the address the packet came from, and address records in it are not read. Otherwise a
+single packet could present any host as an instrument. Instance names, host names and the four TXT keys
+that describe an instrument are kept, each cut to 64 characters and stripped of control characters; one
+search collects at most 256 services.
+
+### What connect can reach
+
+`connect` takes its address from the model. `hwmcp-session::reach` decides whether that address may be
+opened, before it is resolved: simulators, USB instruments, plugins and plugged-in USB serial adapters
+always; a network host or another serial port only when it was discovered, saved on the bench,
+connected by the config file, or listed in the policy's `connect` (hosts, IP addresses, networks,
+serial ports, or `any`). Hosts are compared as text or as a parsed IP address, never through the
+resolver, so the C library's other spellings of an address match nothing. Trust is per host, not per
+port: discovery finds one service, and the instrument's other ports are the same device.
 
 ## Snapshot and restore
 
