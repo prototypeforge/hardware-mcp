@@ -1,0 +1,75 @@
+# hardware-mcp session transcript v1
+# address: bpio2://COM1
+# driver: buspirate.5
+# identity: Dangerous Prototypes,Bus Pirate 5 REV10,,2deb6a4
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[41,41,64,64,72,70,74,75],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":41,"set_ma":0,"set_mv":0},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[41,41,64,64,72,70,74,75],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":41,\"set_ma\":0,\"set_mv\":0},\"protocol\":\"2.0\"}"}
+@ {"args":{"speed":100},"command":"i2c.begin","op":"invoke"}
+> I2C:BEGIN 100
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"power.enable","op":"invoke"}
+> PSU:3V3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"I2C","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[3345,3346,67,61,77,72,72,72],"direction_mask":0,"labels":["ON","SDA","SCL","","","","","","","GND"],"pullups":false,"value_mask":3},"power":{"enabled":true,"error":false,"measured_ma":2,"measured_mv":3378,"set_ma":50,"set_mv":3299},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"I2C\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[3345,3346,67,61,77,72,72,72],\"direction_mask\":0,\"labels\":[\"ON\",\"SDA\",\"SCL\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":3},\"power\":{\"enabled\":true,\"error\":false,\"measured_ma\":2,\"measured_mv\":3378,\"set_ma\":50,\"set_mv\":3299},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"i2c.scan","op":"invoke"}
+> I2C:SCAN?
+< [41]
+= {"ok":"[41]"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{},"command":"system.safe_state","op":"invoke"}
+> SAFE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[106,103,64,64,70,70,72,70],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":3,"measured_mv":103,"set_ma":50,"set_mv":3299},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[106,103,64,64,70,70,72,70],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":3,\"measured_mv\":103,\"set_ma\":50,\"set_mv\":3299},\"protocol\":\"2.0\"}"}
