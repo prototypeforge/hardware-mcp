@@ -322,7 +322,66 @@ async fn simulators_implement_everything_their_drivers_declare() {
             assert_eq!(result.frequencies.len(), sweep.default_points as usize);
             assert_eq!(result.parameters.len(), sweep.parameters.len());
         }
+        assert_eq!(info.can_scan_spectrum, driver.spectrum.is_some(), "{model}");
+        if let Some(spectrum) = &driver.spectrum {
+            let result = manager
+                .spectrum("sim", spectrum.min_frequency, spectrum.max_frequency, None)
+                .await
+                .unwrap_or_else(|e| panic!("{model}: spectrum: {e}"));
+            let bins = ((spectrum.max_frequency - spectrum.min_frequency) / spectrum.resolution) as usize + 1;
+            assert_eq!(result.frequencies.len(), bins, "{model}");
+            assert_eq!(result.traces.len(), spectrum.traces.len());
+        }
     }
+}
+
+#[tokio::test]
+async fn every_spectrum_capability_sends_its_declared_query_and_decodes_the_answer() {
+    let manager = manager();
+    let mut checked = 0;
+    for (n, (driver, example)) in drivers().into_iter().enumerate() {
+        let Some(spectrum) = &driver.spectrum else {
+            continue;
+        };
+        let (start, stop) = (spectrum.min_frequency, spectrum.max_frequency);
+        let query = spectrum.query(start, stop, Some(spectrum.max_passes)).unwrap();
+        assert!(!query.contains(['{', '}']), "{}: {query:?}", driver.id);
+        // Two bins, each a frequency and one level per trace.
+        let levels = " -60.5".repeat(spectrum.traces.len());
+        let answer = format!("{start}{levels}\n{stop}{levels}");
+        let instrument = scripted(&driver, &example).reply(&query, &answer);
+        let log = instrument.log();
+        let alias = format!("rx-{n}");
+        connect(&manager, &driver, instrument, &alias).await;
+
+        let result = manager
+            .spectrum(&alias, start, stop, Some(spectrum.max_passes))
+            .await
+            .unwrap_or_else(|e| panic!("{}: {e}", driver.id));
+        assert_eq!(result.frequencies, [start, stop]);
+        let names: Vec<&str> = result.traces.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, spectrum.traces);
+        assert!(result.traces.iter().all(|t| t.dbm == [-60.5; 2]));
+        assert_eq!(*log.lock().unwrap(), [query], "{}", driver.id);
+
+        // Outside the declared range or pass count: refused before anything is sent.
+        for (a, b, passes) in [
+            (start - 1e6, stop, None),
+            (start, stop + 1e6, None),
+            (stop, start, None),
+            (start, stop, Some(spectrum.max_passes + 1)),
+            (start, stop, Some(0)),
+        ] {
+            let refused = manager.spectrum(&alias, a, b, passes).await.unwrap_err();
+            assert!(refused.to_string().contains("spectrum scan"), "{refused}");
+        }
+        assert_eq!(log.lock().unwrap().len(), 1, "{}", driver.id);
+        checked += 1;
+    }
+    assert!(
+        checked >= 2,
+        "expected spectrum capabilities in the library, found {checked}"
+    );
 }
 
 #[tokio::test]

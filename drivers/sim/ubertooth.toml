@@ -1,0 +1,154 @@
+# Simulated Ubertooth One: the same USB requests, served in-process.
+[driver]
+id       = "sim.ubertooth"
+name     = "Simulated Ubertooth One (2.4 GHz receiver, spectrum scan)"
+class    = ["spectrum_analyzer"]
+protocol = "ubertooth"
+status   = "simulated"
+coverage = "partial"
+idn_examples = ["hardware-mcp,board 83,53494d0000000001deadbeef0000002a,sim-2020-12-R1"]
+notes = """
+A stand-in for the Ubertooth One. It hears a noise floor, a steady Wi-Fi
+network around 2437 MHz, and a Bluetooth advertiser on 2402, 2426 and
+2480 MHz on every third pass only. Levels are not calibrated, as on the real
+device.
+"""
+
+[identify]
+manufacturer = "hardware-mcp"
+model        = "BOARD?"
+serial       = "SERIAL?"
+firmware     = "FW?"
+
+# The simulator reports board id 0x53, which no real device does.
+[[match]]
+idn = { manufacturer = "hardware-mcp", model = "board 83" }
+
+[capability.spectrum]
+query          = "SPECAN? {start} {stop} {passes}"
+decoder        = "frequency_levels"
+traces         = ["peak", "average"]
+min_frequency  = 2.4e9
+max_frequency  = 2.483e9
+resolution     = 1e6
+default_passes = 10
+max_passes     = 200
+calibrated     = false
+timeout_ms     = 60000
+
+[[command]]
+id      = "system.api_version"
+doc     = "USB API version of the firmware, such as 1.07."
+get     = "API?"
+returns = { type = "string" }
+
+[[command]]
+id      = "system.compile_info"
+doc     = "Build information of the firmware: version, who built it and when."
+get     = "COMPILE?"
+returns = { type = "string" }
+
+[[command]]
+id      = "system.part_number"
+doc     = "Part number of the microcontroller, in hexadecimal."
+get     = "PARTNUM?"
+returns = { type = "string" }
+
+[[command]]
+id      = "system.ping"
+doc     = "Check that the device answers; reads 1."
+get     = "PING?"
+returns = { type = "int" }
+
+[[command]]
+id      = "radio.channel"
+doc     = "Centre frequency the radio is tuned to, in megahertz. Reset to 2441 whenever the radio stops, which includes every spectrum scan."
+args    = [
+  { name = "mhz", type = "int", min = 2268, max = 2794 },
+]
+set     = "CHANnel {mhz}"
+get     = "CHANnel?"
+returns = { type = "int" }
+
+[[command]]
+id      = "radio.modulation"
+doc     = "Modulation the receiver is set up for."
+args    = [
+  { name = "mode", type = "enum", values = ["BT_BASIC_RATE", "BT_LOW_ENERGY", "80211_FHSS", "NONE"] },
+]
+set     = "MODulation {mode}"
+get     = "MODulation?"
+returns = { type = "enum", values = ["BT_BASIC_RATE", "BT_LOW_ENERGY", "80211_FHSS", "NONE"] }
+
+[[command]]
+id      = "radio.high_gain"
+doc     = "High-gain mode of the receive amplifier. Switched off whenever the radio stops."
+args    = [
+  { name = "state", type = "bool" },
+]
+set     = "HGM {state}"
+get     = "HGM?"
+returns = { type = "int" }
+
+[[command]]
+id      = "radio.squelch"
+doc     = "Squelch threshold of the receiver, a signed signal strength value; packets weaker than it are dropped."
+args    = [
+  { name = "level", type = "int", min = -128, max = 127 },
+]
+set     = "SQUELCH {level}"
+get     = "SQUELCH?"
+returns = { type = "int" }
+
+[[command]]
+id      = "radio.amplifier_enabled"
+doc     = "Whether the amplifier enable pin is on (1) or off (0). The firmware switches it on by itself during a spectrum scan. Read only."
+get     = "PAEN?"
+returns = { type = "int" }
+
+[[command]]
+id      = "radio.amplifier_level"
+doc     = "Transmit amplifier level stored in the device, 0 to 7. Read only: this driver never transmits."
+get     = "PALEVEL?"
+returns = { type = "int" }
+
+[[command]]
+id      = "power.rail_1v8"
+doc     = "Whether the radio chip's 1.8 V supply is on (1) or off (0). Read only."
+get     = "V18?"
+returns = { type = "int" }
+
+[[command]]
+id      = "led.user"
+doc     = "The USR light. Switched off whenever the radio stops."
+args    = [
+  { name = "state", type = "bool" },
+]
+set     = "LED:USR {state}"
+get     = "LED:USR?"
+returns = { type = "int" }
+
+[[command]]
+id      = "led.rx"
+doc     = "The RX light. The firmware also drives it by itself while receiving."
+args    = [
+  { name = "state", type = "bool" },
+]
+set     = "LED:RX {state}"
+get     = "LED:RX?"
+returns = { type = "int" }
+
+[[command]]
+id      = "led.tx"
+doc     = "The TX light. Setting it only switches the light; nothing is transmitted."
+args    = [
+  { name = "state", type = "bool" },
+]
+set     = "LED:TX {state}"
+get     = "LED:TX?"
+returns = { type = "int" }
+
+[[command]]
+id     = "radio.stop"
+doc    = "End whatever the radio is doing and return it to idle. Also resets the channel to 2441 MHz and switches the lights and high-gain mode off."
+action = "STOP"

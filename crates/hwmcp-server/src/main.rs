@@ -16,6 +16,7 @@ use serde::Deserialize;
 use crate::bench::{Bench, Entry};
 
 mod bench;
+mod clients;
 mod daemon;
 mod lint;
 mod mcp;
@@ -144,6 +145,18 @@ enum BenchCommand {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Show how to connect an AI client (Claude, ChatGPT, Grok, Gemini, editors, ...) to this server.
+    /// Without a name it lists the clients it knows.
+    Setup {
+        /// The client, e.g. `claude-desktop`, `chatgpt`, `codex`, `grok-build`; or `tunnel`.
+        client: Option<String>,
+        /// The daemon's MCP address to show, if it is not the default one.
+        #[arg(long, value_name = "URL")]
+        url: Option<String>,
+        /// Print the whole guide as Markdown (this is how docs/CLIENTS.md is made).
+        #[arg(long, conflicts_with_all = ["client", "url"])]
+        markdown: bool,
+    },
     /// Manage the instruments saved by name: `bench list`, `bench add`, `bench remove`.
     Bench {
         /// The bench file, if not the default one.
@@ -289,6 +302,23 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     match cli.command {
+        Command::Setup { markdown: true, .. } => print!("{}", clients::guide()),
+        Command::Setup { client, url, .. } => {
+            let setup = clients::Setup::here(url);
+            match client.as_deref().map(str::trim) {
+                None => print!("{}", clients::overview()),
+                Some("tunnel") => print!("{}", clients::tunnel(&setup)),
+                Some(name) => match clients::find(name) {
+                    Some(client) => print!("{}", clients::instructions(client, &setup)),
+                    None => {
+                        return Err(format!(
+                            "no setup instructions for {name:?}; run `hardware-mcp setup` for the list"
+                        )
+                        .into())
+                    }
+                },
+            }
+        }
         Command::Bench { bench_file, action } => {
             let mut bench = Bench::load(&bench_file.unwrap_or_else(Bench::default_path))?;
             match action {

@@ -84,6 +84,13 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
                 }
                 Err(why) => Some(why),
             },
+            Protocol::Ubertooth => match hwmcp_protocol::ubertooth::Command::parse(&message) {
+                Ok(Some(_)) => None,
+                Ok(None) => Some(
+                    "is not in the Ubertooth adapter's dialect (see hwmcp_protocol::ubertooth)".to_string(),
+                ),
+                Err(why) => Some(why),
+            },
             // A second line would be a second command the driver never declared.
             Protocol::Scpi | Protocol::Shell => message
                 .contains(';')

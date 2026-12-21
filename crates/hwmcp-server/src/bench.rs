@@ -391,6 +391,7 @@ mod tests {
             can_capture_waveform: false,
             can_screenshot: false,
             can_sweep: false,
+            can_scan_spectrum: false,
             policy: PolicySummary {
                 raw: Default::default(),
                 actuate: Default::default(),

@@ -1,0 +1,180 @@
+# Ubertooth One: a 2.4 GHz radio on USB, driven with vendor control requests.
+[driver]
+id       = "greatscott.ubertooth_one"
+name     = "Great Scott Gadgets Ubertooth One (2.4 GHz receiver, spectrum scan)"
+class    = ["spectrum_analyzer"]
+protocol = "ubertooth"
+status   = "untested"
+coverage = "partial"
+idn_examples = [
+  "Great Scott Gadgets,Ubertooth One,0123456789abcdef0123456789abcdef,2020-12-R1",
+  "Great Scott Gadgets,Ubertooth Zero,0123456789abcdef0123456789abcdef,2018-12-R1",
+]
+notes = """
+Written from the Ubertooth firmware and host library sources; never run
+against the hardware. Connect with ubertooth:// (or ubertooth://<usb-serial>
+when several are plugged in). On Linux the user needs access to the USB
+device (the udev rule that ships with the Ubertooth tools gives it); on
+Windows the device needs the WinUSB driver.
+RECEIVE ONLY. This driver reads the device's state and runs its spectrum
+scan. Nothing that transmits is mapped, and the adapter has no message for
+it: test carrier, range test, repeater, jamming, Bluetooth advertising and
+connections, packet injection, amplifier settings and raw radio register
+writes cannot be reached through raw access either.
+The device is not a spectrum analyzer. Its scan steps through the band one
+megahertz at a time and reports the radio chip's signal strength reading for
+each step. LEVELS ARE NOT CALIBRATED: they are that reading minus 54, the
+offset the chip's datasheet gives, with the antenna, the amplifier and
+temperature not accounted for. Use them to see which frequencies are busy
+and how they compare; treat absolute numbers as approximate and say so.
+Each step is looked at very briefly, so short transmissions (Bluetooth) are
+caught only sometimes: use more passes and read the peak trace for those,
+the average trace for steady signals (Wi-Fi).
+The scan range declared here is the 2.4 GHz band the radio chip is specified
+for. The firmware accepts 2049 to 3072 MHz; outside the band the readings
+mean little.
+Stopping the radio, which every spectrum scan does before and after, resets
+the channel to 2441 MHz and switches the lights and high-gain mode off.
+During a scan the firmware itself turns the amplifier enable pin on while
+the radio chip is in receive mode.
+Not mapped: Bluetooth Classic and Low Energy sniffing, following
+connections, clock and hopping control, firmware update, reset.
+"""
+
+[identify]
+manufacturer = "Great Scott Gadgets"
+model        = "BOARD?"
+serial       = "SERIAL?"
+firmware     = "FW?"
+
+[[match]]
+idn = { manufacturer = "Great Scott Gadgets", model = "Ubertooth (One|Zero)" }
+
+[capability.spectrum]
+query          = "SPECAN? {start} {stop} {passes}"
+decoder        = "frequency_levels"
+traces         = ["peak", "average"]
+min_frequency  = 2.4e9
+max_frequency  = 2.483e9
+resolution     = 1e6
+default_passes = 10
+max_passes     = 200
+calibrated     = false
+timeout_ms     = 60000
+
+[[command]]
+id      = "system.api_version"
+doc     = "USB API version of the firmware, such as 1.07."
+get     = "API?"
+returns = { type = "string" }
+
+[[command]]
+id      = "system.compile_info"
+doc     = "Build information of the firmware: version, who built it and when."
+get     = "COMPILE?"
+returns = { type = "string" }
+
+[[command]]
+id      = "system.part_number"
+doc     = "Part number of the microcontroller, in hexadecimal."
+get     = "PARTNUM?"
+returns = { type = "string" }
+
+[[command]]
+id      = "system.ping"
+doc     = "Check that the device answers; reads 1."
+get     = "PING?"
+returns = { type = "int" }
+
+[[command]]
+id      = "radio.channel"
+doc     = "Centre frequency the radio is tuned to, in megahertz. Reset to 2441 whenever the radio stops, which includes every spectrum scan."
+args    = [
+  { name = "mhz", type = "int", min = 2268, max = 2794 },
+]
+set     = "CHANnel {mhz}"
+get     = "CHANnel?"
+returns = { type = "int" }
+
+[[command]]
+id      = "radio.modulation"
+doc     = "Modulation the receiver is set up for."
+args    = [
+  { name = "mode", type = "enum", values = ["BT_BASIC_RATE", "BT_LOW_ENERGY", "80211_FHSS", "NONE"] },
+]
+set     = "MODulation {mode}"
+get     = "MODulation?"
+returns = { type = "enum", values = ["BT_BASIC_RATE", "BT_LOW_ENERGY", "80211_FHSS", "NONE"] }
+
+[[command]]
+id      = "radio.high_gain"
+doc     = "High-gain mode of the receive amplifier. Switched off whenever the radio stops."
+args    = [
+  { name = "state", type = "bool" },
+]
+set     = "HGM {state}"
+get     = "HGM?"
+returns = { type = "int" }
+
+[[command]]
+id      = "radio.squelch"
+doc     = "Squelch threshold of the receiver, a signed signal strength value; packets weaker than it are dropped."
+args    = [
+  { name = "level", type = "int", min = -128, max = 127 },
+]
+set     = "SQUELCH {level}"
+get     = "SQUELCH?"
+returns = { type = "int" }
+
+[[command]]
+id      = "radio.amplifier_enabled"
+doc     = "Whether the amplifier enable pin is on (1) or off (0). The firmware switches it on by itself during a spectrum scan. Read only."
+get     = "PAEN?"
+returns = { type = "int" }
+
+[[command]]
+id      = "radio.amplifier_level"
+doc     = "Transmit amplifier level stored in the device, 0 to 7. Read only: this driver never transmits."
+get     = "PALEVEL?"
+returns = { type = "int" }
+
+[[command]]
+id      = "power.rail_1v8"
+doc     = "Whether the radio chip's 1.8 V supply is on (1) or off (0). Read only."
+get     = "V18?"
+returns = { type = "int" }
+
+[[command]]
+id      = "led.user"
+doc     = "The USR light. Switched off whenever the radio stops."
+args    = [
+  { name = "state", type = "bool" },
+]
+set     = "LED:USR {state}"
+get     = "LED:USR?"
+returns = { type = "int" }
+
+[[command]]
+id      = "led.rx"
+doc     = "The RX light. The firmware also drives it by itself while receiving."
+args    = [
+  { name = "state", type = "bool" },
+]
+set     = "LED:RX {state}"
+get     = "LED:RX?"
+returns = { type = "int" }
+
+[[command]]
+id      = "led.tx"
+doc     = "The TX light. Setting it only switches the light; nothing is transmitted."
+args    = [
+  { name = "state", type = "bool" },
+]
+set     = "LED:TX {state}"
+get     = "LED:TX?"
+returns = { type = "int" }
+
+[[command]]
+id     = "radio.stop"
+doc    = "End whatever the radio is doing and return it to idle. Also resets the channel to 2441 MHz and switches the lights and high-gain mode off."
+action = "STOP"

@@ -520,7 +520,7 @@ checksum = "62d75c6c4b2ce8385bdbe2bd2355b3df6a50f75d42b18d460d05c6e094c025b3"
 
 [[package]]
 name = "hwmcp-core"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "serde",
  "thiserror",
@@ -528,8 +528,9 @@ dependencies = [
 
 [[package]]
 name = "hwmcp-discovery"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
+ "hwmcp-transport",
  "nusb",
  "serde",
  "tokio",
@@ -538,7 +539,7 @@ dependencies = [
 
 [[package]]
 name = "hwmcp-driver"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "hwmcp-core",
  "regex",
@@ -549,7 +550,7 @@ dependencies = [
 
 [[package]]
 name = "hwmcp-protocol"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "async-trait",
  "bpio2",
@@ -563,7 +564,7 @@ dependencies = [
 
 [[package]]
 name = "hwmcp-server"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "async-trait",
  "axum",
@@ -587,7 +588,7 @@ dependencies = [
 
 [[package]]
 name = "hwmcp-session"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -604,7 +605,7 @@ dependencies = [
 
 [[package]]
 name = "hwmcp-sim"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "async-trait",
  "bpio2",
@@ -618,7 +619,7 @@ dependencies = [
 
 [[package]]
 name = "hwmcp-transport"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "async-trait",
  "hwmcp-core",

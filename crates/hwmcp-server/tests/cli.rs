@@ -165,7 +165,7 @@ fn driver_lint_passes_the_library_and_fails_a_bad_descriptor() {
     let files = run(&["driver", "lint", "--strict", &repository("drivers")]);
     assert!(files.status.success(), "{}", text(&files.stdout));
     assert!(
-        text(&files.stdout).contains("15 descriptor(s) checked"),
+        text(&files.stdout).contains("17 descriptor(s) checked"),
         "{}",
         text(&files.stdout)
     );
@@ -364,4 +364,57 @@ fn bench_adds_lists_and_removes_saved_devices() {
         default.trim().ends_with("bench.toml") && default.contains("hardware-mcp"),
         "{default}"
     );
+}
+
+#[test]
+fn setup_shows_how_to_connect_each_client() {
+    let listed = text(&run(&["setup"]).stdout);
+    for id in [
+        "claude-code",
+        "claude-desktop",
+        "chatgpt",
+        "codex",
+        "grok-build",
+        "gemini-cli",
+        "tunnel",
+    ] {
+        assert!(listed.contains(id), "{id} is missing from:\n{listed}");
+    }
+    assert!(listed.contains("hardware-mcp setup <client>"), "{listed}");
+
+    // The instructions carry this binary's real path, and the address asked for.
+    let binary = env!("CARGO_BIN_EXE_hardware-mcp");
+    let desktop = text(&run(&["setup", "Claude Desktop"]).stdout);
+    assert!(
+        desktop.contains("claude_desktop_config.json") && desktop.contains("\"args\": [\"serve\"]"),
+        "{desktop}"
+    );
+    assert!(desktop.contains(&binary.replace('\\', "\\\\")), "{desktop}");
+    let codex = text(&run(&["setup", "codex", "--url", "http://127.0.0.1:9999/mcp"]).stdout);
+    assert!(
+        codex.contains("codex mcp add hardware --url http://127.0.0.1:9999/mcp"),
+        "{codex}"
+    );
+    assert!(codex.contains("[mcp_servers.hardware]"), "{codex}");
+    let tunnel = text(&run(&["setup", "tunnel"]).stdout);
+    assert!(
+        tunnel.contains("--token") && tunnel.contains("?token=YOUR-TOKEN"),
+        "{tunnel}"
+    );
+
+    let unknown = run(&["setup", "netscape"]);
+    assert!(!unknown.status.success());
+    assert!(text(&unknown.stderr).contains("run `hardware-mcp setup` for the list"));
+}
+
+#[test]
+fn the_client_guide_in_the_repository_is_the_generated_one() {
+    let generated = text(&run(&["setup", "--markdown"]).stdout);
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/CLIENTS.md");
+    let stored = std::fs::read_to_string(path).unwrap_or_default();
+    assert!(
+        stored == generated,
+        "docs/CLIENTS.md is out of date; regenerate it with: hardware-mcp setup --markdown > docs/CLIENTS.md"
+    );
+    assert!(generated.contains("# Connecting AI clients") && generated.contains("/path/to/hardware-mcp"));
 }

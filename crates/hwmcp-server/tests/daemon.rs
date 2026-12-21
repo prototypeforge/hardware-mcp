@@ -100,6 +100,8 @@ struct Client {
     url: String,
     session: String,
     token: Option<String>,
+    /// Send this Host header, as a tunnel would.
+    host: Option<String>,
     next_id: u64,
 }
 
@@ -115,6 +117,7 @@ impl Client {
             url: format!("{}/mcp", daemon.base.replace("0.0.0.0", "127.0.0.1")),
             session: String::new(),
             token: token.map(str::to_string),
+            host: None,
             next_id: 1,
         };
         let init = client.request(
@@ -140,6 +143,11 @@ impl Client {
         }
         if let Some(token) = &self.token {
             request = request.header("Authorization", format!("Bearer {token}"));
+        }
+        if let Some(host) = &self.host {
+            request = request
+                .header("Host", host)
+                .header("X-Forwarded-For", "203.0.113.9");
         }
         let mut response = request.send(message.to_string()).unwrap();
         if let Some(id) = response.headers().get("mcp-session-id") {
@@ -420,6 +428,110 @@ fn requests_a_web_page_could_forge_are_refused() {
     let host = format!("localhost:{port}");
     let origin = format!("http://{host}");
     assert_eq!(get(&by_name, &[("Host", &host), ("Origin", &origin)]).0, 200);
+}
+
+#[test]
+fn the_live_view_offers_setup_instructions_for_this_daemon() {
+    let daemon = Daemon::start(&["--sim", "dmm"]);
+    let page = get(&format!("{}/", daemon.base), &[]).1;
+    assert!(
+        page.contains("Connect an AI client") && page.contains("/api/clients"),
+        "the page has the panel"
+    );
+
+    let listed = get_json(&format!("{}/api/clients", daemon.base));
+    // The address in the instructions is the one this daemon really listens on.
+    let mcp_url = format!("{}/mcp", daemon.base);
+    assert_eq!(listed["mcp_url"], mcp_url);
+    assert_eq!(listed["token_required"], false);
+    let clients = listed["clients"].as_array().unwrap();
+    let by_id = |id: &str| {
+        clients
+            .iter()
+            .find(|c| c["id"] == id)
+            .unwrap_or_else(|| panic!("no {id}"))
+    };
+    for id in [
+        "claude-code",
+        "claude-desktop",
+        "chatgpt",
+        "codex",
+        "grok-build",
+        "gemini-cli",
+        "vscode",
+        "cursor",
+        "tunnel",
+    ] {
+        assert!(!by_id(id)["text"].as_str().unwrap().is_empty(), "{id}");
+    }
+    let claude = by_id("claude-code")["text"].as_str().unwrap();
+    assert!(
+        claude.contains(&format!("claude mcp add --transport http hardware {mcp_url}")),
+        "{claude}"
+    );
+    // The path is the daemon's own binary, ready to paste.
+    assert!(claude.contains(env!("CARGO_BIN_EXE_hardware-mcp")), "{claude}");
+    assert_eq!(by_id("chatgpt")["reach"], "cloud");
+    assert_eq!(by_id("claude-code")["reach"], "local");
+
+    // Behind a token like everything else.
+    let locked = Daemon::start(&["--sim", "dmm", "--token", TOKEN]);
+    let url = format!("{}/api/clients", locked.base);
+    assert_eq!(get(&url, &[]).0, 401);
+    let (status, body) = get(&format!("{url}?token={TOKEN}"), &[]);
+    assert_eq!(status, 200);
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(body["token_required"], true);
+    // The token itself is never written into the instructions.
+    assert!(!body.to_string().contains(TOKEN));
+}
+
+#[test]
+fn a_tunnel_gets_in_only_with_a_token() {
+    // No token: a request that a tunnel passed on is refused, whatever it calls the host.
+    let open = Daemon::start(&["--sim", "dmm"]);
+    for path in ["/", "/api/state", "/mcp"] {
+        let url = format!("{}{path}", open.base);
+        let (status, body) = get(&url, &[("Host", "bench.trycloudflare.example")]);
+        assert_eq!(status, 403, "{path}");
+        assert!(body.contains("--token"), "{body}");
+        // A tunnel told to rewrite the Host header still gives itself away.
+        for header in [
+            "X-Forwarded-For",
+            "X-Forwarded-Host",
+            "Forwarded",
+            "Cf-Connecting-Ip",
+            "X-Real-Ip",
+        ] {
+            let (status, body) = get(&url, &[(header, "203.0.113.9")]);
+            assert_eq!(status, 403, "{path} {header}");
+            assert!(body.contains("proxy or tunnel"), "{body}");
+        }
+    }
+
+    // With a token the same requests are served, and the token is still required.
+    let daemon = Daemon::start(&["--sim", "dmm", "--token", TOKEN]);
+    let url = format!("{}/api/state", daemon.base);
+    let bearer = format!("Bearer {TOKEN}");
+    let tunnel = [
+        ("Host", "bench.trycloudflare.example"),
+        ("X-Forwarded-For", "203.0.113.9"),
+    ];
+    assert_eq!(get(&url, &tunnel).0, 401);
+    let mut with_token = tunnel.to_vec();
+    with_token.push(("Authorization", &bearer));
+    assert_eq!(get(&url, &with_token).0, 200);
+    // Clients that can only be given a URL carry the token in it.
+    assert_eq!(get(&format!("{url}?token={TOKEN}"), &tunnel).0, 200);
+
+    // A whole MCP session under the tunnel's host name.
+    let mut client = Client::connect_with(&daemon, Some(TOKEN));
+    client.host = Some("bench.trycloudflare.example".into());
+    let reading = client.ok(
+        "measure",
+        json!({ "device": "multimeter", "quantity": "voltage_dc" }),
+    );
+    assert_eq!(reading["unit"], "V");
 }
 
 #[test]

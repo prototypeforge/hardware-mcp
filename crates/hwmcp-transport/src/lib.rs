@@ -12,12 +12,14 @@ mod stream;
 #[cfg(feature = "usb")]
 pub mod usb;
 pub mod usbtmc;
+pub mod vendor_usb;
 pub mod vxi11;
 
 pub use hislip::HislipTransport;
 pub use stream::{
     open_serial, open_tcp, BoxStream, ByteStream, SerialTransport, StreamTransport, TcpTransport,
 };
+pub use vendor_usb::{VendorUsb, VendorUsbId};
 pub use vxi11::Vxi11Transport;
 
 /// Default raw SCPI socket port (vendor-specific; 5025 is the common one).
@@ -71,6 +73,9 @@ pub enum Address {
     Bpio2 { path: String },
     /// A NanoVNA V2 or LiteVNA (binary protocol) on a serial port: `nanovna2:///dev/ttyACM0`.
     NanovnaV2 { path: String, baud: u32 },
+    /// An Ubertooth One on USB: `ubertooth://` for the only one plugged in, or
+    /// `ubertooth://<usb-serial>` to pick one of several.
+    Ubertooth { serial: Option<String> },
     /// A bridge program the operator configured: `plugin://name`.
     Plugin { name: String },
     /// Built-in simulated instrument: `sim://dmm`.
@@ -90,6 +95,14 @@ impl Address {
             .split_once("://")
             .ok_or_else(|| bad("expected scheme://, for example tcp://192.168.1.50:5025 or sim://dmm"))?;
         let rest = rest.trim_end_matches('/');
+        if scheme == "ubertooth" {
+            if !rest.chars().all(|c| c.is_ascii_alphanumeric()) {
+                return Err(bad("a USB serial number may only contain letters and digits"));
+            }
+            return Ok(Self::Ubertooth {
+                serial: (!rest.is_empty()).then(|| rest.to_string()),
+            });
+        }
         if rest.is_empty() {
             return Err(bad("missing host or model"));
         }
@@ -272,6 +285,7 @@ impl std::fmt::Display for Address {
             Self::ModbusTcp { host, port, unit } => {
                 write!(f, "modbus-tcp://{}:{port}?unit={unit}", bracket(host))
             }
+            Self::Ubertooth { serial } => write!(f, "ubertooth://{}", serial.as_deref().unwrap_or("")),
             Self::Plugin { name } => write!(f, "plugin://{name}"),
             Self::Sim { model } => write!(f, "sim://{model}"),
         }
@@ -401,6 +415,16 @@ mod tests {
                 unit: 7
             }
         );
+        assert_eq!(parse("ubertooth://"), Address::Ubertooth { serial: None });
+        assert_eq!(parse("ubertooth://").to_string(), "ubertooth://");
+        assert_eq!(
+            parse("ubertooth://0A1b"),
+            Address::Ubertooth {
+                serial: Some("0A1b".into())
+            }
+        );
+        assert_eq!(parse("ubertooth://0A1b").to_string(), "ubertooth://0A1b");
+        assert!(Address::parse("ubertooth://a/b").is_err());
         assert_eq!(
             parse("nanovna2:///dev/ttyACM0"),
             Address::NanovnaV2 {

@@ -141,6 +141,7 @@ fn lists_the_tool_surface() {
             "screenshot",
             "search_commands",
             "snapshot",
+            "spectrum",
             "sweep"
         ]
     );
@@ -914,6 +915,107 @@ fn sweep_returns_a_summary_and_saves_a_touchstone_file() {
         .as_str()
         .unwrap()
         .contains("cannot sweep"));
+}
+
+#[test]
+fn scans_the_spectrum_with_an_ubertooth_and_saves_every_bin() {
+    let data = DataDir::new("spectrum");
+    let mut client = Client::start(&["serve", "--sim", "ubertooth,dmm", "--data-dir", data.arg()]);
+    let listed = client.call("devices", json!({}));
+    let device = listed["structuredContent"]["devices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["driver"] == "sim.ubertooth")
+        .unwrap()
+        .clone();
+    // Named after what the device calls itself; the simulator reports a made-up board.
+    assert_eq!(device["alias"], "board-83");
+    assert_eq!(device["can_scan_spectrum"], true);
+    assert_eq!(device["identity"]["model"], "board 83");
+
+    let overview = client.call("describe", json!({ "device": "board-83" }));
+    let overview = &overview["structuredContent"];
+    assert_eq!(overview["protocol"], "ubertooth");
+    let capability = &overview["capabilities"]["spectrum"];
+    assert_eq!(capability["traces"], json!(["peak", "average"]));
+    assert_eq!(capability["calibrated"], false);
+    assert_eq!(
+        (&capability["min_frequency_hz"], &capability["max_frequency_hz"]),
+        (&json!(2.4e9), &json!(2.483e9))
+    );
+
+    // No address, no range: "the spectrum analyzer" and the whole band.
+    let result = client.call("spectrum", json!({ "device": "spectrum analyzer", "passes": 6 }));
+    let scan = &result["structuredContent"];
+    assert_ne!(result["isError"], true, "{result}");
+    assert_eq!(scan["device"], "board-83");
+    assert_eq!((&scan["bins"], &scan["passes"]), (&json!(84), &json!(6)));
+    assert_eq!(
+        (&scan["start_hz"], &scan["stop_hz"]),
+        (&json!(2.4e9), &json!(2.483e9))
+    );
+    assert_eq!(scan["resolution_hz"], 1e6);
+    assert_eq!(scan["traces"][0]["name"], "peak");
+    assert_eq!(scan["traces"][0]["max_dbm"], -58.0);
+    assert_eq!(scan["traces"][0]["max_dbm_at_hz"], 2.437e9);
+    assert_eq!(scan["traces"][1]["name"], "average");
+    // Most of the band is empty, so the median is the noise floor.
+    assert!(scan["traces"][0]["median_dbm"].as_f64().unwrap() < -90.0);
+    let peaks = scan["peaks"]["found"].as_array().unwrap();
+    assert_eq!(peaks[0], json!({ "hz": 2.437e9, "dbm": -58.0 }));
+    assert_eq!(peaks[1], json!({ "hz": 2.402e9, "dbm": -70.0 }));
+    assert_eq!(scan["calibrated"], false);
+    assert!(scan["caution"].as_str().unwrap().starts_with("UNCALIBRATED"));
+    assert!(result.to_string().len() < 2500, "the reply stays small");
+
+    let path = scan["file"].as_str().unwrap();
+    assert!(path.ends_with("-board-83-spectrum.csv"), "{path}");
+    let file = std::fs::read_to_string(path).unwrap();
+    let mut lines = file.lines();
+    assert_eq!(lines.next(), Some("frequency_hz,peak_dbm,average_dbm"));
+    assert_eq!(lines.clone().count(), 84);
+    assert!(lines.any(|l| l.starts_with("2437000000,-58,-58")), "{file}");
+    let read = client.request("resources/read", json!({ "uri": scan["resource"] }));
+    assert_eq!(read["contents"][0]["text"], file);
+
+    // A part of the band, with the default number of passes.
+    let narrow = client.call(
+        "spectrum",
+        json!({ "device": "board-83", "start_hz": 2.43e9, "stop_hz": 2.445e9 }),
+    );
+    assert_eq!(narrow["structuredContent"]["bins"], 16);
+    assert_eq!(narrow["structuredContent"]["passes"], 10);
+
+    // Out of the band, and on a device that cannot scan: explained.
+    let wide = client.call(
+        "spectrum",
+        json!({ "device": "board-83", "start_hz": 2.3e9, "stop_hz": 2.5e9 }),
+    );
+    assert_eq!(wide["isError"], true);
+    assert!(wide["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("2483000000 Hz"));
+    let refused = client.call("spectrum", json!({ "device": "sim-dmm" }));
+    assert_eq!(refused["isError"], true);
+    assert!(refused["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("cannot scan a spectrum"));
+
+    // Device commands go through `invoke`; raw access cannot reach a transmitter either.
+    let board = client.call(
+        "invoke",
+        json!({ "device": "board-83", "command": "system.api_version" }),
+    );
+    assert_eq!(board["structuredContent"]["value"], "1.07");
+    let found = client.call(
+        "search_commands",
+        json!({ "device": "board-83", "query": "transmit" }),
+    );
+    let ids = found["structuredContent"].to_string();
+    assert!(!ids.contains("jam") && !ids.contains("tx_test"), "{ids}");
 }
 
 #[test]

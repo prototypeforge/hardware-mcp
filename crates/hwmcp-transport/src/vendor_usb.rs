@@ -1,0 +1,45 @@
+//! USB devices that are driven with vendor control requests and one bulk IN
+//! endpoint, instead of a standard class such as USBTMC. The trait is all an
+//! adapter needs, so the same adapter runs against real hardware and against
+//! a simulated device.
+
+use std::time::Duration;
+
+use async_trait::async_trait;
+use hwmcp_core::Result;
+
+/// Vendor-specific access to one USB device.
+///
+/// A request the device refuses (a stalled control transfer) is reported as
+/// [`hwmcp_core::Error::Protocol`]; a dead bus as `Transport`; silence as `Timeout`.
+#[async_trait]
+pub trait VendorUsb: Send {
+    /// A vendor request to the device that returns data (`bmRequestType` 0xC0).
+    async fn control_in(
+        &mut self,
+        request: u8,
+        value: u16,
+        index: u16,
+        length: u16,
+        timeout: Duration,
+    ) -> Result<Vec<u8>>;
+    /// A vendor request to the device without data (`bmRequestType` 0x40).
+    async fn control_out(&mut self, request: u8, value: u16, index: u16, timeout: Duration) -> Result<()>;
+    /// One transfer from the device's bulk IN endpoint. May be shorter than a full packet.
+    async fn bulk_in(&mut self, timeout: Duration) -> Result<Vec<u8>>;
+    /// The device release number from the USB device descriptor (`bcdDevice`).
+    fn release(&self) -> u16;
+}
+
+/// Which device to open, and where its data comes out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VendorUsbId {
+    /// Accepted (vendor id, product id) pairs.
+    pub ids: Vec<(u16, u16)>,
+    /// The USB serial number string, compared without regard to case. `None`: the first device found.
+    pub serial: Option<String>,
+    pub interface: u8,
+    pub bulk_in: u8,
+    /// Size of one bulk read.
+    pub packet: usize,
+}

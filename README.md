@@ -15,7 +15,7 @@ instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators
 
 > **Status: alpha.** Milestones M0 to M4 are implemented and tested against simulated instruments:
 > LAN (raw socket, HiSLIP, VXI-11), USB and serial transports, Modbus and serial-shell instruments,
-> discovery, a typed command model, measurements, waveform capture, frequency sweeps, screenshots, an
+> discovery, a typed command model, measurements, waveform capture, frequency sweeps, spectrum scans, screenshots, an
 > operator safety policy with confirmations, session record / replay, driver lint and coverage tools, and
 > a daemon that shares the bench between several clients over HTTP, with a live view in the browser.
 > **Maintainer-verified hardware includes the LiteVNA and NanoVNA.** A contributor also tested all four
@@ -107,11 +107,12 @@ scale, so the surface is layered:
 | `measure` | Class-level measurement (DMM reading, scope auto-measurement) |
 | `capture` | Acquire a waveform. Saves all samples to a CSV file, returns statistics and a short preview |
 | `sweep` | Run a frequency sweep on a network analyzer. Saves a Touchstone file, returns per-parameter extremes and the best match |
+| `spectrum` | Scan a band with a spectrum analyzer or scanning receiver. Saves every bin as CSV, returns the level range, a noise floor estimate and the strongest peaks |
 | `screenshot` | Grab the instrument display as an image |
 | `snapshot` / `restore` | Save every setting the driver can read and write, and write them back later |
 | `raw` | Escape hatch, policy-gated |
 
-Bulk data never goes into the conversation: `capture`, `sweep`, `screenshot` and `snapshot` write files and return
+Bulk data never goes into the conversation: `capture`, `sweep`, `spectrum`, `screenshot` and `snapshot` write files and return
 a summary. The files are also offered as MCP resources (`hwmcp://data/<file>`), next to `hwmcp://devices`.
 
 ## Drivers
@@ -177,11 +178,12 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 read-only device, protocol, pins and power status; I2C scan and register reads at 3.3 V, VL53L0X ranging |
 | `nanovna.v2` | NanoVNA V2 family and LiteVNA 62 / 64 (binary protocol) | **verified** on a LiteVNA | S11 / S21 sweeps, **uncalibrated**; sweep settings, battery voltage (LiteVNA), hand the screen back |
 | `nanovna.nanovna` | NanoVNA-H / -H4 (serial shell; not the V2 or LiteVNA) | **verified** on a NanoVNA | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
+| `greatscott.ubertooth_one` | Great Scott Gadgets Ubertooth One (USB) | untested on hardware | **receive only**: 2.4 GHz spectrum scan (1 MHz steps, **uncalibrated** levels), channel, modulation, squelch, high-gain mode, lights, firmware and board information. Nothing that transmits is mapped |
 | `generic.scpi` | anything that answers `*IDN?` | n/a | identification and policy-gated `raw` only |
-| `sim.dmm`, `sim.scope`, `sim.psu`, `sim.vna` | built-in simulators | simulated | everything their descriptors declare |
+| `sim.dmm`, `sim.scope`, `sim.psu`, `sim.vna`, `sim.vna2`, `sim.ubertooth` | built-in simulators | simulated | everything their descriptors declare |
 
-"Verified" means the maintainer has run the driver against the real instrument. "Untested on hardware" means written from the manufacturer's programming guide (for the Riden and NanoVNA
-drivers: from open-source register maps and firmware sources) and checked for internal consistency, but
+"Verified" means the maintainer has run the driver against the real instrument. "Untested on hardware" means written from the manufacturer's programming guide (for the Riden, NanoVNA and
+Ubertooth drivers: from open-source register maps and firmware sources) and checked for internal consistency, but
 never run against the real instrument. Each descriptor's `notes` say what it was written from and what it
 leaves out. Reports and recorded sessions are very welcome.
 
@@ -204,6 +206,11 @@ The command model is the same for every instrument; only the text in a descripto
   reads and writes and a sweep, written as `REG? 0x20 u16`, `REG 0x26 u8 2` and `SWEEP? {start} {stop} {points}`.
   These devices send raw data: their stored calibration is not applied, and host-side correction is not
   implemented yet, so every sweep result is marked `"calibrated": false` with a caution for the model.
+- **Ubertooth One** (`protocol = "ubertooth"`): USB vendor requests, written as `CHANnel {mhz}`,
+  `SQUELCH?` or `SPECAN? {start} {stop} {passes}`. The adapter is **receive only**: it has no message
+  for the firmware's transmit, jamming, injection, register-write, reset or firmware-update requests, so
+  neither a driver nor `raw` can reach them. Its levels are signal strength indications, so every scan
+  is marked `"calibrated": false`.
 - **Anything else**, through a **bridge plugin**: a program the operator configures that presents its
   instrument as line-based SCPI on standard input and output. The server starts it when a model connects
   to `plugin://name`; a model can never choose what is run. Add a descriptor for the bridged instrument
@@ -300,11 +307,37 @@ Claude Code:
 claude mcp add hardware -- /path/to/hardware-mcp serve --sim dmm,scope
 ```
 
-Any other MCP client:
+Most other MCP clients:
 
 ```json
 { "mcpServers": { "hardware": { "command": "/path/to/hardware-mcp", "args": ["serve", "--sim", "dmm,scope"] } } }
 ```
+
+### Connect your AI client
+
+`hardware-mcp setup` prints the steps for your client, with the real path of your binary filled in:
+
+```sh
+hardware-mcp setup                  # the clients it knows
+hardware-mcp setup claude-desktop   # steps for one of them
+hardware-mcp setup tunnel           # for clients that run in the cloud
+```
+
+| Vendor | On your machine | In the cloud (needs a tunnel) |
+|---|---|---|
+| Anthropic | Claude Code, Claude Desktop | claude.ai |
+| OpenAI | Codex CLI, Codex IDE extension, ChatGPT desktop app | ChatGPT on the web |
+| xAI | Grok Build | grok.com |
+| Google | Gemini CLI, Antigravity | Gemini app |
+| Microsoft / GitHub | VS Code with Copilot, Copilot CLI | Copilot Studio |
+| Mistral, Perplexity | | Le Chat, Perplexity |
+| Editors and terminals | Cursor, Windsurf / Devin Desktop, Cline, Continue, Zed, JetBrains, Kiro, Amazon Q CLI, Warp | |
+| Local and open models | LM Studio, Goose, opencode, Open WebUI, Jan | |
+
+The full guide is [docs/CLIENTS.md](docs/CLIENTS.md); the daemon's live view shows the same steps under
+"Connect an AI client". Each entry follows the vendor's own documentation and says when it was read; none
+has been tried against a real client by this project yet. A client in a vendor's cloud cannot see your
+machine: it needs a public address, and the daemon lets a tunnel in only when it has a token.
 
 Then ask the model to *measure the DC voltage*, or to *show what is on channel 1 of the scope*.
 
@@ -323,18 +356,20 @@ you will [not need the address again](#name-your-devices):
 | `shell:///dev/ttyACM0` | A text shell on a serial port (classic NanoVNA: -H, -H4) |
 | `bpio2://COM7`, `bpio2:///dev/ttyACM1`, `sim://bp5` | [Bus Pirate 5](docs/DRIVERS.md#bus-pirate-5-bpio2), status, I2C reads and VL53L0X ranging on the binary USB port or a simulated endpoint |
 | `nanovna2:///dev/ttyACM0` | NanoVNA V2 family or LiteVNA, binary protocol on a serial port |
+| `ubertooth://` | An Ubertooth One on USB. `ubertooth://<usb-serial>` picks one of several |
 | `plugin://oven` | A bridge program defined in the config file |
-| `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2` | Built-in simulators: multimeter, oscilloscope, Modbus power supply, shell network analyzer, NanoVNA V2 protocol network analyzer |
+| `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2`, `sim://ubertooth` | Built-in simulators: multimeter, oscilloscope, Modbus power supply, shell network analyzer, NanoVNA V2 protocol network analyzer, Ubertooth One |
 
 On Linux, USB access needs permission to open the device; add a udev rule for your instrument or you will
-get "permission denied".
+get "permission denied". On Windows, an Ubertooth needs the WinUSB driver (not verified here).
 
 `hardware-mcp discover` (or the `discover` tool) lists instruments that announce themselves on the local
-network, USB test and measurement devices and USB serial adapters, with the address to connect to.
+network, USB test and measurement devices, an Ubertooth on USB and USB serial adapters, with the address
+to connect to.
 
 | Option | Meaning |
 |---|---|
-| `--sim dmm,scope,psu,vna,vna2` | Pre-connect simulated instruments |
+| `--sim dmm,scope,psu,vna,vna2,ubertooth,bp5` | Pre-connect simulated instruments |
 | `--config <file>` | Policy, startup connections and bridge plugins, see [Safety](#safety) |
 | `--allow-raw deny\|queries\|confirm\|all` | What the `raw` tool may send. Overrides the config file's default |
 | `--allow-actuate[=deny\|confirm\|allow]` | Commands that energize or switch hardware. Bare flag means `allow`. Overrides the config file's default |
@@ -449,6 +484,7 @@ The live view only watches. It has no controls, and nothing a browser can reach 
 | `/` | the live view, one self-contained page (no internet needed) |
 | `/api/state` | connected devices and server facts, JSON |
 | `/api/events` | recent and live events as server-sent events; resumes after `Last-Event-ID` |
+| `/api/clients` | setup instructions for each AI client, filled in for this daemon |
 | `/healthz` | `ok`, for supervisors; never needs a token |
 
 Who is let in:
@@ -456,6 +492,8 @@ Who is let in:
 - By default the daemon listens on the loopback interface only. Requests must be addressed to
   `localhost`, `127.0.0.1` or `[::1]`, and requests carrying another site's `Origin` are refused, so a
   web page open in your browser cannot reach the instruments.
+- A tunnel or proxy (for a client in the cloud) is let in only when a token is set. Without one, a
+  request under another host name, or one carrying a proxy's forwarding headers, is refused.
 - To listen on another interface you must set a token of at least 16 characters (`--token` or the
   `HARDWARE_MCP_TOKEN` variable); the daemon refuses to start without one. Clients send
   `Authorization: Bearer <token>`; the live view takes `?token=<token>`.
@@ -466,23 +504,26 @@ Who is let in:
 
 | Area | State |
 |---|---|
-| Transports | TCP socket, HiSLIP, VXI-11, USBTMC, serial port, simulator. Text messages and IEEE 488.2 binary blocks on all of them. Bridge plugins for everything else |
-| Discovery | mDNS for the LXI service types, USB test and measurement devices, USB serial adapters |
+| Transports | TCP socket, HiSLIP, VXI-11, USBTMC, USB vendor requests (Ubertooth), serial port, simulator. Text messages and IEEE 488.2 binary blocks on all of them. Bridge plugins for everything else |
+| Discovery | mDNS for the LXI service types, USB test and measurement devices, Ubertooth on USB, USB serial adapters |
 | Protocol | SCPI: identification, queries, block data, error queue handling. Modbus RTU and TCP (holding and input registers). Serial shells |
-| Drivers | Descriptor format with identity matching (by `*IDN?` or by declared queries), channels, typed commands, measure / waveform / sweep / screenshot capabilities |
-| Tools | `discover`, `connect`, `disconnect`, `devices`, `remember`, `forget`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `screenshot`, `snapshot`, `restore`, `raw` |
+| Drivers | Descriptor format with identity matching (by `*IDN?` or by declared queries), channels, typed commands, measure / waveform / sweep / spectrum / screenshot capabilities |
+| Tools | `discover`, `connect`, `disconnect`, `devices`, `remember`, `forget`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `spectrum`, `screenshot`, `snapshot`, `restore`, `raw` |
 | Driver tools | `driver lint`, `driver coverage` |
 | Daemon | MCP over streamable HTTP for several clients sharing one bench; event stream; read-only live view; host, origin and token checks |
-| Resources | Saved captures, sweeps, screenshots and snapshots, and the device list |
+| Resources | Saved captures, sweeps, spectrum scans, screenshots and snapshots, and the device list |
 | Safety | Safety class per command; config file with global defaults, per-device rules and argument limits; confirmation through elicitation; `dangerous` always denied |
 | Record / replay | Session transcripts, replay without hardware, stored transcripts replayed in CI |
-| Simulators | Multimeter and two-channel oscilloscope, reachable in-process and over raw TCP, HiSLIP and VXI-11; a Modbus power supply with a resistive load (RTU and TCP); a network analyzer with a NanoVNA-style shell measuring a band-pass filter, and one speaking the NanoVNA V2 binary protocol |
+| Simulators | Multimeter and two-channel oscilloscope, reachable in-process and over raw TCP, HiSLIP and VXI-11; a Modbus power supply with a resistive load (RTU and TCP); a network analyzer with a NanoVNA-style shell measuring a band-pass filter, and one speaking the NanoVNA V2 binary protocol; an Ubertooth One hearing a Wi-Fi network and a Bluetooth advertiser |
 
 What has **not** been exercised on real hardware:
 
 - Rigol DS1000Z, DP800 and DG1000Z, Keysight Truevolt and Riden RD60xx. The NanoVNA and LiteVNA
   drivers have been run on the real devices, but no recorded session from them is in the repository yet,
   so CI still tests those two against simulators only;
+- the Ubertooth One driver and the USB vendor-request layer under it. They were written from the
+  Ubertooth firmware and host library sources and have only talked to this project's own simulated
+  device;
 - Modbus against a real device. It has only talked to this project's own
   simulator, which was written from the same understanding of the protocol as the client;
 - HiSLIP and VXI-11. Their message layouts and constants were checked against the IVI-6.1 specification
@@ -499,7 +540,8 @@ mDNS on more than the default network interface; GPIB; Modbus coils and discrete
 tools for power supplies and generators beyond `measure` (their functions are device commands);
 discovery of Modbus and shell devices (connect to them by address); TLS in the daemon; controls in
 the live view (it is read-only by design for now); calibration (error correction) of NanoVNA V2 and
-LiteVNA sweeps, which those devices leave to the host.
+LiteVNA sweeps, which those devices leave to the host; Bluetooth sniffing with the Ubertooth (only its
+spectrum scan and settings are mapped), and anything that makes it transmit, which is left out on purpose.
 
 ## Repository layout
 
@@ -547,6 +589,7 @@ The tests are layered like the code:
 | `hwmcp-driver/tests/library.rs` | Every descriptor in `drivers/`: valid, built in, unique ids, no two drivers claiming one instrument |
 | `hwmcp-driver/tests/protocols.rs` | Descriptors for non-SCPI instruments: identification rules, shell settings, sweep limits and decoding |
 | `hwmcp-sim/tests/nanovna2.rs` | The NanoVNA V2 / LiteVNA adapter on the wire: handshake, exact opcodes, records out of order, batched reads, incomplete sweeps, a classic NanoVNA on the port |
+| `hwmcp-protocol/src/ubertooth.rs` (unit tests) | The Ubertooth adapter against a scripted USB device: request numbers and value fields, big-endian scan packets, whole passes only, keep-alives, a scan that dies or is refused is still stopped, and that no transmit request can be sent |
 | `hwmcp-sim/tests/facades.rs` | Modbus and shell adapters on the wire: frames, damaged, late and misdirected responses, exceptions, devices that are not the expected shell |
 | `hwmcp-driver/tests/commands.rs` | Command model: argument validation, rendering, response parsing, search, descriptor mistakes |
 | `hwmcp-session/tests/drivers.rs` | Conformance: every measurement, every command in every form and every capture sequence of every driver, checking the exact messages sent; simulators against their descriptors |
@@ -567,6 +610,8 @@ A transcript dropped into `drivers/<vendor>/sessions/` is replayed automatically
 
 ## Roadmap
 
+What each release changed is in the [changelog](CHANGELOG.md).
+
 - [x] **M0 — Walking skeleton.** Workspace, core types, TCP SCPI transport, generic SCPI driver, simulator,
       MCP server with `connect` / `devices` / `measure` / `raw`.
 - [x] **M1 — Real bench.** USBTMC and serial, typed command model, first DMM and scope drivers,
@@ -582,6 +627,9 @@ A transcript dropped into `drivers/<vendor>/sessions/` is replayed automatically
 - [x] **M4 — Daemon and GUI.** Long-running daemon over HTTP shared by several clients, event stream,
       read-only live view in the browser.
       Open: a real MCP client against the daemon; controls in the live view; TLS.
+- [x] **Ubertooth One.** USB vendor-request transport, a receive-only adapter, the `spectrum` tool and
+      capability for spectrum analyzers and scanning receivers.
+      Open: the real device; Bluetooth sniffing.
 
 ## Contributing
 
