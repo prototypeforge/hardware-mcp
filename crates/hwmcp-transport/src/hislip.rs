@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncReadExt;
 use tokio::net::TcpStream;
 
 use crate::{block, Transport};
@@ -102,10 +102,7 @@ struct Channel {
 
 impl Channel {
     async fn open(host: &str, port: u16) -> Result<Self> {
-        let stream = TcpStream::connect((host, port))
-            .await
-            .map_err(|e| Error::Transport(format!("cannot connect to {host}:{port}: {e}")))?;
-        let _ = stream.set_nodelay(true);
+        let stream = crate::stream::open_tcp(host, port).await?;
         Ok(Self {
             stream,
             buffer: Vec::new(),
@@ -113,7 +110,9 @@ impl Channel {
     }
 
     async fn send(&mut self, bytes: &[u8]) -> Result<()> {
-        self.stream.write_all(bytes).await.map_err(|e| io("write", e))
+        crate::write_all_within(&mut self.stream, bytes)
+            .await
+            .map_err(|e| io("write", e))
     }
 
     /// Receive the next message. Cancel safe.

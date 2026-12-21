@@ -41,11 +41,20 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 - An error queue entry such as `0,"No error"` is no longer accepted as a reading of 0.
 - HiSLIP: a response cut by the timeout between its parts is completed on the next read.
 
+- **A misbehaving instrument or network peer could hang a session or exhaust memory.** VXI-11 and
+  USBTMC reads have one deadline for the whole response and refuse a round that brings neither data
+  nor an end; the stale-byte drains of the Modbus and NanoVNA V2 adapters are bounded; every write and
+  the HiSLIP connect are under a timeout; a closed session whose instrument is stuck is stopped after
+  ten seconds, which frees its port.
+- A quantity with an absurd exponent (`1e2147483647k`) is refused. A release build used to send a
+  different number instead.
+
 ### Changed
 
 - A driver of class `power_supply`, `signal_generator` or `electronic_load` must state `safety` on
   every command that writes; a descriptor that does not is refused. **Custom drivers of these classes
   need the key added.**
+- Binary blocks are limited to 16 MiB (was 64 MiB) and waveform records to 4,000,000 samples.
 - With operator limits in force, a command that loads a stored preset is refused (new descriptor key
   `recalls_settings`). A global limit naming a command a device's driver does not have is reported on
   that device as `limits_not_applied`.

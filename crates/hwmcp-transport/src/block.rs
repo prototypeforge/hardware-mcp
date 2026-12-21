@@ -6,7 +6,7 @@ use hwmcp_core::{Error, Result};
 use tokio::io::{AsyncBufRead, AsyncReadExt};
 
 /// Largest block accepted, to bound memory if a header is corrupt.
-pub const MAX_BLOCK: usize = 64 << 20;
+pub const MAX_BLOCK: usize = 16 << 20;
 
 fn length_digits(n: u8) -> Result<usize> {
     match n {

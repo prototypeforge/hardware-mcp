@@ -11,7 +11,7 @@ Severity: **H** high, **M** medium, **L** low. "Repro" names the behaviour a reg
 |---|---|---|
 | F1 | Safety policy can be bypassed (4 high, 1 medium) | **done** |
 | F2 | A late reply makes a session return wrong data (1 high) | **done** |
-| F3 | Hangs and unbounded memory against a misbehaving peer | planned |
+| F3 | Hangs and unbounded memory against a misbehaving peer | **done**, one item open |
 | F4 | What a client can reach: connect targets, discovery, saved files | planned |
 | F5 | Daemon and stored-state correctness | planned |
 | F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | planned |
@@ -69,13 +69,17 @@ mismatch, because the replay cannot know that input was waiting.
 
 ## F3. A misbehaving peer cannot hang or exhaust the server
 
-- [ ] **M** Stale-byte drains are bounded in time: NanoVNA V2 done with F2, Modbus open.
-- [ ] **M** VXI-11 and USBTMC multi-round reads get one overall deadline and require progress.
+- [x] **M** Stale-byte drains (Modbus, NanoVNA V2) are bounded in time.
+- [x] **M** VXI-11 and USBTMC multi-round reads get one overall deadline and require progress.
 - [x] **M** The text-instead-of-block path is bounded (300 MiB was buffered in the repro). Done with F2.
-- [ ] **M** Quantity exponent overflow (`1e2147483647k`) is rejected.
-- [ ] **M** Waveform memory: block size capped per capability; no 8x expansion of large records.
-- [ ] **L** Every write, and the HiSLIP connect, is under a timeout; disconnect aborts in-flight I/O.
+- [x] **M** Quantity exponent overflow (`1e2147483647k`) is rejected.
+- [x] **M** Waveform memory: blocks limited to 16 MiB and records to 4,000,000 samples. A per-capability
+  block limit and a compact sample type are left for later; the limits bound the cost today.
+- [x] **L** Every write, and the HiSLIP connect, is under a timeout; a closed session's stuck task is
+  stopped after a grace period. Not covered: the Bus Pirate adapter's write (F6).
 - [ ] **L** Transcripts: large blocks recorded by length and hash; writes off the device task.
+  **Open**: with blocks limited to 16 MiB the cost is bounded, and recording a hash instead of the data
+  would make such sessions impossible to replay. Needs a decision, not a patch.
 
 ## F4. What a client can reach
 

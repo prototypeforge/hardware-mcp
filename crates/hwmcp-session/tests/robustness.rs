@@ -261,3 +261,50 @@ async fn a_slow_reading_does_not_shift_the_readings_after_it() {
         );
     }
 }
+
+/// Closing a session whose instrument never answers must still let go of the
+/// connection: the device task is stopped after a grace period.
+#[tokio::test]
+async fn disconnecting_a_session_stuck_in_an_exchange_frees_the_connection() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (closed, connection_closed) = tokio::sync::oneshot::channel();
+    tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let (read, mut write) = stream.into_split();
+        let mut lines = BufReader::new(read).lines();
+        // Identifies, then never answers anything again.
+        while let Ok(Some(line)) = lines.next_line().await {
+            if line == "*IDN?" {
+                write.write_all(format!("{DMM_IDN}\n").as_bytes()).await.unwrap();
+            }
+        }
+        let _ = closed.send(());
+    });
+    let m = Arc::new(
+        SessionManager::new(
+            Registry::builtin().unwrap(),
+            Policy::new(RawPolicy::All, ActuatePolicy::Deny),
+        )
+        .with_timeout(Duration::from_secs(600)),
+    );
+    m.connect(&format!("tcp://127.0.0.1:{port}"), Some("stuck"))
+        .await
+        .unwrap();
+    let waiting = {
+        let m = Arc::clone(&m);
+        tokio::spawn(async move { m.raw("stuck", "HANG?").await })
+    };
+    // Let the query reach the instrument, then stop the clock: from here only timers run.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    tokio::time::pause();
+    m.disconnect("stuck").await.unwrap();
+    tokio::time::timeout(Duration::from_secs(60), connection_closed)
+        .await
+        .expect("the connection is closed well before the query's own timeout")
+        .unwrap();
+    assert!(
+        waiting.await.unwrap().is_err(),
+        "the caller is told the session ended"
+    );
+}

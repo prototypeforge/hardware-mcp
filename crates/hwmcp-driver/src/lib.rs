@@ -516,6 +516,9 @@ pub struct WaveformCapture {
     pub unit: String,
 }
 
+/// The longest waveform record that is decoded.
+pub const MAX_WAVEFORM_SAMPLES: usize = 4_000_000;
+
 impl WaveformCapture {
     pub fn decode(&self, preamble: &str, data: &[u8]) -> Result<Waveform> {
         match self.decoder {
@@ -538,6 +541,15 @@ impl WaveformCapture {
                 {
                     return Err(Error::Protocol(format!(
                         "non-numeric waveform preamble {preamble:?}"
+                    )));
+                }
+                // Each sample becomes eight bytes here and more as text in the saved file.
+                if data.len() > MAX_WAVEFORM_SAMPLES {
+                    return Err(Error::Unsupported(format!(
+                        "the record has {} samples and this server handles up to {MAX_WAVEFORM_SAMPLES}; \
+                         lower the instrument's memory depth, or read the screen data instead of the \
+                         whole memory",
+                        data.len()
                     )));
                 }
                 let samples = data

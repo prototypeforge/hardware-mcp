@@ -20,6 +20,6 @@ tokio-serial.workspace = true
 nusb = { workspace = true, optional = true }
 
 [dev-dependencies]
-tokio.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 tokio-serial.workspace = true
 async-trait.workspace = true

@@ -226,7 +226,13 @@ struct Session {
     driver: Arc<Driver>,
     policy: DevicePolicy,
     requests: mpsc::Sender<Request>,
+    /// The task that talks to the instrument.
+    actor: tokio::task::JoinHandle<()>,
 }
+
+/// How long a closed session's task may take to finish what it is doing
+/// before it is stopped, so a stuck instrument cannot keep a port open.
+const CLOSE_GRACE: Duration = Duration::from_secs(10);
 
 /// One session as it was when an operation began. An operation that checks the
 /// policy, or asks the user, works on this and sends on its channel: an alias
@@ -746,7 +752,7 @@ impl SessionManager {
         };
         let (requests, inbox) = mpsc::channel(16);
         let settle = self.settle;
-        tokio::spawn(run_actor(
+        let actor = tokio::spawn(run_actor(
             client,
             Arc::clone(&driver),
             inbox,
@@ -763,6 +769,7 @@ impl SessionManager {
                 driver,
                 policy,
                 requests,
+                actor,
             },
         );
         self.events.publish(
@@ -776,13 +783,26 @@ impl SessionManager {
 
     /// Close a session. Dropping the request channel stops the actor and closes the transport.
     pub async fn disconnect(&self, alias: &str) -> Result<DeviceInfo> {
-        let info = self
+        let session = self
             .sessions
             .lock()
             .await
             .remove(alias)
-            .map(|s| s.info)
             .ok_or_else(|| not_connected(alias))?;
+        let Session {
+            info,
+            requests,
+            mut actor,
+            ..
+        } = session;
+        // With its channel closed the task ends by itself once it is idle. One that is
+        // stuck in an exchange is stopped, which closes the port or socket it holds.
+        drop(requests);
+        tokio::spawn(async move {
+            if tokio::time::timeout(CLOSE_GRACE, &mut actor).await.is_err() {
+                actor.abort();
+            }
+        });
         self.events.publish(alias, EventKind::Disconnected);
         Ok(info)
     }

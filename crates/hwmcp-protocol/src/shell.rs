@@ -15,7 +15,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
 use hwmcp_transport::{BoxStream, Transport};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncReadExt;
 
 /// Upper bound for one command's output.
 const MAX_OUTPUT: usize = 4 << 20;
@@ -80,8 +80,9 @@ impl ShellFacade {
     async fn send(&mut self, line: &str) -> Result<()> {
         let io = |e: std::io::Error| Error::Transport(format!("shell connection failed: {e}"));
         let bytes = format!("{line}{}", self.settings.terminator);
-        self.stream.write_all(bytes.as_bytes()).await.map_err(io)?;
-        self.stream.flush().await.map_err(io)
+        hwmcp_transport::write_all_within(&mut self.stream, bytes.as_bytes())
+            .await
+            .map_err(io)
     }
 
     /// Read up to the next prompt and return what came before it. Cancel safe.

@@ -17,7 +17,8 @@ pub mod vxi11;
 
 pub use hislip::HislipTransport;
 pub use stream::{
-    open_serial, open_tcp, BoxStream, ByteStream, SerialTransport, StreamTransport, TcpTransport,
+    open_serial, open_tcp, write_all_within, BoxStream, ByteStream, SerialTransport, StreamTransport,
+    TcpTransport, WRITE_TIMEOUT,
 };
 pub use vendor_usb::{VendorUsb, VendorUsbId};
 pub use vxi11::Vxi11Transport;

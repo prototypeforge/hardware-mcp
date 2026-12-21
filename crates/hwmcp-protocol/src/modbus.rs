@@ -23,7 +23,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
 use hwmcp_transport::{BoxStream, Transport};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncReadExt;
 
 const READ_HOLDING: u8 = 0x03;
 const READ_INPUT: u8 = 0x04;
@@ -129,6 +129,9 @@ impl ModbusClient {
         let io = |e: std::io::Error| Error::Transport(format!("Modbus connection failed: {e}"));
         if self.dirty {
             // Throw away whatever a late or broken response left behind.
+            // Until the line is quiet, but not forever: a device that never stops
+            // sending is not one waiting for a request.
+            let deadline = tokio::time::Instant::now() + Duration::from_millis(500);
             let mut scrap = [0u8; 256];
             while let Ok(Ok(n)) =
                 tokio::time::timeout(Duration::from_millis(20), self.stream.read(&mut scrap)).await
@@ -136,16 +139,19 @@ impl ModbusClient {
                 if n == 0 {
                     break;
                 }
+                if tokio::time::Instant::now() >= deadline {
+                    return Err(Error::Protocol(
+                        "the Modbus line is not quiet: data keeps arriving that no request asked for".into(),
+                    ));
+                }
             }
         }
         self.dirty = true;
         self.transaction = self.transaction.wrapping_add(1);
         let (framing, unit, transaction) = (self.framing, self.unit, self.transaction);
-        self.stream
-            .write_all(&encode_frame(framing, unit, transaction, pdu))
+        hwmcp_transport::write_all_within(&mut self.stream, &encode_frame(framing, unit, transaction, pdu))
             .await
             .map_err(io)?;
-        self.stream.flush().await.map_err(io)?;
 
         let function = pdu[0];
         let stream = &mut self.stream;

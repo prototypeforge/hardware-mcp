@@ -270,6 +270,15 @@ fn waveform_decoding_applies_the_preamble() {
         assert!((got - want).abs() < 1e-9, "{got} vs {want}");
     }
     assert!(capture.decode("1,2,3", &[0]).is_err());
+    // A record that would take hundreds of megabytes as numbers and text is refused whole.
+    let too_long = vec![127u8; hwmcp_driver::MAX_WAVEFORM_SAMPLES + 1];
+    let error = capture.decode(preamble, &too_long).unwrap_err().to_string();
+    assert!(error.contains("memory depth"), "{error}");
+    let longest = &too_long[..hwmcp_driver::MAX_WAVEFORM_SAMPLES];
+    assert_eq!(
+        capture.decode(preamble, longest).unwrap().samples.len(),
+        longest.len()
+    );
     assert!(capture.decode("0,0,4,1,x,0,0,1,0,127", &[0]).is_err());
     assert!(driver("keysight.truevolt").waveform_setup(1).is_err());
 }
@@ -562,4 +571,24 @@ fn shipped_drivers_class_protection_levels_and_generator_outputs_as_actuate() {
             );
         }
     }
+}
+
+/// An exponent near the limits of an integer used to overflow when the unit
+/// prefix was added to it: a panic in a debug build, and in a release build a
+/// wrapped exponent that turned the request into a different, valid number.
+#[test]
+fn a_quantity_with_an_absurd_exponent_is_refused() {
+    use hwmcp_driver::value::parse_quantity;
+    for text in [
+        "1e2147483647k",
+        "1e2147483647kV",
+        "1e-2147483648m",
+        "1e2147483647",
+        "1e400",
+        "-1e400",
+    ] {
+        assert!(parse_quantity(text, "V").is_err(), "{text}");
+    }
+    assert_eq!(parse_quantity("1e3m", "V").unwrap(), 1.0);
+    assert_eq!(parse_quantity("50u", "V").unwrap(), 50e-6);
 }
