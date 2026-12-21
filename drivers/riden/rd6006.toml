@@ -94,6 +94,7 @@ returns = { type = "enum", values = ["CV", "CC"] }
 
 [[command]]
 id     = "protection.over_voltage"
+safety = "actuate"
 doc    = "Over-voltage protection level: the output switches off when the output voltage exceeds it."
 args   = [
   { name = "value", type = "quantity", unit = "V", min = 0, max = 62 },
@@ -103,6 +104,7 @@ get    = "REG? 82 x100"
 
 [[command]]
 id     = "protection.over_current"
+safety = "actuate"
 doc    = "Over-current protection level: the output switches off when the output current exceeds it."
 args   = [
   { name = "value", type = "quantity", unit = "A", min = 0, max = 6.2 },
@@ -124,9 +126,11 @@ args   = [
   { name = "slot", type = "int", min = 0, max = 9 },
 ]
 action = "REG 19 {slot}"
+recalls_settings = true
 
 [[command]]
 id     = "panel.locked"
+safety = "configure"
 doc    = "Lock the front panel keys."
 args   = [
   { name = "state", type = "bool" },
@@ -136,6 +140,7 @@ get    = "REG? 15"
 
 [[command]]
 id     = "panel.backlight"
+safety = "configure"
 doc    = "Display brightness, 0 (dim) to 5 (bright)."
 args   = [
   { name = "level", type = "int", min = 0, max = 5 },

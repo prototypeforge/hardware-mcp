@@ -426,7 +426,7 @@ mod tests {
             [driver]
             id = "test.device"
             name = "Test device"
-            class = ["power_supply"]
+            class = ["multimeter"]
             status = "untested"
             idn_examples = ["ACME,X1,1,1"]
             {extra}
@@ -613,7 +613,7 @@ mod tests {
         );
         assert!(detail.contains("not exercised: source.voltage\n"), "{detail}");
         assert!(
-            detail.contains("commands: 9 declared (3 actuate, 6 configure), 0 exercised"),
+            detail.contains("commands: 9 declared (8 actuate, 1 configure), 0 exercised"),
             "{detail}"
         );
     }

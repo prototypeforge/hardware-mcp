@@ -1,17 +1,23 @@
 //! What frontends may do to instruments, decided by the operator.
 //!
 //! A policy has global defaults and per-device rules. Device rules are
-//! selected by properties a model cannot choose (serial number, address,
-//! model), never by alias. Every decision is made before any I/O.
+//! selected by properties a model cannot choose (serial number, model, the
+//! endpoint an address leads to), never by alias or by how an address is
+//! spelled. Every decision is made before any I/O.
+//!
+//! A serial number is the firmest selector: it follows the instrument. An
+//! address rule pins one endpoint (host and port, or one serial port), and the
+//! same instrument reached through another port or interface is another endpoint.
 
 use std::collections::BTreeMap;
 
 use hwmcp_core::{Error, Identity, Result, SafetyClass};
 use hwmcp_driver::value::{parse_quantity, Kind};
-use hwmcp_driver::{Driver, Operation, Plan};
+use hwmcp_driver::{Driver, Operation, Plan, Protocol};
 use hwmcp_protocol::scpi;
-use hwmcp_transport::Address;
 use serde::{Deserialize, Serialize};
+
+use crate::place::Place;
 
 /// What the `raw` escape hatch may do. The server cannot classify an arbitrary
 /// command string, so writes are the most dangerous thing it can pass on.
@@ -21,7 +27,10 @@ pub enum RawPolicy {
     /// No raw access at all.
     #[default]
     Deny,
-    /// Only single queries (commands whose header ends in `?`).
+    /// Only single commands that read: on SCPI devices a header ending in
+    /// `?`, except the standard queries that act (`*TST?`, `*CAL?`, calibration
+    /// and diagnostics); on shell devices only the driver's own read queries,
+    /// because there the `?` is the client's to add.
     Queries,
     /// Queries freely; every write needs the user's confirmation.
     Confirm,
@@ -94,14 +103,13 @@ impl DeviceRule {
 
     fn matches(&self, address: &str, identity: &Identity) -> bool {
         let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
-        // Compare addresses in canonical form, so "tcp://host" equals "tcp://host:5025".
-        let canonical = |a: &str| Address::parse(a).map_or_else(|_| a.trim().to_string(), |a| a.to_string());
+        // Compare where the addresses lead, so "tcp://localhost" equals "tcp://127.0.0.1:5025".
         self.serial.as_deref().is_none_or(|s| same(s, &identity.serial))
             && self.model.as_deref().is_none_or(|m| same(m, &identity.model))
             && self
                 .address
                 .as_deref()
-                .is_none_or(|a| canonical(a) == canonical(address))
+                .is_none_or(|a| Place::of_text(a).same(&Place::of_text(address)))
     }
 }
 
@@ -146,6 +154,80 @@ pub struct DevicePolicy {
     limits: Vec<Resolved>,
     /// Which device rule applies, for explanations.
     pub rule: Option<String>,
+    raw_reads: RawReads,
+    /// Global limits naming a command this device's driver does not have.
+    not_applied: Vec<String>,
+}
+
+/// Which raw commands are known to only read, and so need no confirmation.
+#[derive(Debug, Clone, PartialEq, Default)]
+enum RawReads {
+    /// A header ending in `?` reads, except the standard queries that act.
+    #[default]
+    Queries,
+    /// Only these lines, the driver's own read queries; `{}` stands for one value.
+    /// The protocol has no query syntax of its own to go by.
+    Listed(Vec<Vec<String>>),
+}
+
+/// SCPI queries that do something: self-test and calibration run, and can
+/// move relays, drive outputs or take minutes.
+fn query_acts(command: &str) -> bool {
+    let header = command
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .trim_start_matches(':')
+        .to_ascii_uppercase();
+    header == "*TST?" || header == "*CAL?" || header.starts_with("CAL") || header.starts_with("DIAG")
+}
+
+impl RawReads {
+    fn of(driver: &Driver) -> Self {
+        if driver.protocol != Protocol::Shell {
+            return Self::Queries;
+        }
+        let word = |w: &str| {
+            if w.starts_with('{') {
+                "{}".to_string()
+            } else {
+                w.to_string()
+            }
+        };
+        Self::Listed(
+            driver
+                .commands
+                .iter()
+                .filter(|c| c.safety == SafetyClass::Read)
+                .filter_map(|c| c.get.as_ref())
+                .map(|get| get.text().split_whitespace().map(word).collect())
+                .collect(),
+        )
+    }
+
+    fn is_read(&self, command: &str) -> bool {
+        match self {
+            Self::Queries => scpi::is_query(command) && !query_acts(command),
+            Self::Listed(lines) => {
+                let words: Vec<&str> = command.split_whitespace().collect();
+                let value = |w: &str| {
+                    !w.is_empty()
+                        && w.chars()
+                            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '+' | '-'))
+                };
+                lines.iter().any(|line| {
+                    line.len() == words.len()
+                        && line.iter().zip(&words).all(|(expected, given)| {
+                            if expected == "{}" {
+                                value(given)
+                            } else {
+                                expected == given
+                            }
+                        })
+                })
+            }
+        }
+    }
 }
 
 impl Policy {
@@ -186,11 +268,17 @@ impl Policy {
     pub fn for_device(&self, address: &str, identity: &Identity, driver: &Driver) -> Result<DevicePolicy> {
         let rule = self.devices.iter().find(|r| r.matches(address, identity));
         let mut limits = Vec::new();
+        let mut not_applied = Vec::new();
         for (command, limit) in &self.limits {
             let overridden = rule.is_some_and(|r| r.limits.contains_key(command));
             // A global limit applies wherever the command exists.
-            if !overridden && driver.command(command).is_ok() {
+            if overridden {
+                continue;
+            }
+            if driver.command(command).is_ok() {
                 limits.push(resolve(driver, command, limit)?);
+            } else {
+                not_applied.push(command.clone());
             }
         }
         for (command, limit) in rule.iter().flat_map(|r| &r.limits) {
@@ -201,6 +289,8 @@ impl Policy {
             actuate: rule.and_then(|r| r.actuate).unwrap_or(self.actuate),
             limits,
             rule: rule.map(DeviceRule::label),
+            raw_reads: RawReads::of(driver),
+            not_applied,
         })
     }
 }
@@ -267,6 +357,13 @@ impl DevicePolicy {
         self.limits.len()
     }
 
+    /// Commands the operator limited for every device that this device's driver
+    /// does not have. The same quantity may go by another name here (`source.voltage`
+    /// where the limit says `output.voltage`), and then nothing limits it.
+    pub fn limits_not_applied(&self) -> &[String] {
+        &self.not_applied
+    }
+
     fn scope(&self) -> String {
         match &self.rule {
             Some(rule) => format!("the operator's policy for this device ({rule})"),
@@ -295,6 +392,19 @@ impl DevicePolicy {
                 }
             }
         }
+        // A preset sets levels the limits cannot see until they are in effect.
+        if plan.recalls_settings && !self.limits.is_empty() {
+            return Err(Error::PolicyDenied(format!(
+                "{} loads settings stored in the instrument, which cannot be checked against \
+                 the operator's limits on {}; set the values one by one instead",
+                plan.command,
+                self.limits
+                    .iter()
+                    .map(|l| l.command.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )));
+        }
         match (plan.safety, self.actuate) {
             (SafetyClass::Read | SafetyClass::Configure, _) => Ok(Decision::Allow),
             (SafetyClass::Actuate, ActuatePolicy::Allow) => Ok(Decision::Allow),
@@ -318,7 +428,7 @@ impl DevicePolicy {
 
     /// Decide whether a raw protocol command may be sent.
     pub fn check_raw(&self, command: &str) -> Result<Decision> {
-        let single_query = scpi::is_query(command) && !command.contains(';');
+        let single_query = !command.contains(';') && self.raw_reads.is_read(command);
         match self.raw {
             RawPolicy::All => Ok(Decision::Allow),
             RawPolicy::Queries | RawPolicy::Confirm if single_query => Ok(Decision::Allow),
@@ -326,9 +436,19 @@ impl DevicePolicy {
                 "A raw command will be sent to the instrument unchecked: {command}"
             ))),
             RawPolicy::Queries => Err(Error::PolicyDenied(format!(
-                "raw access is limited to single queries (commands ending in '?') by {}; \
-                 the operator can allow writes with --allow-raw all",
-                self.scope()
+                "raw access is limited to single commands that only read by {}, and {}; \
+                 the operator can allow other raw commands with --allow-raw all",
+                self.scope(),
+                match &self.raw_reads {
+                    RawReads::Queries if query_acts(command) => {
+                        "this query runs a self-test, calibration or diagnostic"
+                    }
+                    RawReads::Queries => "this is not a single query (a command ending in '?')",
+                    RawReads::Listed(_) => {
+                        "on this device a '?' does not make a command a read, so only the \
+                         driver's own read queries count"
+                    }
+                }
             ))),
             RawPolicy::Deny => Err(Error::PolicyDenied(format!(
                 "raw access is disabled by {}; the operator can enable it with \

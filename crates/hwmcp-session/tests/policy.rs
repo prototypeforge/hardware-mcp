@@ -45,12 +45,14 @@ fn registry() -> Registry {
         action = "RAMP {target},{time}"
         [[command]]
         id = "display.brightness"
+        safety = "configure"
         doc = "Display brightness."
         args = [{ name = "value", type = "int", min = 0, max = 10 }]
         set = "DISP:BRIG {value}"
         get = "DISP:BRIG?"
         [[command]]
         id = "display.text"
+        safety = "configure"
         doc = "Text on the display."
         args = [{ name = "text", type = "string" }]
         set = "DISP:TEXT {text}"

@@ -875,6 +875,22 @@ impl Driver {
         let mut commands: Vec<Command> = Vec::new();
         for raw_command in raw.command {
             let command = Command::from_raw(raw_command, channels.as_ref()).map_err(located)?;
+            // Such an instrument drives whatever is wired to it. A forgotten `safety` would
+            // make a command `configure`, which no policy holds back, so it must be stated.
+            let sources = raw.driver.class.iter().any(|c| {
+                matches!(
+                    c,
+                    DeviceClass::PowerSupply | DeviceClass::SignalGenerator | DeviceClass::ElectronicLoad
+                )
+            });
+            if sources && !command.safety_stated && (command.set.is_some() || command.action.is_some()) {
+                return Err(located(Error::Driver(format!(
+                    "command {:?} writes to an instrument that sources or sinks power and must \
+                     state its safety: \"actuate\" if it changes or can change what the outputs \
+                     deliver (levels, protection, presets, reset), \"configure\" if it cannot",
+                    command.id
+                ))));
+            }
             if commands.iter().any(|c| c.id == command.id) {
                 return Err(err(format!("command {:?} is defined twice", command.id)));
             }

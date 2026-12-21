@@ -310,12 +310,20 @@ sent, and the user is never asked to approve a request that would be refused any
 The policy comes from a config file: global defaults, global limits, and per-device rules. When a device
 connects, the first rule whose selectors all match (serial number, address, model) is merged over the
 defaults into that session's `DevicePolicy`. Rules are not selected by alias, because the model chooses
-aliases. Limits are resolved against the driver at that point, with their units; a device rule's limit
+aliases, and an address selector is compared by where it leads (resolved IP and port, or the real device
+node with the baud rate ignored), because the model also chooses how to spell an address. The same
+comparison refuses a second connection to an endpoint that is connected or being connected. Limits are resolved against the driver at that point, with their units; a device rule's limit
 that cannot be resolved refuses the connection rather than being skipped.
 
 `raw` cannot be classified, because the server does not know what an arbitrary string does. Its policy
-is separate: `deny`, `queries` (single commands ending in `?`), `confirm` (queries freely, each write
-confirmed) or `all`.
+is separate: `deny`, `queries` (single commands that only read), `confirm` (reads freely, everything
+else confirmed) or `all`. What counts as a read depends on the protocol: on SCPI a single query that
+is not a self-test, calibration or diagnostic; on a serial shell, where the `?` is the adapter's own
+convention and the client's to add, only a line that is one of the driver's read queries.
+
+An operation that checks the policy holds the session it was checked for and sends on that session's
+channel. An alias can move to another device while a confirmation is open; the approved command then
+still goes to the instrument the user was asked about, or nowhere if that session has ended.
 
 Planned: an audit log of every `actuate` and `raw` operation. (`--record` already captures them, along
 with everything else.)

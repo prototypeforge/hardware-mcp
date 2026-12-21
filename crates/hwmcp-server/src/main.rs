@@ -248,9 +248,10 @@ enum DriverAction {
 enum RawArg {
     /// No raw access.
     Deny,
-    /// Queries only (commands ending in '?').
+    /// Single commands that only read: SCPI queries except self-test and calibration;
+    /// on shell devices only the driver's own read queries.
     Queries,
-    /// Queries freely; the user is asked to confirm every write.
+    /// Reads freely; the user is asked to confirm everything else.
     Confirm,
     /// Queries and writes. The server cannot check what a raw write does.
     All,
