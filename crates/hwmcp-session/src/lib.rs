@@ -528,6 +528,24 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::Fnb58 { serial } => {
+                let stream = hwmcp_transport::hid::open(
+                    hwmcp_protocol::fnb58::VENDOR,
+                    hwmcp_protocol::fnb58::PRODUCT,
+                    serial.as_deref(),
+                    hwmcp_protocol::fnb58::REPORT,
+                )?;
+                let (transport, found) = self.open_fnb58(stream, serial.clone()).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "fnb58" => {
+                let (transport, found) = self
+                    .open_fnb58(hwmcp_sim::fnb58::connect(), Some(hwmcp_sim::fnb58::SERIAL.into()))
+                    .await?;
+                known = Some(found);
+                transport
+            }
             Address::Ubertooth { serial } => {
                 let (transport, found) = self
                     .open_ubertooth(open_ubertooth_usb(serial.clone()).await?, &address)
@@ -658,6 +676,21 @@ impl SessionManager {
         Err(Error::Driver("no matching DPS-150 descriptor".into()))
     }
 
+    async fn open_fnb58(
+        &self,
+        stream: BoxStream,
+        serial: Option<String>,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::fnb58::Facade::connect(stream, serial, self.timeout).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Fnb58) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver("no matching FNB58 descriptor".into()))
+    }
+
     /// Wrap a serial line to a NanoVNA V2 family analyzer and find the driver that recognizes it.
     async fn open_v2(
         &self,
@@ -778,7 +811,10 @@ impl SessionManager {
         };
         let mut policy = policy?;
         // Their façades have no raw form a policy could classify.
-        if matches!(driver.protocol, Protocol::Bpio2 | Protocol::Dps150) {
+        if matches!(
+            driver.protocol,
+            Protocol::Bpio2 | Protocol::Dps150 | Protocol::Fnb58
+        ) {
             policy.raw = RawPolicy::Deny;
         }
 

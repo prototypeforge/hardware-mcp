@@ -27,6 +27,14 @@ base64 = "0.22"
 clap = { version = "4", features = ["derive", "env"] }
 futures-util = { version = "0.3", default-features = false }
 nusb = { version = "0.2", features = ["tokio"] }
+windows-sys = { version = "0.61", features = [
+  "Win32_Devices_DeviceAndDriverInstallation",
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_IO",
+  "Win32_System_Threading",
+] }
 regex = "1"
 rmcp = { version = "3.16", default-features = false, features = ["base64", "elicitation", "macros", "server", "schemars", "transport-io", "transport-streamable-http-server"] }
 schemars = "1"

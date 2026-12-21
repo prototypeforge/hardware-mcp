@@ -126,6 +126,7 @@ pub fn from_services(services: &[mdns::Service]) -> Vec<Found> {
 const KNOWN_USB: &[(u16, u16, &str, &str)] = &[
     (0x1d50, 0x6002, "ubertooth", "Ubertooth One"),
     (0x1d50, 0x6000, "ubertooth", "Ubertooth Zero"),
+    (0x2e3c, 0x5558, "fnb58", "FNIRSI FNB58 USB tester"),
 ];
 
 /// The address one USB device is reached at, and a description when its own is missing.
@@ -186,6 +187,14 @@ async fn usb_devices() -> Result<Vec<Found>, String> {
 /// What to suggest for a serial port. A FNIRSI DPS-150 has an id of its microcontroller
 /// that other devices share, so it is only a suggestion.
 pub fn serial_address(port: &str, description: &str) -> (String, String) {
+    if description.contains("2e3c:5558") {
+        return (
+            "fnb58://".into(),
+            "the serial port of a FNIRSI FNB58 USB tester; its readings come over its HID \
+             interface, at fnb58:// (or fnb58://<serial> among several)"
+                .into(),
+        );
+    }
     if description.contains("2e3c:5740") {
         return (
             format!("dps150://{port}"),
@@ -250,6 +259,14 @@ mod tests {
         let (address, note) = serial_address("COM12", "USB serial adapter 2e3c:5740 Microsoft");
         assert_eq!(address, "dps150://COM12");
         assert!(note.contains("another device"), "{note}");
+        let (address, note) = serial_address("COM13", "USB serial adapter 2e3c:5558");
+        assert_eq!(address, "fnb58://");
+        assert!(note.contains("HID"), "{note}");
+        let (address, what) = usb_address(0x2e3c, 0x5558, false, Some("0C9D66AD3C64")).unwrap();
+        assert_eq!(
+            (address.as_str(), what),
+            ("fnb58://0C9D66AD3C64", "FNIRSI FNB58 USB tester")
+        );
         let (address, _) = serial_address("COM8", "USB serial adapter 1209:7331");
         assert_eq!(address, "serial://COM8?baud=9600");
     }

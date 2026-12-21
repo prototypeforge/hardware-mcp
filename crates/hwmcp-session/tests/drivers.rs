@@ -286,6 +286,8 @@ async fn simulators_implement_everything_their_drivers_declare() {
         } else if *model == "dps150" {
             // The real descriptor, against a simulated supply.
             assert_eq!(driver.id, "fnirsi.dps150");
+        } else if *model == "fnb58" {
+            assert_eq!(driver.id, "fnirsi.fnb58");
         } else {
             assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id);
         }
