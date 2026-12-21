@@ -57,6 +57,8 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
   tail; text where a binary block was expected is read only by its first 256 bytes.
 - An error queue entry such as `0,"No error"` is no longer accepted as a reading of 0.
 - HiSLIP: a response cut by the timeout between its parts is completed on the next read.
+- Bus Pirate 5 on Windows: the first connect after another program had used the port could fail with
+  "BPIO2 disconnected". Input left over from that program is now discarded when the port opens.
 
 - **A misbehaving instrument or network peer could hang a session or exhaust memory.** VXI-11 and
   USBTMC reads have one deadline for the whole response and refuse a round that brings neither data
@@ -97,6 +99,9 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
   (`--data-limit`, `0` keeps everything).
 - The daemon sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and, for the live
   view, a `Content-Security-Policy`; more proxy headers are recognised as "came through a tunnel".
+- **Bus Pirate 5 is about ten times faster on Windows.** The port is read with blocking calls: a
+  status takes 4.4 ms instead of 45 ms and an I2C scan 0.27 s instead of 10.2 s, measured on a REV10
+  board.
 - A driver of class `power_supply`, `signal_generator` or `electronic_load` must state `safety` on
   every command that writes; a descriptor that does not is refused. **Custom drivers of these classes
   need the key added.**

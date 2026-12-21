@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
 
 pub mod block;
+mod blocking;
 pub mod hislip;
 mod stream;
 #[cfg(feature = "usb")]
@@ -15,6 +16,7 @@ pub mod usbtmc;
 pub mod vendor_usb;
 pub mod vxi11;
 
+pub use blocking::{open_blocking_serial, BlockingPort};
 pub use hislip::HislipTransport;
 pub use stream::{
     open_serial, open_tcp, write_all_within, BoxStream, ByteStream, SerialTransport, StreamTransport,

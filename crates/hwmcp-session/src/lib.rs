@@ -486,13 +486,13 @@ impl SessionManager {
             }
             Address::Shell { .. } => unreachable!("handled by the guard above"),
             Address::Bpio2 { path } => {
-                let stream = open_serial(path, hwmcp_transport::DEFAULT_USB_BAUD)?;
-                let (transport, found) = self.open_bpio(Box::new(stream)).await?;
+                let link = open_bpio_link(path).await?;
+                let (transport, found) = self.open_bpio(link).await?;
                 known = Some(found);
                 transport
             }
             Address::Sim { model } if model == "bp5" => {
-                let (transport, found) = self.open_bpio(hwmcp_sim::bpio::connect()).await?;
+                let (transport, found) = self.open_bpio(hwmcp_sim::bpio::connect().into()).await?;
                 known = Some(found);
                 transport
             }
@@ -608,8 +608,11 @@ impl SessionManager {
         )))
     }
 
-    async fn open_bpio(&self, stream: BoxStream) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::bpio::Facade::connect(stream, self.timeout).await?;
+    async fn open_bpio(
+        &self,
+        link: hwmcp_protocol::bpio::Link,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::bpio::Facade::connect(link, self.timeout).await?;
         let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
         for driver in self.registry.speaking(Protocol::Bpio2) {
             if let Some(identity) = identify_as(&mut client, &driver).await? {
@@ -1787,6 +1790,25 @@ async fn check_errors(client: &mut ScpiClient) -> Result<()> {
     } else {
         Err(Error::Instrument(errors))
     }
+}
+
+/// The Bus Pirate answers in 2 to 4 ms. Blocking reads keep that on Windows,
+/// where the asynchronous port adds about 30 ms to every reply.
+#[cfg(windows)]
+async fn open_bpio_link(path: &str) -> Result<hwmcp_protocol::bpio::Link> {
+    let path = path.to_string();
+    let port = tokio::task::spawn_blocking(move || {
+        hwmcp_transport::open_blocking_serial(&path, hwmcp_transport::DEFAULT_USB_BAUD)
+    })
+    .await
+    .map_err(|e| Error::Transport(format!("serial port task failed: {e}")))??;
+    Ok(port.into())
+}
+
+#[cfg(not(windows))]
+async fn open_bpio_link(path: &str) -> Result<hwmcp_protocol::bpio::Link> {
+    let stream: BoxStream = Box::new(open_serial(path, hwmcp_transport::DEFAULT_USB_BAUD)?);
+    Ok(stream.into())
 }
 
 #[cfg(test)]

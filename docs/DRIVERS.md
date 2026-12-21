@@ -356,6 +356,19 @@ Both sessions use COM1 as a placeholder. The distance was not compared with a
 reference, so this shows that ranging works, not that it is accurate. The sensor
 ranges faster than it was read, so a sample can be older than the call.
 
+On Windows the driver reads the port with blocking calls, because the
+asynchronous port adds about 30 ms to every reply. Medians on the same board
+through MCP over stdio, release build, 2026-12-21:
+
+| Operation | Asynchronous port | Blocking port | Official Python client |
+| --- | --- | --- | --- |
+| `status.device` | 45 ms | 4.4 ms | 5.2 ms |
+| `i2c.read`, 3 bytes, with its mode check | 92 ms | 6.4 ms | 8.7 ms |
+| `i2c.scan`, one run | 10.2 s | 0.27 s | 0.51 s |
+
+Status and read are 50 runs for the asynchronous port and 100 for the others.
+Linux and macOS keep the asynchronous port and were not measured.
+
 The [official Rust bindings](https://github.com/DangerousPrototypes/BusPirate-BPIO2-flatbuffer-interface/tree/eb898441a4ed2dd5019e511f2a374ff555f30309/rust/bpio2)
 are pinned by Git revision (0.2.1, Apache-2.0). They provide generated tables.
 The adapter uses the FlatBuffers verifier and the cobs crate for framing.
