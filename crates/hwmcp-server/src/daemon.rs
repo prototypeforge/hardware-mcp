@@ -7,10 +7,12 @@
 //! | `/`           | the live view (one self-contained page)                 |
 //! | `/api/state`  | connected devices and server facts, as JSON             |
 //! | `/api/events` | recent and live events, as server-sent events           |
+//! | `/bench`      | the virtual bench; see [`crate::board`]                 |
 //! | `/healthz`    | `ok`, for supervisors; needs no token                   |
 //!
-//! Everything a browser can reach here only reads. Instruments are driven
-//! through MCP alone, where the safety policy applies.
+//! Nothing a browser can reach here sets anything on an instrument. The virtual
+//! bench reads the values drivers mark `dashboard`, and saves its own layout.
+//! Instruments are driven through MCP alone, where the safety policy applies.
 
 use std::collections::VecDeque;
 use std::convert::Infallible;
@@ -18,6 +20,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
+use axum::extract::DefaultBodyLimit;
 use axum::extract::{Request, State};
 use axum::http::header::{
     AUTHORIZATION, CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, HOST, ORIGIN, WWW_AUTHENTICATE,
@@ -38,6 +41,7 @@ use tokio::sync::broadcast::error::RecvError;
 use crate::mcp;
 
 const PAGE: &str = include_str!("../assets/live.html");
+const BENCH_PAGE: &str = include_str!("../assets/bench.html");
 
 /// Headers that proxies and tunnels add: their presence means the request did not start on this machine.
 const FORWARDED: [&str; 16] = [
@@ -104,10 +108,19 @@ pub async fn run(
     } else {
         address
     };
+    // The canvas of the virtual bench is kept next to the saved devices.
+    let config_dir = bench
+        .lock()
+        .await
+        .path()
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_default();
     let app = router(
         manager,
         data_dir,
         bench,
+        config_dir,
         token.clone(),
         loopback,
         format!("http://{reachable}/mcp"),
@@ -146,10 +159,22 @@ fn router(
     manager: Arc<SessionManager>,
     data_dir: crate::store::Saved,
     bench: Arc<tokio::sync::Mutex<crate::bench::Bench>>,
+    config_dir: std::path::PathBuf,
     token: Option<String>,
     loopback: bool,
     mcp_url: String,
 ) -> Router {
+    let board = Arc::new(crate::board::Board::new(Arc::clone(&manager), config_dir));
+    let board = Router::new()
+        .route("/api/bench/values", get(crate::board::values))
+        .route("/api/bench/read", get(crate::board::read))
+        .route(
+            "/api/bench/layout",
+            get(crate::board::layout)
+                .put(crate::board::save)
+                .layer(DefaultBodyLimit::max(crate::board::MAX_LAYOUT_BYTES)),
+        )
+        .with_state(board);
     let shared = Arc::new(Shared {
         manager: Arc::clone(&manager),
         token,
@@ -173,6 +198,8 @@ fn router(
     );
     Router::new()
         .route("/", get(page))
+        .route("/bench", get(bench_page))
+        .merge(board)
         .route("/api/state", get(state))
         .route("/api/events", get(events))
         .route("/api/clients", get(clients))
@@ -298,6 +325,14 @@ fn same_bytes(a: &[u8], b: &[u8]) -> bool {
 }
 
 async fn page() -> impl IntoResponse {
+    served(PAGE)
+}
+
+async fn bench_page() -> impl IntoResponse {
+    served(BENCH_PAGE)
+}
+
+fn served(page: &'static str) -> impl IntoResponse {
     (
         [
             (CONTENT_TYPE, "text/html; charset=utf-8"),
@@ -310,7 +345,7 @@ async fn page() -> impl IntoResponse {
                  frame-ancestors 'none'",
             ),
         ],
-        PAGE,
+        page,
     )
 }
 

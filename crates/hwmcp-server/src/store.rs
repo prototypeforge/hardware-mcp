@@ -149,7 +149,7 @@ pub fn write_private(dir: &Path, name: &str, contents: &[u8]) -> std::io::Result
 
 /// Put `from` in the place of `to`. Windows refuses while another program has `to` open, which a
 /// reader does for a moment; that is waited out for up to a second.
-fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
+pub fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
     let mut tries = if cfg!(windows) { 100 } else { 1 };
     loop {
         tries -= 1;

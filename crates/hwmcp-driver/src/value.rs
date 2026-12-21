@@ -54,6 +54,55 @@ pub struct TypeSpec {
     pub keywords: Vec<Keyword>,
 }
 
+/// The `dashboard` key of a measurement or a readable command: the value may be
+/// placed on the virtual bench and read again and again while it is shown.
+/// Written `dashboard = true`, or `dashboard = "Output voltage"` to say what the
+/// tile is called.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum DashboardTag {
+    Flag(bool),
+    Label(String),
+}
+
+/// Longest name of a dashboard value, in characters.
+pub const DASHBOARD_LABEL_CHARS: usize = 40;
+
+impl DashboardTag {
+    /// `dashboard = false` is the same as leaving the key out.
+    pub fn shown(tag: &Option<Self>) -> bool {
+        !matches!(tag, None | Some(Self::Flag(false)))
+    }
+
+    /// The name on the tile: the one given, or one made from `id` (`voltage_dc` → `Voltage dc`).
+    pub fn label(tag: &Option<Self>, id: &str) -> String {
+        if let Some(Self::Label(label)) = tag {
+            return label.trim().to_string();
+        }
+        let words = id.replace(['_', '.'], " ");
+        let mut letters = words.chars();
+        match letters.next() {
+            Some(first) => first.to_uppercase().chain(letters).collect(),
+            None => String::new(),
+        }
+    }
+
+    pub fn check(tag: &Option<Self>) -> std::result::Result<(), String> {
+        match tag {
+            Some(Self::Label(label)) if label.trim().is_empty() => {
+                Err("dashboard: the name is empty; write `dashboard = true` to use the default".into())
+            }
+            Some(Self::Label(label)) if label.chars().count() > DASHBOARD_LABEL_CHARS => Err(format!(
+                "dashboard: the name is longer than {DASHBOARD_LABEL_CHARS} characters"
+            )),
+            Some(Self::Label(label)) if label.chars().any(char::is_control) => {
+                Err("dashboard: the name contains control characters".into())
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
 /// How channel numbers map to protocol text, e.g. `CHANnel{n}` with four channels.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]

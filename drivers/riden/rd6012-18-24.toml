@@ -35,30 +35,35 @@ idn = { manufacturer = "Riden", model = "RD6012|RD6018|RD6024" }
 
 [[capability.measure]]
 quantity = "voltage_dc"
+dashboard = "Output voltage"
 unit     = "V"
 query    = "REG? 10 x100"
 doc      = "Voltage at the output terminals."
 
 [[capability.measure]]
 quantity = "current_dc"
+dashboard = "Output current"
 unit     = "A"
 query    = "REG? 11 x100"
 doc      = "Current delivered to the load."
 
 [[capability.measure]]
 quantity = "power"
+dashboard = "Output power"
 unit     = "W"
 query    = "REG? 12 u32 x100"
 doc      = "Power delivered to the load."
 
 [[capability.measure]]
 quantity = "input_voltage"
+dashboard = "Input voltage"
 unit     = "V"
 query    = "REG? 14 x100"
 doc      = "Voltage of the supply feeding the module."
 
 [[command]]
 id     = "output.voltage"
+dashboard = "Voltage setpoint"
 doc    = "Output voltage setpoint. Takes effect at once if the output is on."
 safety = "actuate"
 args   = [
@@ -69,6 +74,7 @@ get    = "REG? 8 x100"
 
 [[command]]
 id     = "output.current_limit"
+dashboard = "Current limit"
 doc    = "Current limit setpoint. The supply switches to constant current when the load reaches it."
 safety = "actuate"
 args   = [
@@ -79,6 +85,7 @@ get    = "REG? 9 x100"
 
 [[command]]
 id     = "output.enabled"
+dashboard = "Output on"
 doc    = "Switch the output on or off. Switching it on energizes whatever is connected."
 safety = "actuate"
 args   = [
@@ -89,6 +96,7 @@ get    = "REG? 18"
 
 [[command]]
 id      = "output.mode"
+dashboard = "Regulation mode"
 doc     = "Whether the supply is regulating voltage (cv) or limiting current (cc)."
 get     = "REG? 17 map=CV:0,CC:1"
 returns = { type = "enum", values = ["CV", "CC"] }
@@ -115,6 +123,7 @@ get    = "REG? 83 x100"
 
 [[command]]
 id      = "protection.tripped"
+dashboard = "Protection tripped"
 doc     = "Which protection switched the output off, if any."
 get     = "REG? 16 map=NONE:0,OVP:1,OCP:2"
 returns = { type = "enum", values = ["NONE", "OVP", "OCP"] }

@@ -13,30 +13,35 @@ idn = { manufacturer = "hardware-mcp", model = "SIM-DMM" }
 
 [[capability.measure]]
 quantity = "voltage_dc"
+dashboard = "DC voltage"
 unit     = "V"
 query    = "MEASure:VOLTage:DC?"
 doc      = "DC voltage."
 
 [[capability.measure]]
 quantity = "voltage_ac"
+dashboard = "AC voltage"
 unit     = "V"
 query    = "MEASure:VOLTage:AC?"
 doc      = "AC voltage (RMS)."
 
 [[capability.measure]]
 quantity = "current_dc"
+dashboard = "DC current"
 unit     = "A"
 query    = "MEASure:CURRent:DC?"
 doc      = "DC current."
 
 [[capability.measure]]
 quantity = "resistance"
+dashboard = "Resistance"
 unit     = "Ohm"
 query    = "MEASure:RESistance?"
 doc      = "2-wire resistance."
 
 [[capability.measure]]
 quantity = "frequency"
+dashboard = "Frequency"
 unit     = "Hz"
 query    = "MEASure:FREQuency?"
 doc      = "Frequency of the input signal."

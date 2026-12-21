@@ -70,6 +70,7 @@ get     = "FW?"
 
 [[command]]
 id      = "system.battery"
+dashboard = "Battery"
 doc     = "Battery voltage in millivolts."
 get     = "REG? 0x5C u16"
 returns = { type = "int" }

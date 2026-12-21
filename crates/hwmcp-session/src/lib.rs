@@ -95,6 +95,15 @@ pub struct DeviceInfo {
     pub policy: PolicySummary,
 }
 
+/// One reading for the virtual bench; see [`SessionManager::watch`].
+#[derive(Debug, Clone, Serialize)]
+pub struct Watched {
+    /// A number, a boolean or text; null when the instrument reported overload.
+    pub value: Value,
+    pub unit: String,
+    pub overload: bool,
+}
+
 /// The outcome of [`SessionManager::invoke`].
 #[derive(Debug, Clone, Serialize)]
 pub struct Invocation {
@@ -941,6 +950,67 @@ impl SessionManager {
             None => "overload".to_string(),
         };
         self.observe(alias, "measure", request, summary, work).await
+    }
+
+    /// The values a device offers to the virtual bench.
+    pub async fn dashboard(&self, alias: &str) -> Result<Vec<hwmcp_driver::DashboardValue>> {
+        Ok(self.driver(alias).await?.dashboard())
+    }
+
+    /// Read one dashboard value for a display that shows it continuously. Only
+    /// values the driver marks `dashboard` can be read, the policy applies as
+    /// to any read, and nothing is published to the event feed: a bench that
+    /// reads every second would bury what the clients do.
+    pub async fn watch(&self, alias: &str, id: &str, channel: Option<u32>) -> Result<Watched> {
+        let held = self.session(alias).await?;
+        match held.driver.dashboard_read(id, channel)? {
+            hwmcp_driver::DashboardRead::Measure {
+                quantity,
+                unit,
+                query,
+            } => {
+                let reading: Reading = self
+                    .request_on(&held, |reply| Request::Measure {
+                        query,
+                        quantity,
+                        unit,
+                        channel,
+                        reply,
+                    })
+                    .await?;
+                Ok(Watched {
+                    value: reading.value.map_or(Value::Null, Value::from),
+                    unit: reading.unit,
+                    overload: reading.overload,
+                })
+            }
+            hwmcp_driver::DashboardRead::Command { command, args } => {
+                let plan = held.driver.plan(&command, &args)?;
+                // A read that needs confirmation cannot be asked for by a display.
+                settle_decision(held.policy.check(&plan)?, None, &held.info).await?;
+                let unit = held.driver.command(&command)?.returns.unit.clone();
+                let response = self
+                    .request_on(&held, |reply| Request::Invoke { plan, args, reply })
+                    .await?;
+                let value = response
+                    .map(|text| held.driver.parse_response(&command, &text))
+                    .transpose()?
+                    .unwrap_or(Value::Null);
+                // A quantity reads back as a number with its unit; the display wants the number.
+                let (value, unit) = match value {
+                    Value::Object(mut parts) if parts.contains_key("value") => {
+                        let said = parts.get("unit").and_then(Value::as_str).map(str::to_string);
+                        (parts.remove("value").unwrap_or(Value::Null), said.unwrap_or(unit))
+                    }
+                    other => (other, unit),
+                };
+                Ok(Watched {
+                    value,
+                    unit,
+                    overload: false,
+                })
+            }
+        }
     }
 
     /// Overview of a device: identity, capabilities and command groups.

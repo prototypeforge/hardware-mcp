@@ -161,3 +161,49 @@ async fn unknown_instrument_gets_generic_driver() {
         Err(Error::Unsupported(_))
     ));
 }
+
+#[tokio::test]
+async fn the_virtual_bench_reads_marked_values_without_filling_the_event_feed() {
+    let m = manager(RawPolicy::Deny);
+    m.connect("sim://psu", Some("psu")).await.unwrap();
+    m.connect("sim://scope", Some("scope")).await.unwrap();
+    let offered = m.dashboard("psu").await.unwrap();
+    assert!(offered
+        .iter()
+        .any(|v| v.id == "measure:voltage_dc" && v.label == "Output voltage"));
+    let events_before = m.subscribe().0.len();
+
+    let voltage = m.watch("psu", "measure:voltage_dc", None).await.unwrap();
+    assert_eq!((voltage.unit.as_str(), voltage.overload), ("V", false));
+    assert!(voltage.value.is_number(), "{:?}", voltage.value);
+    // A setpoint reads back as a plain number with its unit, a switch as a boolean.
+    let setpoint = m.watch("psu", "command:output.voltage", None).await.unwrap();
+    assert!(setpoint.value.is_number() && setpoint.unit == "V", "{setpoint:?}");
+    let enabled = m.watch("psu", "command:output.enabled", None).await.unwrap();
+    assert_eq!(enabled.value, serde_json::json!(false));
+    let frequency = m.watch("scope", "measure:frequency", Some(1)).await.unwrap();
+    assert_eq!(
+        (frequency.value.as_f64(), frequency.unit.as_str()),
+        (Some(1000.0), "Hz")
+    );
+
+    // What the driver did not mark cannot be read this way, whatever it is.
+    for refused in [
+        "command:protection.over_voltage",
+        "measure:nope",
+        "command:output.voltage; DROP",
+    ] {
+        assert!(
+            matches!(m.watch("psu", refused, None).await, Err(Error::Unsupported(_))),
+            "{refused}"
+        );
+    }
+    assert!(matches!(
+        m.watch("gone", "measure:voltage_dc", None).await,
+        Err(Error::NotFound(_))
+    ));
+    // A display that reads every second would bury what the clients do.
+    assert_eq!(m.subscribe().0.len(), events_before);
+    m.measure("psu", "voltage_dc").await.unwrap();
+    assert_eq!(m.subscribe().0.len(), events_before + 1);
+}

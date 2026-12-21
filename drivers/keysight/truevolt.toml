@@ -27,42 +27,49 @@ idn = { manufacturer = "(Keysight|Agilent) Technologies", model = "344(60|61|65|
 
 [[capability.measure]]
 quantity = "voltage_dc"
+dashboard = "DC voltage"
 unit     = "V"
 query    = "MEASure:VOLTage:DC?"
 doc      = "DC voltage, autorange."
 
 [[capability.measure]]
 quantity = "voltage_ac"
+dashboard = "AC voltage"
 unit     = "V"
 query    = "MEASure:VOLTage:AC?"
 doc      = "AC voltage (true RMS), autorange."
 
 [[capability.measure]]
 quantity = "current_dc"
+dashboard = "DC current"
 unit     = "A"
 query    = "MEASure:CURRent:DC?"
 doc      = "DC current, autorange."
 
 [[capability.measure]]
 quantity = "current_ac"
+dashboard = "AC current"
 unit     = "A"
 query    = "MEASure:CURRent:AC?"
 doc      = "AC current (true RMS), autorange."
 
 [[capability.measure]]
 quantity = "resistance"
+dashboard = "Resistance"
 unit     = "Ohm"
 query    = "MEASure:RESistance?"
 doc      = "2-wire resistance, autorange."
 
 [[capability.measure]]
 quantity = "resistance_4w"
+dashboard = "Resistance (4-wire)"
 unit     = "Ohm"
 query    = "MEASure:FRESistance?"
 doc      = "4-wire resistance, autorange."
 
 [[capability.measure]]
 quantity = "frequency"
+dashboard = "Frequency"
 unit     = "Hz"
 query    = "MEASure:FREQuency?"
 doc      = "Frequency of the input signal."

@@ -21,7 +21,12 @@ impl Daemon {
     }
 
     fn start_on(listen: &str, args: &[&str]) -> Self {
-        let dir = std::env::temp_dir().join(format!("hwmcp-daemon-test-{}", std::process::id()));
+        Self::start_in("", listen, args)
+    }
+
+    /// A daemon with its own saved files, for tests that change them.
+    fn start_in(own: &str, listen: &str, args: &[&str]) -> Self {
+        let dir = std::env::temp_dir().join(format!("hwmcp-daemon-test-{}{own}", std::process::id()));
         let mut child = Command::new(env!("CARGO_BIN_EXE_hardware-mcp"))
             .args(["daemon", "--listen", listen, "--data-dir"])
             .arg(&dir)
@@ -722,4 +727,235 @@ fn responses_carry_headers_that_keep_the_page_to_itself() {
             assert!(policy.contains("connect-src 'self'"), "{policy}");
         }
     }
+}
+
+// ---- the virtual bench ---------------------------------------------------------
+
+/// PUT a body; returns status and reply.
+fn put(url: &str, headers: &[(&str, &str)], body: &str) -> (u16, String) {
+    let mut request = agent().put(url);
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    let mut response = request.send(body).unwrap();
+    let reply = response.body_mut().read_to_string().unwrap();
+    (response.status().as_u16(), reply)
+}
+
+const JSON: (&str, &str) = ("Content-Type", "application/json");
+
+#[test]
+fn the_virtual_bench_lists_and_reads_what_drivers_mark_for_it() {
+    let daemon = Daemon::start(&["--sim", "psu,scope,vna"]);
+    let (status, page) = get(&format!("{}/bench", daemon.base), &[]);
+    assert_eq!(status, 200);
+    assert!(
+        page.contains("virtual bench") && page.contains("/api/bench/read"),
+        "the page is not the bench"
+    );
+
+    let offered = get_json(&format!("{}/api/bench/values", daemon.base));
+    let device = |alias: &str| {
+        offered["devices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["alias"] == alias)
+            .unwrap_or_else(|| panic!("{alias} is not offered: {offered}"))
+            .clone()
+    };
+    let psu = device("sim-psu");
+    assert_eq!(psu["name"], "hardware-mcp SIM-PSU");
+    let voltage = &psu["values"][0];
+    assert_eq!(
+        (
+            voltage["id"].as_str(),
+            voltage["label"].as_str(),
+            voltage["unit"].as_str(),
+            voltage["kind"].as_str()
+        ),
+        (
+            Some("measure:voltage_dc"),
+            Some("Output voltage"),
+            Some("V"),
+            Some("number")
+        )
+    );
+    let frequency = device("sim-scope")["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == "measure:frequency")
+        .unwrap()
+        .clone();
+    assert_eq!(frequency["channels"], 2);
+    // A device whose driver marks nothing is listed, with nothing to place.
+    assert_eq!(device("sim-vna")["values"], json!([]));
+
+    let read = |query: &str| get(&format!("{}/api/bench/read?{query}", daemon.base), &[]);
+    let (status, body) = read("device=sim-psu&value=measure:voltage_dc");
+    let reading: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(status, 200, "{body}");
+    assert!(
+        reading["value"].is_number() && reading["unit"] == "V" && reading["overload"] == false,
+        "{body}"
+    );
+    let (_, body) = read("device=sim-psu&value=command:output.enabled");
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap()["value"],
+        false,
+        "{body}"
+    );
+    let (status, body) = read("device=sim-scope&value=measure:frequency&channel=1");
+    assert_eq!(
+        (
+            status,
+            serde_json::from_str::<Value>(&body).unwrap()["value"].as_f64()
+        ),
+        (200, Some(1000.0)),
+        "{body}"
+    );
+
+    // What is not marked cannot be read from a browser, and a missing device is told apart.
+    for (query, expected) in [
+        ("device=sim-psu&value=command:protection.over_voltage", 422),
+        ("device=sim-psu&value=measure:nope", 422),
+        ("device=sim-scope&value=measure:frequency", 422),
+        ("device=nobody&value=measure:voltage_dc", 404),
+        ("device=sim-psu", 400),
+    ] {
+        let (status, body) = read(query);
+        assert_eq!(status, expected, "{query}: {body}");
+    }
+
+    // Reading for the bench does not fill the activity feed.
+    let state = get_json(&format!("{}/api/state", daemon.base));
+    assert_eq!(state["devices"].as_array().unwrap().len(), 3);
+    let (_, events) = get_events(&daemon.base);
+    assert!(!events.contains("\"op\""), "bench reads were published: {events}");
+}
+
+/// The events sent so far, read until the stream goes quiet.
+fn get_events(base: &str) -> (u16, String) {
+    let agent: Agent = Agent::config_builder()
+        .http_status_as_error(false)
+        .proxy(None)
+        .timeout_global(Some(Duration::from_millis(700)))
+        .build()
+        .into();
+    let mut response = agent.get(&format!("{base}/api/events")).call().unwrap();
+    let status = response.status().as_u16();
+    let mut text = Vec::new();
+    let mut reader = response.body_mut().as_reader();
+    let mut chunk = [0u8; 4096];
+    while let Ok(n) = reader.read(&mut chunk) {
+        if n == 0 {
+            break;
+        }
+        text.extend_from_slice(&chunk[..n]);
+    }
+    (status, String::from_utf8_lossy(&text).into_owned())
+}
+
+#[test]
+fn the_virtual_bench_keeps_its_layout_and_only_takes_it_from_its_own_page() {
+    let daemon = Daemon::start_in("-layout", "127.0.0.1:0", &["--sim", "psu"]);
+    let url = format!("{}/api/bench/layout", daemon.base);
+    let layout = json!({ "tiles": [
+        { "device": "sim-psu", "value": "measure:voltage_dc", "title": "Rail", "x": 2, "y": 1, "w": 5, "h": 4, "period_ms": 2000 },
+        { "device": "scope", "value": "measure:frequency", "channel": 2, "x": 99, "y": 0, "w": 5, "h": 4, "junk": "<script>" },
+    ] });
+    let (status, body) = put(&url, &[JSON], &layout.to_string());
+    assert_eq!(status, 200, "{body}");
+    let saved = get_json(&url);
+    assert_eq!(saved["tiles"][0], layout["tiles"][0]);
+    // A tile beyond the edge is brought back in, and what the page does not know is dropped.
+    assert_eq!(
+        saved["tiles"][1],
+        json!({ "device": "scope", "value": "measure:frequency", "channel": 2, "x": 19, "y": 0, "w": 5, "h": 4, "period_ms": 1000 })
+    );
+
+    // Another site's page cannot replace it, nor can a form post.
+    let origin = ("Origin", "http://evil.example");
+    assert_eq!(put(&url, &[JSON, origin], r#"{"tiles":[]}"#).0, 403);
+    assert_eq!(
+        put(&url, &[("Content-Type", "text/plain")], r#"{"tiles":[]}"#).0,
+        415
+    );
+    // Nor is anything stored that is not a layout, or is too much of one.
+    assert_eq!(
+        put(
+            &url,
+            &[JSON],
+            r#"{"tiles":[{"device":"","value":"v","x":0,"y":0,"w":2,"h":2}]}"#
+        )
+        .0,
+        422
+    );
+    assert_eq!(
+        put(
+            &url,
+            &[JSON],
+            r#"{"tiles":[{"device":"d","value":"v","x":0,"y":0,"w":2,"h":2,"period_ms":1}]}"#
+        )
+        .0,
+        422
+    );
+    let tile = r#"{"device":"d","value":"v","x":0,"y":0,"w":2,"h":2}"#;
+    assert_eq!(
+        put(
+            &url,
+            &[JSON],
+            &format!(r#"{{"tiles":[{}]}}"#, vec![tile; 201].join(","))
+        )
+        .0,
+        422
+    );
+    let huge = format!(r#"{{"tiles":[],"pad":"{}"}}"#, "x".repeat(300 * 1024));
+    assert_eq!(put(&url, &[JSON], &huge).0, 413);
+    assert_eq!(get_json(&url), saved, "a refused layout replaced the saved one");
+
+    // It outlives the daemon.
+    drop(daemon);
+    let again = Daemon::start_in("-layout", "127.0.0.1:0", &["--sim", "psu"]);
+    assert_eq!(get_json(&format!("{}/api/bench/layout", again.base)), saved);
+    let (_, body) = put(
+        &format!("{}/api/bench/layout", again.base),
+        &[JSON],
+        r#"{"tiles":[]}"#,
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap(),
+        json!({ "tiles": [] })
+    );
+}
+
+#[test]
+fn the_virtual_bench_needs_the_token_when_one_is_set() {
+    let daemon = Daemon::start_in("-token", "127.0.0.1:0", &["--sim", "psu", "--token", TOKEN]);
+    for path in [
+        "/bench",
+        "/api/bench/values",
+        "/api/bench/layout",
+        "/api/bench/read?device=sim-psu&value=measure:voltage_dc",
+    ] {
+        assert_eq!(get(&format!("{}{path}", daemon.base), &[]).0, 401, "{path}");
+        let with = if path.contains('?') {
+            format!("{path}&token={TOKEN}")
+        } else {
+            format!("{path}?token={TOKEN}")
+        };
+        assert_eq!(get(&format!("{}{with}", daemon.base), &[]).0, 200, "{with}");
+    }
+    let url = format!("{}/api/bench/layout", daemon.base);
+    assert_eq!(put(&url, &[JSON], r#"{"tiles":[]}"#).0, 401);
+    assert_eq!(
+        put(
+            &url,
+            &[JSON, ("Authorization", &format!("Bearer {TOKEN}"))],
+            r#"{"tiles":[]}"#
+        )
+        .0,
+        200
+    );
 }

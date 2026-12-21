@@ -32,42 +32,49 @@ channel = { count = 4, scpi = "CHANnel{n}" }
 
 [[capability.measure]]
 quantity = "voltage_pp"
+dashboard = "Peak-to-peak voltage"
 unit     = "V"
 query    = ":MEASure:ITEM? VPP,{channel}"
 doc      = "Peak-to-peak voltage."
 
 [[capability.measure]]
 quantity = "voltage_max"
+dashboard = "Maximum voltage"
 unit     = "V"
 query    = ":MEASure:ITEM? VMAX,{channel}"
 doc      = "Maximum voltage."
 
 [[capability.measure]]
 quantity = "voltage_min"
+dashboard = "Minimum voltage"
 unit     = "V"
 query    = ":MEASure:ITEM? VMIN,{channel}"
 doc      = "Minimum voltage."
 
 [[capability.measure]]
 quantity = "voltage_avg"
+dashboard = "Average voltage"
 unit     = "V"
 query    = ":MEASure:ITEM? VAVG,{channel}"
 doc      = "Average voltage."
 
 [[capability.measure]]
 quantity = "voltage_rms"
+dashboard = "RMS voltage"
 unit     = "V"
 query    = ":MEASure:ITEM? VRMS,{channel}"
 doc      = "RMS voltage."
 
 [[capability.measure]]
 quantity = "frequency"
+dashboard = "Frequency"
 unit     = "Hz"
 query    = ":MEASure:ITEM? FREQuency,{channel}"
 doc      = "Signal frequency."
 
 [[capability.measure]]
 quantity = "period"
+dashboard = "Period"
 unit     = "s"
 query    = ":MEASure:ITEM? PERiod,{channel}"
 doc      = "Signal period."
@@ -160,6 +167,7 @@ get    = ":{channel}:DISPlay?"
 
 [[command]]
 id     = "channel.scale"
+dashboard = "Volts per division"
 doc    = "Vertical scale of a channel, in volts per division. The usable range depends on the probe ratio."
 args   = [
   { name = "channel", type = "channel" },
@@ -230,6 +238,7 @@ get    = ":{channel}:UNITs?"
 
 [[command]]
 id     = "timebase.scale"
+dashboard = "Time per division"
 doc    = "Horizontal scale, in seconds per division."
 args   = [
   { name = "value", type = "quantity", unit = "s", min = "5ns", max = "50s", doc = "Seconds per division." },
@@ -302,6 +311,7 @@ get    = ":TRIGger:SWEep?"
 
 [[command]]
 id     = "trigger.status"
+dashboard = "Trigger status"
 doc    = "Current trigger state: triggered, waiting, running, auto or stopped."
 get    = ":TRIGger:STATus?"
 returns = { type = "enum", values = ["TD", "WAIT", "RUN", "AUTO", "STOP"] }

@@ -403,6 +403,13 @@ which matters because most instruments accept only one controller connection at 
 - **The live view is a second frontend**, not part of the MCP one: a single self-contained HTML page
   (no build step, no external resources) served by the daemon, reading `/api/state` and the event
   stream at `/api/events`. Everything instruments and clients say is inserted as text, never as markup.
+- **The virtual bench is a third frontend** (`/bench`, `crates/hwmcp-server/src/board.rs`): a canvas
+  of tiles, each one value of one device. It lists what drivers mark `dashboard`
+  (`Driver::dashboard`) and reads through `SessionManager::watch`, which accepts only those values,
+  applies the policy as to any read, and publishes no event. However many pages are open, one value
+  is read from its instrument at most every 200 ms. The layout is the only thing a browser can
+  write: a size-limited, validated JSON file next to the saved devices, accepted from the page's own
+  origin only.
 - **Read-only on purpose.** A browser is a weaker trust boundary than an MCP client the operator
   configured, so nothing reachable from the page changes an instrument. Controls would need the same
   policy path as MCP plus protection against cross-site requests for state-changing calls.

@@ -58,6 +58,45 @@ unit     = "V"
 query = ":DISPlay:DATA? ON,OFF,PNG"
 ```
 
+### Values for the virtual bench: `dashboard`
+
+The daemon's virtual bench is a canvas where the operator places values and watches them: a supply's
+output voltage, a meter's reading, a scope's frequency. It offers only what a driver marks with the
+`dashboard` key, so deciding what a device shows there is part of writing its driver.
+
+```toml
+[[capability.measure]]
+quantity  = "voltage_dc"
+dashboard = "Output voltage"              # the name on the tile; `true` makes one from the quantity
+unit      = "V"
+query     = "MEASure:VOLTage? {channel}"  # per channel: the bench offers one tile per channel
+doc       = "Voltage at the output terminals."
+
+[[command]]
+id        = "output.enabled"
+dashboard = "Output on"                   # the value `get` returns is shown; the bench never sets
+doc       = "Output on or off."
+safety    = "actuate"
+args      = [{ name = "state", type = "bool" }]
+set       = "OUTP {state}"
+get       = "OUTP?"
+```
+
+A tile is read again and again, every 0.5 to 10 seconds, for as long as the page is open. So mark a
+value only when that is harmless:
+
+- **Yes:** output voltage, current and power, setpoints, on/off states, a scope's automatic
+  measurements, temperatures, battery level.
+- **No:** a reading that drives the device under test (diode test, continuity), one that takes seconds,
+  and anything that clears a status when read. On a multimeter each quantity switches the measuring
+  function, so two tiles of different quantities make its relays click on every read; that is the
+  operator's choice, but worth a word in the `doc`.
+
+The descriptor is refused when `dashboard` is on a command without `get`, on a `get` that acts on the
+hardware (a query-only command classed `actuate` or `dangerous`), or on a `get` that needs an argument
+other than one channel. The name is at most 40 characters. `driver lint` warns when a driver has
+measurements and marks none of them.
+
 Use the same quantity names as the other drivers of the class (`voltage_dc`, `resistance`, `frequency`,
 `voltage_pp`, ...), so a model's request works across instruments. `rigol` is the only waveform decoder
 so far; another data format needs a small addition in `crates/hwmcp-driver`.

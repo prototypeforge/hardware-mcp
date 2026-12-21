@@ -154,6 +154,16 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
             add(Severity::Warning, format!("measure {}: no doc", measure.quantity));
         }
     }
+    // The virtual bench shows what a driver marks for it; a driver that measures and marks
+    // nothing cannot be put on it.
+    if !driver.measures.is_empty() && driver.dashboard().is_empty() {
+        add(
+            Severity::Warning,
+            "no value is marked `dashboard`: mark the measurements that are safe to read continuously, \
+             so the device can be placed on the virtual bench"
+                .to_string(),
+        );
+    }
     findings
 }
 
@@ -468,6 +478,27 @@ mod tests {
             "#,
         );
         assert_eq!(lint_driver(&tidy), []);
+    }
+
+    #[test]
+    fn a_driver_that_measures_is_asked_to_offer_something_to_the_virtual_bench() {
+        let measure = |extra: &str| {
+            driver(
+                "protocol = \"scpi\"\nnotes = \"From the X1 manual, rev 2.\"",
+                &format!(
+                    "[[capability.measure]]\nquantity = \"voltage_dc\"\nunit = \"V\"\nquery = \"MEAS:VOLT?\"\ndoc = \"Voltage.\"\n{extra}"
+                ),
+            )
+        };
+        let warnings = lint_driver(&measure(""));
+        assert_eq!(messages(&warnings, Severity::Error), Vec::<&str>::new());
+        assert!(
+            messages(&warnings, Severity::Warning)
+                .iter()
+                .any(|w| w.contains("marked `dashboard`")),
+            "{warnings:?}"
+        );
+        assert_eq!(lint_driver(&measure("dashboard = \"DC voltage\"")), []);
     }
 
     #[test]
