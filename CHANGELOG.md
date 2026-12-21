@@ -8,6 +8,48 @@ behaviour.
 "Untested on hardware" means a driver was written from documentation or firmware sources and has only
 run against a simulated device.
 
+## [Unreleased]
+
+Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
+[docs/REVIEW-FIXES.md](docs/REVIEW-FIXES.md).
+
+### Security
+
+- **`--allow-raw queries` let writes through on shell devices** (NanoVNA): adding a `?` to the command
+  word made any line count as a read. Raw commands are now classified per protocol, and SCPI queries
+  that act (`*TST?`, `*CAL?`, calibration, diagnostics) no longer count as reads.
+- **Protection levels and generator outputs ran under the default policy.** Over-voltage and
+  over-current protection on the DP800 and RD60xx supplies, and waveform, frequency, amplitude, offset
+  and load on the DG1000Z, are now `actuate`, as is reset on both.
+- **A confirmed command could reach another instrument** when its alias was given to a different
+  device while the confirmation was open. An operation now stays with the session it was checked for.
+- **Device rules selected by address could be sidestepped** by respelling the address (`localhost`,
+  `127.1`, a symlink to the serial port). Addresses are compared by where they lead.
+- **One instrument could be connected twice**, by respelling its address or by two connects at once.
+
+### Fixed
+
+- **A reply that arrived after its timeout was returned as the answer to the next query**, and every
+  answer after it was shifted by one, on raw TCP, serial, the NanoVNA shell and the NanoVNA V2 /
+  LiteVNA adapter. After a failed read the stream is now brought back in step before anything else is
+  sent: late input is discarded and, on SCPI, the instrument's identification is used as a known
+  reply to read up to. While an instrument is still busy with the earlier query, later requests fail
+  with a clear message instead of returning wrong data.
+- Input that is already waiting when a query is about to be sent is no longer taken for its answer.
+- A response without a line end within 1 MiB is an error, not a truncated response followed by its
+  tail; text where a binary block was expected is read only by its first 256 bytes.
+- An error queue entry such as `0,"No error"` is no longer accepted as a reading of 0.
+- HiSLIP: a response cut by the timeout between its parts is completed on the next read.
+
+### Changed
+
+- A driver of class `power_supply`, `signal_generator` or `electronic_load` must state `safety` on
+  every command that writes; a descriptor that does not is refused. **Custom drivers of these classes
+  need the key added.**
+- With operator limits in force, a command that loads a stored preset is refused (new descriptor key
+  `recalls_settings`). A global limit naming a command a device's driver does not have is reported on
+  that device as `limits_not_applied`.
+
 ## [0.1.0-alpha.4] - 2026-12-21
 
 ### New hardware
@@ -82,6 +124,7 @@ First release, for Linux x86-64, Raspberry Pi (64-bit and 32-bit) and macOS (App
 - Safety policy with per-device rules, operator limits and confirmations.
 - Session record and replay, driver lint and coverage tools, and simulated instruments.
 
+[Unreleased]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.4...HEAD
 [0.1.0-alpha.4]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.2...v0.1.0-alpha.3
 [0.1.0-alpha.2]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.1...v0.1.0-alpha.2

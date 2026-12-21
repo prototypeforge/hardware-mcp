@@ -396,6 +396,7 @@ mod tests {
                 raw: Default::default(),
                 actuate: Default::default(),
                 limits: 0,
+                limits_not_applied: Vec::new(),
             },
         }
     }

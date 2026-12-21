@@ -209,3 +209,55 @@ async fn concurrent_requests_never_mix_up_responses() {
         task.await.unwrap();
     }
 }
+
+/// A multimeter that takes longer than the timeout to answer one measurement.
+/// Before, every later reading was the answer to the query before it, and the
+/// reading right after the timeout was an error queue entry read as 0.0.
+#[tokio::test]
+async fn a_slow_reading_does_not_shift_the_readings_after_it() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let (read, mut write) = stream.into_split();
+        let mut lines = BufReader::new(read).lines();
+        let mut measurements = 0;
+        while let Ok(Some(line)) = lines.next_line().await {
+            let reply = if line == "*IDN?" {
+                DMM_IDN.to_string()
+            } else if line.contains("ERR") {
+                "+0,\"No error\"".to_string()
+            } else if line.starts_with("MEAS") {
+                measurements += 1;
+                if measurements == 1 {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                }
+                // Each reading is recognisable: 1 V, 2 V, 3 V, ...
+                format!("+{measurements}.0E+00")
+            } else {
+                continue;
+            };
+            if write.write_all(format!("{reply}\n").as_bytes()).await.is_err() {
+                return;
+            }
+        }
+    });
+    let m = manager();
+    m.connect(&format!("tcp://127.0.0.1:{port}"), Some("dmm"))
+        .await
+        .unwrap();
+    assert!(matches!(
+        m.measure("dmm", "voltage_dc").await,
+        Err(Error::Timeout(200))
+    ));
+    // Give the instrument time to finish the slow one and whatever was queued behind it.
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    for expected in [2.0, 3.0, 4.0] {
+        let reading = m.measure("dmm", "voltage_dc").await.unwrap();
+        assert_eq!(
+            reading.value,
+            Some(expected),
+            "the reading taken now, not an earlier one"
+        );
+    }
+}

@@ -195,9 +195,16 @@ pub struct Recording {
 
 impl Recording {
     pub fn new(inner: Box<dyn Transport>, recorder: Recorder) -> Self {
+        // A replay has to regain step where the session did, so it must know this.
+        if inner.unframed() {
+            recorder.comment(UNFRAMED, "yes");
+        }
         Self { inner, recorder }
     }
 }
+
+/// Header key noting that the session ran over a bare byte stream.
+const UNFRAMED: &str = "unframed";
 
 #[async_trait]
 impl Transport for Recording {
@@ -223,12 +230,25 @@ impl Transport for Recording {
         });
         result
     }
+
+    fn unframed(&self) -> bool {
+        self.inner.unframed()
+    }
+
+    async fn has_unread_input(&mut self) -> bool {
+        self.inner.has_unread_input().await
+    }
+
+    async fn discard_input(&mut self) -> Result<()> {
+        self.inner.discard_input().await
+    }
 }
 
 /// A transport that plays a transcript back and insists the caller sends
 /// exactly what was recorded, in the same order.
 pub struct Replay {
     entries: VecDeque<Entry>,
+    unframed: bool,
 }
 
 impl Replay {
@@ -239,7 +259,10 @@ impl Replay {
             .filter(|e| !matches!(e, Entry::Op(_) | Entry::Outcome(_)))
             .cloned()
             .collect();
-        Self { entries }
+        Self {
+            entries,
+            unframed: transcript.header.get(UNFRAMED).is_some_and(|v| v == "yes"),
+        }
     }
 
     fn mismatch(expected: Option<&Entry>, got: &str) -> Error {
@@ -287,6 +310,10 @@ impl Transport for Replay {
 
     async fn read_block(&mut self, _timeout: Duration) -> Result<Vec<u8>> {
         self.read(true)
+    }
+
+    fn unframed(&self) -> bool {
+        self.unframed
     }
 }
 

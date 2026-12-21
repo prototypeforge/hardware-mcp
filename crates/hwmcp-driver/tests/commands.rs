@@ -463,3 +463,103 @@ fn only_a_query_only_actuating_command_keeps_its_class_when_read() {
         SafetyClass::Read
     );
 }
+
+/// A power supply, generator or load drives whatever is wired to it, and an
+/// unclassed command would be `configure`, which no policy holds back.
+#[test]
+fn a_sourcing_instrument_must_state_the_safety_of_every_command_that_writes() {
+    let descriptor = |class: &str, safety: &str| {
+        format!(
+            r#"
+            [driver]
+            id = "test.source"
+            name = "Test source"
+            class = ["{class}"]
+            protocol = "scpi"
+            status = "untested"
+            idn_examples = ["ACME,S1,1,1"]
+            [[match]]
+            idn = {{ manufacturer = "ACME", model = "S1" }}
+            [[command]]
+            id = "protection.over_voltage_enabled"
+            doc = "Over-voltage protection on or off."
+            {safety}
+            args = [{{ name = "state", type = "bool" }}]
+            set = "VOLT:PROT:STAT {{state}}"
+            get = "VOLT:PROT:STAT?"
+            [[command]]
+            id = "status.temperature"
+            doc = "Heat sink temperature."
+            get = "SYST:TEMP?"
+            "#
+        )
+    };
+    for class in ["power_supply", "signal_generator", "electronic_load"] {
+        let error = Driver::from_toml(&descriptor(class, ""), "test")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("protection.over_voltage_enabled") && error.contains("must state its safety"),
+            "{class}: {error}"
+        );
+        // Stating it, either way, is the author's decision on record. A read needs none.
+        for safety in ["actuate", "configure"] {
+            let stated = format!("safety = \"{safety}\"");
+            Driver::from_toml(&descriptor(class, &stated), "test").unwrap();
+        }
+    }
+    // An instrument that only measures keeps the default.
+    Driver::from_toml(&descriptor("multimeter", ""), "test").unwrap();
+}
+
+/// The shipped drivers class everything that changes what an output delivers,
+/// or what protects the load, as `actuate`: the default policy refuses it.
+#[test]
+fn shipped_drivers_class_protection_levels_and_generator_outputs_as_actuate() {
+    let registry = hwmcp_driver::Registry::builtin().unwrap();
+    for (driver, commands) in [
+        (
+            "rigol.dp800",
+            &[
+                "protection.over_voltage",
+                "protection.over_voltage_enabled",
+                "protection.over_current",
+                "protection.over_current_enabled",
+                "source.voltage",
+                "system.reset",
+            ][..],
+        ),
+        (
+            "riden.rd6006",
+            &[
+                "protection.over_voltage",
+                "protection.over_current",
+                "memory.recall",
+            ][..],
+        ),
+        (
+            "rigol.dg1000z",
+            &[
+                "source.function",
+                "source.frequency",
+                "source.amplitude",
+                "source.offset",
+                "output.load",
+                "system.reset",
+            ][..],
+        ),
+    ] {
+        let driver = registry
+            .get(driver)
+            .unwrap_or_else(|| panic!("{driver} is built in"));
+        for id in commands {
+            let command = driver.command(id).unwrap();
+            assert_eq!(
+                command.safety,
+                hwmcp_core::SafetyClass::Actuate,
+                "{}.{id}",
+                driver.id
+            );
+        }
+    }
+}

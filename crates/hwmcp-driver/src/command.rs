@@ -50,8 +50,7 @@ pub(crate) struct RawReturns {
 pub(crate) struct RawCommand {
     id: String,
     doc: String,
-    #[serde(default = "default_safety")]
-    safety: SafetyClass,
+    safety: Option<SafetyClass>,
     #[serde(default)]
     args: Vec<RawArg>,
     set: Option<String>,
@@ -61,10 +60,10 @@ pub(crate) struct RawCommand {
     /// Pause after a set or action before the instrument is asked for errors.
     #[serde(default)]
     settle_ms: u64,
-}
-
-fn default_safety() -> SafetyClass {
-    SafetyClass::Configure
+    /// The command loads settings stored in the instrument (a preset or a saved
+    /// state), so what it sets is not in its arguments.
+    #[serde(default)]
+    recalls_settings: bool,
 }
 
 fn type_spec(
@@ -189,6 +188,9 @@ pub struct Command {
     /// except for a query-only command classed `actuate` or `dangerous`, such as a
     /// bus read that drives the lines: its `get` keeps the declared class.
     pub safety: SafetyClass,
+    /// Whether the descriptor states the class. Left out, it is `configure`,
+    /// which is not accepted for instruments that source power or signals.
+    pub safety_stated: bool,
     pub args: Vec<Arg>,
     pub set: Option<Template>,
     pub get: Option<Template>,
@@ -196,6 +198,9 @@ pub struct Command {
     /// Type of the value `get` returns.
     pub returns: TypeSpec,
     pub settle: Duration,
+    /// Loads settings stored in the instrument: their values cannot be checked
+    /// against operator limits before they take effect.
+    pub recalls_settings: bool,
 }
 
 /// A validated request, ready for the wire.
@@ -209,6 +214,8 @@ pub struct Plan {
     /// The numeric arguments (quantities in their base unit, integers) by
     /// name, so operator limits can be checked against what will be sent.
     pub numbers: BTreeMap<String, f64>,
+    /// The command loads stored settings whose values are not in `numbers`.
+    pub recalls_settings: bool,
 }
 
 impl Command {
@@ -336,13 +343,15 @@ impl Command {
         Ok(Self {
             id,
             doc: raw.doc.trim().to_string(),
-            safety: raw.safety,
+            safety: raw.safety.unwrap_or(SafetyClass::Configure),
+            safety_stated: raw.safety.is_some(),
             args,
             set,
             get,
             action,
             returns,
             settle: Duration::from_millis(raw.settle_ms),
+            recalls_settings: raw.recalls_settings,
         })
     }
 
@@ -416,6 +425,7 @@ impl Command {
                 self.settle
             },
             numbers,
+            recalls_settings: self.recalls_settings && operation != Operation::Get,
         })
     }
 

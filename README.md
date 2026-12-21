@@ -234,12 +234,23 @@ safety class, and the server decides before a byte reaches the wire:
 |---|---|---|---|
 | `read` | measurements, queries, screenshots | allowed | |
 | `configure` | ranges, timebase, trigger | allowed | limit argument values |
-| `actuate` | output enable, source level, relay switching | denied | allow, or require confirmation; limit argument values |
-| `dangerous` | calibration, firmware, protection settings | always denied | |
-| raw commands | anything sent through `raw` | denied | allow queries, require confirmation for writes, or allow all |
+| `actuate` | output enable, source and generator levels, protection levels, preset recall, relay switching | denied | allow, or require confirmation; limit argument values |
+| `dangerous` | calibration, firmware | always denied | |
+| raw commands | anything sent through `raw` | denied | allow reads only, require confirmation for everything else, or allow all |
 
 Driver-declared ranges (for example a maximum output voltage) are enforced regardless of what the model
 asks for. Reading a value back is always classed `read`, even for an `actuate` command.
+
+For `raw`, a read is a single SCPI query (a command ending in `?`), except the ones that act: self-test,
+calibration and diagnostics. On serial-shell devices such as the NanoVNA a `?` means nothing to the
+device, so only the driver's own read queries count as reads there.
+
+A device rule selected by `address` applies to that endpoint however the address is spelled
+(`localhost`, an IP, a `/dev/serial/by-id` link), and an endpoint that is connected cannot be opened a
+second time. A serial number is the firmer selector: it follows the instrument to any port. With
+operator limits in force, a command that loads a stored preset is refused, because its values cannot be
+checked; and a limit that names a command a device's driver does not have is listed on that device as
+`limits_not_applied`.
 
 The operator sets the policy in a config file passed with `--config`:
 

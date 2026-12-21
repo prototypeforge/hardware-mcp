@@ -59,4 +59,16 @@ impl Transport for PluginTransport {
     async fn read_block(&mut self, timeout: Duration) -> Result<Vec<u8>> {
         self.inner.read_block(timeout).await
     }
+
+    fn unframed(&self) -> bool {
+        self.inner.unframed()
+    }
+
+    async fn has_unread_input(&mut self) -> bool {
+        self.inner.has_unread_input().await
+    }
+
+    async fn discard_input(&mut self) -> Result<()> {
+        self.inner.discard_input().await
+    }
 }

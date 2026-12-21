@@ -1,0 +1,114 @@
+# Review fix plan
+
+A code review of `main` at `756907c` (v0.1.0-alpha.4) found five high-severity defects, a set of
+medium ones and a tail of smaller ones. This file is the plan for fixing them, most critical first.
+Each milestone is one coherent set of changes with its own regression tests, and is ticked off here
+as it lands.
+
+Severity: **H** high, **M** medium, **L** low. "Repro" names the behaviour a regression test pins.
+
+| Milestone | What it closes | State |
+|---|---|---|
+| F1 | Safety policy can be bypassed (4 high, 1 medium) | **done** |
+| F2 | A late reply makes a session return wrong data (1 high) | **done** |
+| F3 | Hangs and unbounded memory against a misbehaving peer | planned |
+| F4 | What a client can reach: connect targets, discovery, saved files | planned |
+| F5 | Daemon and stored-state correctness | planned |
+| F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | planned |
+| F7 | Build, CI and release hardening | planned |
+
+## F1. The safety policy cannot be bypassed
+
+The policy is the product's safety promise, so its holes come first.
+
+- [x] **H `raw = "queries"` lets writes through on shell devices.** A command counts as a read when
+  its first word ends in `?`, and the shell adapter strips that `?`. Repro: `sweep? start 123456789`
+  is sent under `queries`. Fix: classify raw commands per protocol. On shell devices only a line
+  that is one of the driver's own read queries counts as a read. On SCPI, queries known to have side
+  effects (`*TST?`, `*CAL?`, calibration and diagnostic subsystems) do not count as reads.
+- [x] **H Output-affecting commands run under the default policy.** A command without a `safety`
+  key is `configure`, which is always allowed. Repro: over-voltage protection off on a DP832, and
+  generator amplitude and offset, with actuate denied. Fix: class protection settings, generator
+  output levels and preset recall as `actuate`; make `lint` refuse a power supply, signal generator
+  or electronic load driver whose writing commands do not state their class.
+- [x] **H A confirmation can be executed on another instrument.** The alias is looked up before
+  the prompt and again after it. Repro: rename while the prompt is open; the approved command
+  reaches a device whose own rule denies it. Fix: look the session up once and send on that
+  session's own channel; a session that ended or was renamed away fails the request.
+- [x] **H Address-keyed device rules can be sidestepped.** Addresses are compared as text. Repro:
+  a rule on `tcp://127.0.0.1:P` is missed by `tcp://localhost:P`, `tcp://127.1:P`; the same
+  spellings open the same instrument twice. Fix: compare where an address leads (resolved IP and
+  port, canonical device path, baud ignored), for rules and for the "already connected" check.
+- [x] **H Two concurrent connects to one address both succeed.** Fix: reserve the place before the
+  handshake and release it when the connect finishes or fails.
+- [x] **M Operator limits miss preset recall and differently named commands.** Repro: a 5 V limit
+  on `output.voltage` does not stop `memory.recall`. Fix: preset recall is `actuate` (above), and
+  a device with any limit refuses commands the driver marks as loading stored settings; a global
+  limit that matches no command of a connected driver is reported at connect.
+
+## F2. A late reply cannot shift later answers
+
+- [x] **H Stream transports (TCP, serial).** After a read timeout or a protocol error the stream is
+  marked out of step and is brought back before the next exchange: input is drained until quiet
+  within a bound, and the session checks it with a sentinel query. `SYST:ERR?` is not sent on an
+  out-of-step stream. Repro: one slow reply, then `FAST?` returns the previous answer.
+- [x] **H Shell adapter.** Output of a command whose reader gave up is discarded, not queued.
+- [x] **H NanoVNA V2 adapter.** A receive timeout re-runs the connect-time resynchronisation.
+- [x] **M Over-long line.** A line past the size limit is an error and consumes to its terminator.
+- [x] **M Block errors.** `#0` and oversize headers leave the stream out of step, not misaligned.
+- [x] **L** `parse_f64` rejects trailing text; HiSLIP keeps a partial message across a timeout.
+
+How it works: a transport says whether it is a bare stream (`Transport::unframed`), can report input
+nobody is waiting for (`has_unread_input`) and can discard it (`discard_input`). `ScpiClient` marks
+itself out of step after any failed read on such a transport, and before the next write discards
+input, sends `*IDN?` and reads until the identification it saw at connect comes back. Transports
+whose framing ties replies to requests (HiSLIP, VXI-11, USBTMC, Modbus TCP) are unaffected.
+
+Known limit: a session recorded while unasked-for input triggered a resynchronisation replays with a
+mismatch, because the replay cannot know that input was waiting.
+
+## F3. A misbehaving peer cannot hang or exhaust the server
+
+- [ ] **M** Stale-byte drains are bounded in time: NanoVNA V2 done with F2, Modbus open.
+- [ ] **M** VXI-11 and USBTMC multi-round reads get one overall deadline and require progress.
+- [x] **M** The text-instead-of-block path is bounded (300 MiB was buffered in the repro). Done with F2.
+- [ ] **M** Quantity exponent overflow (`1e2147483647k`) is rejected.
+- [ ] **M** Waveform memory: block size capped per capability; no 8x expansion of large records.
+- [ ] **L** Every write, and the HiSLIP connect, is under a timeout; disconnect aborts in-flight I/O.
+- [ ] **L** Transcripts: large blocks recorded by length and hash; writes off the device task.
+
+## F4. What a client can reach
+
+- [ ] **M** `connect` targets: operator policy for hosts and device paths; saved, discovered and
+  configured addresses by default. Errors no longer echo a non-instrument's reply.
+- [ ] **M** Serial-style addresses accept device paths only (`/dev/...` without `..`, or `COMn`).
+- [ ] **M** Discovery: accept only answers consistent with their sender; strip and cap text.
+- [ ] **M** Data directory: per-user by default, private permissions, no symlink following.
+- [ ] **L** Device-reported text: length-capped, control characters removed, marked as device text
+  in results and kept out of the confirmation prompt.
+
+## F5. Daemon and stored state
+
+- [ ] **M** Saved devices: merge under a file lock; addresses stored and compared canonically.
+- [ ] **M** Token in the URL is percent-decoded before comparison.
+- [ ] **L** `restore` checks the serial number and publishes events.
+- [ ] **L** Auto aliases respect the 64-character rule.
+- [ ] **L** Live view survives a daemon restart; any loopback listen address works; tunnel check
+  covers more proxy headers; hardening headers on the page.
+- [ ] **L** Saved data has a retention limit; `discover --wait nan` is rejected; one unreachable
+  saved device no longer stalls the others.
+
+## F6. Device adapters
+
+- [ ] **L** Bus Pirate: sensor identity checked before ranging setup; supply off on disconnect;
+  the module's "never forwards caller bytes" statement made true or corrected.
+- [ ] **L** Ubertooth: the radio is stopped when the scan request itself fails; wall-clock deadline.
+- [ ] **L** Modbus: header and echo validated, odd byte counts and oversize writes refused.
+- [ ] **L** Shell: buffer reset on overflow; prompt search no longer rescans; template
+  substitution is single-pass.
+
+## F7. Build, CI and release
+
+- [ ] Actions pinned to commits; advisory scan in CI; Dependabot; `SECURITY.md`.
+- [ ] Releases only from `main`, with build attestations.
+- [ ] Overflow checks on in release builds; the `claude/**` CI trigger removed.

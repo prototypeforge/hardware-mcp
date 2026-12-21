@@ -233,7 +233,15 @@ pub struct V2Facade {
     responses: VecDeque<String>,
     errors: VecDeque<(i32, String)>,
     patience: Duration,
+    /// A read timed out: its bytes may still arrive, and the protocol has no
+    /// framing to tell them from the answer to the next read.
+    out_of_step: bool,
 }
+
+/// A line with nothing arriving for this long has nothing more in flight.
+const QUIET: Duration = Duration::from_millis(20);
+/// How long to keep discarding input from a device that does not go quiet.
+const DISCARD_FOR: Duration = Duration::from_millis(500);
 
 impl V2Facade {
     /// Wrap a serial line and check that a V2-family device is on it.
@@ -243,22 +251,43 @@ impl V2Facade {
             responses: VecDeque::new(),
             errors: VecDeque::new(),
             patience,
+            out_of_step: false,
         };
-        // Whatever an earlier program left unread would be taken for answers.
+        facade.regain_step().await?;
+        Ok(facade)
+    }
+
+    /// Get the device and this adapter to the start of a command with nothing in
+    /// flight: at connect, and again after any read that timed out.
+    async fn regain_step(&mut self) -> Result<()> {
+        // Whatever is unread, from an earlier program or an answer that came late,
+        // would be taken for answers. A device that never stops sending is not one of these.
+        let deadline = tokio::time::Instant::now() + DISCARD_FOR;
         let mut stale = [0u8; 256];
-        while let Ok(Ok(n)) =
-            tokio::time::timeout(Duration::from_millis(20), facade.stream.read(&mut stale)).await
-        {
-            if n == 0 {
-                return Err(Error::Transport("the serial line closed".into()));
+        while let Ok(read) = tokio::time::timeout(QUIET, self.stream.read(&mut stale)).await {
+            match read {
+                Ok(0) => return Err(Error::Transport("the serial line closed".into())),
+                Ok(_) => {}
+                Err(e) => return Err(Error::Transport(format!("cannot read from the analyzer: {e}"))),
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return Err(Error::Protocol(
+                    "the device keeps sending data nobody asked for; it is not a NanoVNA V2 \
+                     waiting for commands"
+                        .into(),
+                ));
             }
         }
         // Eight no-ops bring the device's parser back to the start of a command.
-        facade.send(&[0; 8]).await?;
-        facade.send(&[OP_INDICATE]).await?;
+        self.send(&[0; 8]).await?;
+        self.send(&[OP_INDICATE]).await?;
         let mut answer = [0u8; 1];
-        match facade.receive(&mut answer, patience).await {
-            Ok(()) if answer[0] == INDICATION => Ok(facade),
+        let patience = self.patience;
+        match self.receive(&mut answer, patience).await {
+            Ok(()) if answer[0] == INDICATION => {
+                self.out_of_step = false;
+                Ok(())
+            }
             Ok(()) => Err(Error::Protocol(
                 "the device does not answer like a NanoVNA V2 or LiteVNA; a classic NanoVNA \
                  (NanoVNA-H, -H4) has a text shell instead: connect to it with shell://"
@@ -283,7 +312,10 @@ impl V2Facade {
         match tokio::time::timeout(timeout, self.stream.read_exact(buffer)).await {
             Ok(Ok(_)) => Ok(()),
             Ok(Err(e)) => Err(Error::Transport(format!("cannot read from the analyzer: {e}"))),
-            Err(_) => Err(Error::Timeout(timeout.as_millis() as u64)),
+            Err(_) => {
+                self.out_of_step = true;
+                Err(Error::Timeout(timeout.as_millis() as u64))
+            }
         }
     }
 
@@ -412,7 +444,11 @@ impl Transport for V2Facade {
             });
             return Ok(());
         }
-        match Command::parse(text) {
+        let command = Command::parse(text);
+        if self.out_of_step && matches!(command, Ok(Some(_))) {
+            self.regain_step().await?;
+        }
+        match command {
             Ok(Some(command)) => match self.run(command).await {
                 Ok(Some(answer)) => self.responses.push_back(answer),
                 Ok(None) => {}

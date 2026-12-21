@@ -80,6 +80,7 @@ returns = { type = "enum", values = ["CV", "CC"] }
 
 [[command]]
 id     = "protection.over_voltage"
+safety = "actuate"
 doc    = "Over-voltage protection level: the output switches off when the output voltage exceeds it."
 args   = [
   { name = "value", type = "quantity", unit = "V", min = 0, max = 33 },
@@ -89,6 +90,7 @@ get    = "REG? 82 x100"
 
 [[command]]
 id     = "protection.over_current"
+safety = "actuate"
 doc    = "Over-current protection level: the output switches off when the output current exceeds it."
 args   = [
   { name = "value", type = "quantity", unit = "A", min = 0, max = 5.5 },

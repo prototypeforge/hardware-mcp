@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -30,11 +30,13 @@ use serde_json::{json, Map, Value};
 use tokio::sync::{mpsc, oneshot, Mutex};
 
 pub mod events;
+mod place;
 mod plugin;
 mod policy;
 pub mod transcript;
 
 pub use events::{Event, EventKind};
+use place::Place;
 pub use policy::{ActuatePolicy, Bound, Decision, DevicePolicy, DeviceRule, Limit, Policy, RawPolicy};
 use transcript::{Entry, Recorder, Recording, Replay, Transcript};
 
@@ -60,6 +62,10 @@ pub struct PolicySummary {
     pub actuate: ActuatePolicy,
     /// Number of operator limits on command arguments.
     pub limits: usize,
+    /// Commands the operator limited for all devices that this device's driver
+    /// does not have under that name, so the limit does not apply here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub limits_not_applied: Vec<String>,
 }
 
 /// A connected device as seen by frontends.
@@ -212,10 +218,48 @@ pub struct ReplayReport {
 }
 
 struct Session {
+    /// Never reused: tells this session from a later one under the same alias.
+    id: u64,
+    /// Where its address leads, for the one-controller-per-instrument check.
+    place: Place,
     info: DeviceInfo,
     driver: Arc<Driver>,
     policy: DevicePolicy,
     requests: mpsc::Sender<Request>,
+}
+
+/// One session as it was when an operation began. An operation that checks the
+/// policy, or asks the user, works on this and sends on its channel: an alias
+/// can be given to another device while a confirmation is open, and what the
+/// user approved for one instrument must not reach another.
+struct Held {
+    id: u64,
+    driver: Arc<Driver>,
+    policy: DevicePolicy,
+    info: DeviceInfo,
+    requests: mpsc::Sender<Request>,
+}
+
+/// A place a connect is in progress for; freed when the connect ends either way.
+struct Reserved<'a> {
+    places: &'a std::sync::Mutex<Vec<Place>>,
+    place: Place,
+}
+
+impl Drop for Reserved<'_> {
+    fn drop(&mut self) {
+        let mut places = self.places.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(index) = places.iter().position(|p| p == &self.place) {
+            places.swap_remove(index);
+        }
+    }
+}
+
+/// Run a lookup that may wait on DNS without holding up the async workers.
+async fn off_worker<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|e| Error::Transport(format!("address lookup failed: {e}")))
 }
 
 pub struct SessionManager {
@@ -231,6 +275,9 @@ pub struct SessionManager {
     plugins: BTreeMap<String, Vec<String>>,
     bpio_connect: Mutex<()>,
     sessions: Mutex<HashMap<String, Session>>,
+    /// Places being connected to right now.
+    connecting: std::sync::Mutex<Vec<Place>>,
+    next_session: AtomicU64,
     events: events::Bus,
 }
 
@@ -246,6 +293,8 @@ impl SessionManager {
             plugins: BTreeMap::new(),
             bpio_connect: Mutex::default(),
             sessions: Mutex::default(),
+            connecting: std::sync::Mutex::default(),
+            next_session: AtomicU64::new(1),
             events: events::Bus::default(),
         }
     }
@@ -323,18 +372,33 @@ impl SessionManager {
         } else {
             None
         };
-        if let Some(existing) = self
-            .sessions
-            .lock()
-            .await
-            .values()
-            .find(|s| s.info.address == address.to_string())
-        {
-            return Err(Error::Unsupported(format!(
-                "{address} is already connected as {:?}; most instruments accept one controller at a time",
-                existing.info.alias
-            )));
-        }
+        // Compare where the address leads, not its spelling, and hold the place for the
+        // whole handshake: a second connect to it must not start while this one runs.
+        let place = {
+            let address = address.clone();
+            off_worker(move || Place::of(&address)).await?
+        };
+        let _reserved = {
+            let sessions = self.sessions.lock().await;
+            if let Some(existing) = sessions.values().find(|s| s.place.same(&place)) {
+                return Err(Error::Unsupported(format!(
+                    "{address} is already connected as {:?}; most instruments accept one controller at a time",
+                    existing.info.alias
+                )));
+            }
+            let mut connecting = self.connecting.lock().unwrap_or_else(|e| e.into_inner());
+            if connecting.iter().any(|p| p.same(&place)) {
+                return Err(Error::Unsupported(format!(
+                    "a connection to {address} is already being opened; \
+                     most instruments accept one controller at a time"
+                )));
+            }
+            connecting.push(place.clone());
+            Reserved {
+                places: &self.connecting,
+                place,
+            }
+        };
 
         let mut known = None;
         let transport: Box<dyn Transport> = match &address {
@@ -633,7 +697,19 @@ impl SessionManager {
                 (driver, identity)
             }
         };
-        let mut policy = self.policy.for_device(address, &identity, &driver)?;
+        // Matching a rule's address can wait on DNS.
+        let (place, policy) = {
+            let (policy, address) = (self.policy.clone(), address.to_string());
+            let (identity, driver) = (identity.clone(), Arc::clone(&driver));
+            off_worker(move || {
+                (
+                    Place::of_text(&address),
+                    policy.for_device(&address, &identity, &driver),
+                )
+            })
+            .await?
+        };
+        let mut policy = policy?;
         if driver.protocol == Protocol::Bpio2 {
             policy.raw = RawPolicy::Deny;
         }
@@ -665,6 +741,7 @@ impl SessionManager {
                 raw: policy.raw,
                 actuate: policy.actuate,
                 limits: policy.limit_count(),
+                limits_not_applied: policy.limits_not_applied().to_vec(),
             },
         };
         let (requests, inbox) = mpsc::channel(16);
@@ -680,6 +757,8 @@ impl SessionManager {
         sessions.insert(
             alias,
             Session {
+                id: self.next_session.fetch_add(1, Ordering::Relaxed),
+                place,
                 info: info.clone(),
                 driver,
                 policy,
@@ -849,16 +928,16 @@ impl SessionManager {
         confirmer: Option<&dyn Confirmer>,
     ) -> Result<Invocation> {
         let work = async {
-            let (driver, policy, info) = self.session(alias).await?;
-            let plan = driver.plan(command, args)?;
-            settle_decision(policy.check(&plan)?, confirmer, &info).await?;
+            let held = self.session(alias).await?;
+            let plan = held.driver.plan(command, args)?;
+            settle_decision(held.policy.check(&plan)?, confirmer, &held.info).await?;
             let (operation, sent) = (plan.operation, plan.message.clone());
             let args = args.clone();
             let response = self
-                .request(alias, |reply| Request::Invoke { plan, args, reply })
+                .request_on(&held, |reply| Request::Invoke { plan, args, reply })
                 .await?;
             let value = response
-                .map(|text| driver.parse_response(command, &text))
+                .map(|text| held.driver.parse_response(command, &text))
                 .transpose()?;
             Ok(Invocation {
                 command: command.to_string(),
@@ -877,7 +956,7 @@ impl SessionManager {
 
     /// Read every setting the driver can both read and write.
     pub async fn snapshot(&self, alias: &str) -> Result<Snapshot> {
-        let (driver, _, info) = self.session(alias).await?;
+        let Held { driver, info, .. } = self.session(alias).await?;
         let mut snapshot = Snapshot {
             driver: driver.id.clone(),
             identity: info.identity,
@@ -916,7 +995,8 @@ impl SessionManager {
     /// Settings classed `actuate` are only written when the policy allows them
     /// outright; a restore never asks for confirmation.
     pub async fn restore(&self, alias: &str, snapshot: &Snapshot) -> Result<Restored> {
-        let (driver, policy, _) = self.session(alias).await?;
+        let held = self.session(alias).await?;
+        let (driver, policy) = (&held.driver, &held.policy);
         if driver.id != snapshot.driver {
             return Err(Error::Unsupported(format!(
                 "the snapshot was taken with driver {:?} ({} {}), but {alias:?} uses driver {:?}",
@@ -950,7 +1030,7 @@ impl SessionManager {
                         "needs confirmation, which a restore does not ask for; set it with invoke".into(),
                     )),
                     Ok(Decision::Allow) => {
-                        self.request(alias, |reply| Request::Invoke { plan, args, reply })
+                        self.request_on(&held, |reply| Request::Invoke { plan, args, reply })
                             .await
                     }
                 },
@@ -1050,11 +1130,17 @@ impl SessionManager {
         self.observe(alias, "screenshot", json!({}), summary, work).await
     }
 
-    async fn session(&self, alias: &str) -> Result<(Arc<Driver>, DevicePolicy, DeviceInfo)> {
+    async fn session(&self, alias: &str) -> Result<Held> {
         let sessions = self.sessions.lock().await;
         sessions
             .get(alias)
-            .map(|s| (Arc::clone(&s.driver), s.policy.clone(), s.info.clone()))
+            .map(|s| Held {
+                id: s.id,
+                driver: Arc::clone(&s.driver),
+                policy: s.policy.clone(),
+                info: s.info.clone(),
+                requests: s.requests.clone(),
+            })
             .ok_or_else(|| not_connected(alias))
     }
 
@@ -1080,10 +1166,11 @@ impl SessionManager {
         confirmer: Option<&dyn Confirmer>,
     ) -> Result<Option<String>> {
         let work = async {
-            let (_, policy, info) = self.session(alias).await?;
-            settle_decision(policy.check_raw(command)?, confirmer, &info).await?;
+            let held = self.session(alias).await?;
+            settle_decision(held.policy.check_raw(command)?, confirmer, &held.info).await?;
             let command = command.to_string();
-            self.request(alias, |reply| Request::Raw { command, reply }).await
+            self.request_on(&held, |reply| Request::Raw { command, reply })
+                .await
         };
         let summary = |reply: &Option<String>| reply.clone().unwrap_or_else(|| "sent".to_string());
         self.observe(alias, "raw", json!({ "command": command }), summary, work)
@@ -1103,11 +1190,36 @@ impl SessionManager {
             .get(alias)
             .map(|s| s.requests.clone())
             .ok_or_else(|| not_connected(alias))?;
-        let (reply, response) = oneshot::channel();
-        let gone = || Error::Transport("the device session has ended".into());
-        requests.send(make(reply)).await.map_err(|_| gone())?;
-        response.await.map_err(|_| gone())?
+        send(&requests, make).await
     }
+
+    /// Send to the session an operation began on, whatever its alias names now.
+    /// The request reaches that instrument or nothing: a session that was
+    /// closed in the meantime fails it.
+    async fn request_on<T>(
+        &self,
+        held: &Held,
+        make: impl FnOnce(oneshot::Sender<Result<T>>) -> Request,
+    ) -> Result<T> {
+        let open = self.sessions.lock().await.values().any(|s| s.id == held.id);
+        if !open {
+            return Err(Error::NotFound(format!(
+                "the session of {:?} ended before the command was sent; nothing was sent",
+                held.info.alias
+            )));
+        }
+        send(&held.requests, make).await
+    }
+}
+
+async fn send<T>(
+    requests: &mpsc::Sender<Request>,
+    make: impl FnOnce(oneshot::Sender<Result<T>>) -> Request,
+) -> Result<T> {
+    let (reply, response) = oneshot::channel();
+    let gone = || Error::Transport("the device session has ended".into());
+    requests.send(make(reply)).await.map_err(|_| gone())?;
+    response.await.map_err(|_| gone())?
 }
 
 /// Turn a policy decision into permission to proceed, asking the user if needed.

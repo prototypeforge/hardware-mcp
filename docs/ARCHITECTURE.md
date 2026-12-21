@@ -235,6 +235,17 @@ An instrument is only ever matched against drivers for the protocol of the addre
   transcripts. For instruments without `*IDN?` the transcript's header names the driver and identity,
   because identification happens before recording starts.
 
+### Keeping replies in step
+
+A bare byte stream (raw TCP, serial, a plugin's pipe) carries nothing that ties a reply to its request.
+If a query times out and its answer arrives later, that answer would be read as the reply to the next
+query, and every reply after it would be one behind. So after any failed read on such a transport the
+SCPI client considers itself out of step, and before it sends anything else it discards waiting input,
+sends `*IDN?` and reads until the identification it saw at connect comes back. If the instrument is
+still busy, the request fails and nothing else is sent. Input that is already waiting before a query is
+sent is treated the same way. HiSLIP, VXI-11, USBTMC and Modbus TCP match replies to requests by id and
+need none of this; the shell and NanoVNA V2 adapters do the equivalent themselves.
+
 ## Sessions and concurrency
 
 Instruments are strictly sequential devices. Each connected device is owned by one **actor** (a Tokio task)
@@ -310,12 +321,20 @@ sent, and the user is never asked to approve a request that would be refused any
 The policy comes from a config file: global defaults, global limits, and per-device rules. When a device
 connects, the first rule whose selectors all match (serial number, address, model) is merged over the
 defaults into that session's `DevicePolicy`. Rules are not selected by alias, because the model chooses
-aliases. Limits are resolved against the driver at that point, with their units; a device rule's limit
+aliases, and an address selector is compared by where it leads (resolved IP and port, or the real device
+node with the baud rate ignored), because the model also chooses how to spell an address. The same
+comparison refuses a second connection to an endpoint that is connected or being connected. Limits are resolved against the driver at that point, with their units; a device rule's limit
 that cannot be resolved refuses the connection rather than being skipped.
 
 `raw` cannot be classified, because the server does not know what an arbitrary string does. Its policy
-is separate: `deny`, `queries` (single commands ending in `?`), `confirm` (queries freely, each write
-confirmed) or `all`.
+is separate: `deny`, `queries` (single commands that only read), `confirm` (reads freely, everything
+else confirmed) or `all`. What counts as a read depends on the protocol: on SCPI a single query that
+is not a self-test, calibration or diagnostic; on a serial shell, where the `?` is the adapter's own
+convention and the client's to add, only a line that is one of the driver's read queries.
+
+An operation that checks the policy holds the session it was checked for and sends on that session's
+channel. An alias can move to another device while a confirmation is open; the approved command then
+still goes to the instrument the user was asked about, or nowhere if that session has ended.
 
 Planned: an audit log of every `actuate` and `raw` operation. (`--record` already captures them, along
 with everything else.)

@@ -103,13 +103,22 @@ Choose honestly; the operator's policy is built on them.
 | Class | Use for |
 |---|---|
 | `read` | Query-only commands |
-| `configure` | Settings that change how the instrument measures: ranges, timebase, trigger. The default |
-| `actuate` | Anything that energizes or switches something outside the instrument: output enable, source voltage, current or power level, relays, loads |
-| `dangerous` | Calibration, firmware, protection thresholds, anything that can damage the instrument or what is connected, or that cannot be undone. Never runs |
+| `configure` | Settings that change how the instrument measures: ranges, timebase, trigger. The default, except on sourcing instruments (below) |
+| `actuate` | Anything that energizes or switches something outside the instrument, or changes what protects it: output enable, source voltage, current or power level, generator waveform, amplitude and offset, protection levels and their on/off switches, preset recall, reset, relays, loads |
+| `dangerous` | Calibration, firmware, anything that can damage the instrument or cannot be undone. Never runs |
 
 Reading a setting back with `get` is always treated as `read`. The exception is a query-only command
 (no `set`) classed `actuate` or `dangerous`, such as a bus read that drives the lines: its `get` is
 checked against the policy like an action.
+
+A driver of class `power_supply`, `signal_generator` or `electronic_load` must state `safety` on every
+command that has a `set` or an `action`; the descriptor does not load otherwise. Such an instrument
+drives whatever is wired to it, and a forgotten key would make the command `configure`, which no policy
+holds back. Write `safety = "configure"` only for what cannot change the outputs: a display, a key lock.
+
+Mark a command that loads settings stored in the instrument (a preset, a saved state) with
+`recalls_settings = true`. Its values are not in its arguments, so an operator's limits cannot check
+them, and the command is refused on a device that has limits.
 
 ## 4. Check it
 

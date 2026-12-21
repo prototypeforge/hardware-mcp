@@ -30,6 +30,7 @@ channel = { count = 2, scpi = "{n}" }
 
 [[command]]
 id     = "source.function"
+safety = "actuate"
 doc    = "Waveform shape of a channel."
 args   = [
   { name = "channel", type = "channel" },
@@ -40,6 +41,7 @@ get    = ":SOURce{channel}:FUNCtion?"
 
 [[command]]
 id     = "source.frequency"
+safety = "actuate"
 doc    = "Output frequency of a channel."
 args   = [
   { name = "channel", type = "channel" },
@@ -50,6 +52,7 @@ get    = ":SOURce{channel}:FREQuency?"
 
 [[command]]
 id     = "source.amplitude"
+safety = "actuate"
 doc    = "Output amplitude of a channel, in the unit selected with source.amplitude_unit (Vpp by default)."
 args   = [
   { name = "channel", type = "channel" },
@@ -60,6 +63,7 @@ get    = ":SOURce{channel}:VOLTage?"
 
 [[command]]
 id     = "source.offset"
+safety = "actuate"
 doc    = "DC offset of a channel."
 args   = [
   { name = "channel", type = "channel" },
@@ -70,6 +74,7 @@ get    = ":SOURce{channel}:VOLTage:OFFSet?"
 
 [[command]]
 id     = "source.phase"
+safety = "actuate"
 doc    = "Start phase of a channel, in degrees."
 args   = [
   { name = "channel", type = "channel" },
@@ -80,6 +85,7 @@ get    = ":SOURce{channel}:PHASe?"
 
 [[command]]
 id     = "source.amplitude_unit"
+safety = "configure"
 doc    = "Unit in which a channel's amplitude is set and reported."
 args   = [
   { name = "channel", type = "channel" },
@@ -90,6 +96,7 @@ get    = ":SOURce{channel}:VOLTage:UNIT?"
 
 [[command]]
 id     = "source.square_duty"
+safety = "actuate"
 doc    = "Duty cycle of the square wave of a channel, in percent."
 args   = [
   { name = "channel", type = "channel" },
@@ -111,6 +118,7 @@ get    = ":OUTPut{channel}?"
 
 [[command]]
 id     = "output.load"
+safety = "actuate"
 doc    = "The load impedance the amplitude setting assumes, 1 ohm to 10 kOhm."
 args   = [
   { name = "channel", type = "channel" },
@@ -121,6 +129,7 @@ get    = ":OUTPut{channel}:LOAD?"
 
 [[command]]
 id     = "system.reset"
+safety = "actuate"
 doc    = "Restore the factory default setup. Switches the outputs off and overwrites the current setup."
 action = "*RST"
 settle_ms = 2000

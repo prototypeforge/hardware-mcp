@@ -101,20 +101,80 @@ async fn reports_a_refused_connection() {
     }
 }
 
+/// The head of an over-long line must not be handed out as a response: the
+/// tail would then be read as the next one.
 #[tokio::test]
-async fn gives_up_on_an_endless_message() {
+async fn an_endless_message_is_an_error_not_a_truncated_response() {
     let (mut transport, mut peer) = pair().await;
     tokio::spawn(async move {
         let chunk = vec![b'x'; 64 * 1024];
         // No terminator, ever. Stop once the reader hangs up.
         while peer.write_all(&chunk).await.is_ok() {}
     });
-    let message = transport.read_message(LONG).await.unwrap();
+    match transport.read_message(LONG).await {
+        Err(Error::Protocol(why)) => assert!(why.contains("no line end"), "{why}"),
+        other => panic!("expected a protocol error, got {:?}", other.map(|m| m.len())),
+    }
+    // And a peer that never stops cannot be brought back in step.
+    match transport.discard_input().await {
+        Err(Error::Protocol(why)) => assert!(why.contains("keeps sending"), "{why}"),
+        other => panic!("expected a protocol error, got {other:?}"),
+    }
+}
+
+/// After a failed read, what arrives late is thrown away, however it is split
+/// up, so that the next response read answers the next request.
+#[tokio::test]
+async fn discarding_input_drops_late_data_and_leaves_what_comes_after() {
+    let (mut transport, mut peer) = pair().await;
     assert!(
-        message.len() > 1 << 20 && message.len() < 2 << 20,
-        "{}",
-        message.len()
+        transport.unframed(),
+        "a bare stream cannot match replies to requests"
     );
+    assert!(matches!(
+        transport.read_message(SHORT).await,
+        Err(Error::Timeout(_))
+    ));
+    tokio::spawn(async move {
+        peer.write_all(b"late ans").await.unwrap();
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        peer.write_all(b"wer\nand another\n").await.unwrap();
+        // The request this answers is sent after the line went quiet.
+        let mut request = [0u8; 5];
+        peer.read_exact(&mut request).await.unwrap();
+        assert_eq!(&request, b"NEXT\n");
+        peer.write_all(b"fresh\n").await.unwrap();
+        // Keep the connection open until the reader is done.
+        tokio::time::sleep(LONG).await;
+    });
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    transport.discard_input().await.unwrap();
+    transport.write_message(b"NEXT").await.unwrap();
+    assert_eq!(transport.read_message(LONG).await.unwrap(), b"fresh");
+}
+
+/// Text where a block was expected is reported by its start; a peer that
+/// never ends the line cannot make the reader buffer without limit.
+#[tokio::test]
+async fn endless_text_instead_of_a_block_is_refused_after_a_short_look() {
+    let (mut transport, mut peer) = pair().await;
+    let sent = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = std::sync::Arc::clone(&sent);
+    tokio::spawn(async move {
+        let chunk = vec![b'a'; 64 * 1024];
+        while peer.write_all(&chunk).await.is_ok() {
+            counter.fetch_add(chunk.len(), std::sync::atomic::Ordering::Relaxed);
+        }
+    });
+    match transport.read_block(LONG).await {
+        Err(Error::Protocol(why)) => assert!(why.contains("aaaa"), "{why}"),
+        other => panic!("expected a protocol error, got {:?}", other.map(|m| m.len())),
+    }
+    // The reader stopped after a few hundred bytes; the sender is held back by the
+    // socket buffers, far below what an unbounded read would have taken in.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let sent = sent.load(std::sync::atomic::Ordering::Relaxed);
+    assert!(sent < 32 << 20, "the peer was able to send {sent} bytes");
 }
 
 #[tokio::test]

@@ -13,6 +13,10 @@ use crate::{block, Transport};
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Upper bound for one text response, to survive a device that never sends a terminator.
 const MAX_MESSAGE: usize = 1 << 20;
+/// A line with nothing arriving for this long has nothing more to deliver for now.
+const QUIET: Duration = Duration::from_millis(50);
+/// How long to keep discarding input from a peer that does not go quiet.
+const DISCARD_FOR: Duration = Duration::from_secs(2);
 
 /// Messages over any byte stream. Text responses end with a newline; binary
 /// blocks carry their own length.
@@ -81,14 +85,16 @@ impl StreamTransport<SerialStream> {
 impl<S: AsyncRead + AsyncWrite + Send> StreamTransport<S> {
     /// Drop the terminator left behind by a preceding block, if it is there.
     async fn skip_pending_terminator(&mut self) -> std::io::Result<()> {
-        if !std::mem::take(&mut self.terminator_pending) {
+        if !self.terminator_pending {
             return Ok(());
         }
+        // Cleared only once done: a wait cut short here must not forget the terminator.
         for expected in *b"\r\n" {
             if self.reader.fill_buf().await?.first() == Some(&expected) {
                 self.reader.consume(1);
             }
         }
+        self.terminator_pending = false;
         Ok(())
     }
 
@@ -106,11 +112,18 @@ impl<S: AsyncRead + AsyncWrite + Send> StreamTransport<S> {
             };
             buf.extend_from_slice(&chunk[..take]);
             self.reader.consume(take);
-            if done || buf.len() > MAX_MESSAGE {
+            if done {
                 while matches!(buf.last(), Some(b'\n' | b'\r')) {
                     buf.pop();
                 }
                 return Ok(buf);
+            }
+            if buf.len() > MAX_MESSAGE {
+                // Returning the head would leave the tail to be read as the next response.
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!("the response has no line end within {MAX_MESSAGE} bytes"),
+                ));
             }
         }
     }
@@ -119,6 +132,7 @@ impl<S: AsyncRead + AsyncWrite + Send> StreamTransport<S> {
 fn io_error(e: std::io::Error) -> Error {
     match e.kind() {
         std::io::ErrorKind::UnexpectedEof => Error::Transport("connection closed by the instrument".into()),
+        std::io::ErrorKind::InvalidData => Error::Protocol(e.to_string()),
         _ => Error::Transport(format!("read failed: {e}")),
     }
 }
@@ -155,5 +169,47 @@ impl<S: AsyncRead + AsyncWrite + Send> Transport for StreamTransport<S> {
             .map_err(|_| Error::Timeout(timeout.as_millis() as u64))??;
         self.terminator_pending = true;
         Ok(payload)
+    }
+
+    fn unframed(&self) -> bool {
+        true
+    }
+
+    async fn has_unread_input(&mut self) -> bool {
+        loop {
+            // Look at what has arrived, without waiting for more.
+            let Ok(Ok(chunk)) = tokio::time::timeout(Duration::ZERO, self.reader.fill_buf()).await else {
+                return false;
+            };
+            // Line ends are a terminator arriving late, not a message.
+            let line_ends = chunk.iter().take_while(|b| matches!(b, b'\r' | b'\n')).count();
+            if line_ends == 0 {
+                return !chunk.is_empty();
+            }
+            self.reader.consume(line_ends);
+        }
+    }
+
+    async fn discard_input(&mut self) -> Result<()> {
+        self.terminator_pending = false;
+        let deadline = tokio::time::Instant::now() + DISCARD_FOR;
+        loop {
+            match tokio::time::timeout(QUIET, self.reader.fill_buf()).await {
+                // Nothing for a moment: whatever was in flight has arrived and is gone.
+                Err(_) => return Ok(()),
+                Ok(Err(e)) => return Err(io_error(e)),
+                Ok(Ok([])) => return Err(io_error(std::io::ErrorKind::UnexpectedEof.into())),
+                Ok(Ok(chunk)) => {
+                    let seen = chunk.len();
+                    self.reader.consume(seen);
+                }
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return Err(Error::Protocol(format!(
+                    "the instrument keeps sending data nobody asked for ({} s and counting)",
+                    DISCARD_FOR.as_secs()
+                )));
+            }
+        }
     }
 }

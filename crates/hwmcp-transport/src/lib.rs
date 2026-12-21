@@ -40,6 +40,28 @@ pub trait Transport: Send {
     async fn read_message(&mut self, timeout: Duration) -> Result<Vec<u8>>;
     /// Receive one binary block and return its payload.
     async fn read_block(&mut self, timeout: Duration) -> Result<Vec<u8>>;
+
+    /// Whether a reply that arrives late could be taken for the answer to a
+    /// later request. True for bare byte streams, which carry nothing that
+    /// ties a reply to its request; false where the framing does (message ids,
+    /// tags, transaction ids) or the adapter keeps step itself.
+    fn unframed(&self) -> bool {
+        false
+    }
+
+    /// Whether input is waiting that no request is waiting for: on a bare
+    /// stream, a reply to an earlier request or a line the instrument sent
+    /// unasked. Either would be taken for the next answer. Does not wait.
+    async fn has_unread_input(&mut self) -> bool {
+        false
+    }
+
+    /// Throw away input nobody asked for, until the line has been quiet for a
+    /// moment. Called after a read failed, before anything else is sent. Fails
+    /// if the peer keeps sending.
+    async fn discard_input(&mut self) -> Result<()> {
+        Ok(())
+    }
 }
 
 /// Where a device lives.

@@ -265,12 +265,14 @@ async fn restore_leaves_energizing_settings_alone_unless_allowed() {
         get = "VOLT?"
         [[command]]
         id = "display.brightness"
+        safety = "configure"
         doc = "Display brightness."
         args = [{ name = "value", type = "int", min = 0, max = 10 }]
         set = "DISP:BRIG {value}"
         get = "DISP:BRIG?"
         [[command]]
         id = "sense.range"
+        safety = "configure"
         doc = "A setting this unit cannot report."
         args = [{ name = "value", type = "quantity", unit = "V" }]
         set = "RANG {value}"
