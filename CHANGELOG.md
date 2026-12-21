@@ -66,8 +66,27 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 - A quantity with an absurd exponent (`1e2147483647k`) is refused. A release build used to send a
   different number instead.
 
+- **A token containing `+`, `/`, `=` or other characters that URLs encode was refused in
+  `?token=`.** The value is now decoded before it is compared.
+- **Saved devices could be lost** when two programs saved at once (two servers, or `hardware-mcp bench
+  add` while a server ran): each wrote its own view of the file. Changes are now merged with the file
+  under a lock, and a running server picks up what another program saved.
+- A saved address is one address however it is spelled (`TCP://Scope.lab:5025/`, `tcp://scope.lab`).
+- The live view kept showing nothing after the daemon restarted, until its event numbers passed the old
+  ones. Event ids now name the server run.
+- A daemon listening on a loopback address other than `127.0.0.1` (`127.0.0.2`, `[::1]`) refused its
+  own MCP endpoint.
+- One saved device that is slow to connect no longer holds up calls for the others.
+- `restore` appears in the live view and event log, and says when the snapshot came from another unit
+  of the same model. Automatically chosen aliases stay within 64 characters.
+- `hardware-mcp discover --wait nan` panicked.
+
 ### Changed
 
+- Saved files are limited to 1 GiB and 5000 files by default; the oldest are removed to make room
+  (`--data-limit`, `0` keeps everything).
+- The daemon sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and, for the live
+  view, a `Content-Security-Policy`; more proxy headers are recognised as "came through a tunnel".
 - A driver of class `power_supply`, `signal_generator` or `electronic_load` must state `safety` on
   every command that writes; a descriptor that does not is refused. **Custom drivers of these classes
   need the key added.**

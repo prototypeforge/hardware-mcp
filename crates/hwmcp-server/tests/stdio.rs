@@ -1516,3 +1516,47 @@ fn without_a_data_directory_files_go_under_the_users_own() {
         path.display()
     );
 }
+
+#[test]
+fn saved_files_beyond_the_limit_make_room_oldest_first() {
+    let data = scratch("retention");
+    let mut client = Client::start(&[
+        "serve",
+        "--sim",
+        "scope",
+        "--data-dir",
+        data.to_str().unwrap(),
+        "--data-limit",
+        "1",
+    ]);
+    std::fs::write(data.join("my-notes.txt"), "kept").unwrap();
+    // Save until well over the limit has been written.
+    let (mut files, mut written) = (Vec::new(), 0u64);
+    while written < (5 << 20) / 2 {
+        assert!(
+            files.len() < 2000,
+            "captures are too small for this test: {written} bytes"
+        );
+        let capture = client.call("capture", json!({ "device": "sim-scope", "channel": 1 }));
+        let file = capture["structuredContent"]["file"].as_str().unwrap().to_string();
+        written += std::fs::metadata(&file).unwrap().len();
+        files.push(file);
+    }
+    let exists = |path: &String| std::path::Path::new(path).exists();
+    assert!(exists(files.last().unwrap()), "the newest file is always kept");
+    assert!(!exists(&files[0]), "the oldest made room");
+    let kept: u64 = files
+        .iter()
+        .filter(|f| exists(f))
+        .map(|f| std::fs::metadata(f).unwrap().len())
+        .sum();
+    assert!(kept <= 1 << 20, "{kept} bytes kept");
+    assert!(
+        files.iter().filter(|f| exists(f)).count() >= 2,
+        "more than one fits"
+    );
+    assert!(
+        data.join("my-notes.txt").exists(),
+        "files the server did not save are left alone"
+    );
+}

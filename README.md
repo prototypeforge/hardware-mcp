@@ -412,6 +412,7 @@ to connect to.
 | `--allow-connect <target>` | Where `connect` may lead besides discovered and saved instruments: a host, an IP, a network (`192.168.1.0/24`), a serial port, or `any`. Repeatable. See [What connect can reach](#what-connect-can-reach) |
 | `--record <dir>` | Record every session to a transcript file, see [Record and replay](#record-and-replay) |
 | `--data-dir <dir>` | Where captures, sweeps, screenshots and snapshots are saved (also `HARDWARE_MCP_DATA`). Default: `hardware-mcp/data` in your own data directory, readable by you only. A directory other users can write to is refused |
+| `--data-limit <MB>` | How much saved data is kept (default 1024, and at most 5000 files). The oldest saved files are removed to make room; `0` keeps everything |
 | `--bench <file>` | The file with your [named devices](#name-your-devices). Default: `hardware-mcp/bench.toml` in your configuration directory |
 | `--drivers <dir>` | Load additional driver descriptors; they override built-in ones with the same id |
 

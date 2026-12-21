@@ -56,11 +56,103 @@ struct File {
     device: Vec<Entry>,
 }
 
-const HEADER: &str = "# Instruments hardware-mcp knows by name. Edit freely while the server is stopped,\n# or use `hardware-mcp bench add / remove`. `kind` and `classes` are filled in by the\n# server when a device connects.\n\n";
+const HEADER: &str = "# Instruments hardware-mcp knows by name. Edit it by hand or use\n# `hardware-mcp bench add / remove`; a running server picks changes up. `kind` and `classes` are filled in by the\n# server when a device connects.\n\n";
 
 pub struct Bench {
     path: PathBuf,
     entries: Vec<Entry>,
+    /// The file as it was when last read or written, to notice someone else's change.
+    stamp: Option<(std::time::SystemTime, u64)>,
+}
+
+fn stamp(path: &Path) -> Option<(std::time::SystemTime, u64)> {
+    let found = std::fs::metadata(path).ok()?;
+    Some((found.modified().ok()?, found.len()))
+}
+
+fn read(path: &Path) -> Result<Vec<Entry>, String> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
+    };
+    let file: File = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut entries: Vec<Entry> = Vec::new();
+    for entry in file.device {
+        let problem = |e: String| format!("{}: {e}", path.display());
+        validate_name(&entry.name).map_err(problem)?;
+        Address::parse(&entry.address).map_err(|e| problem(format!("device {:?}: {e}", entry.name)))?;
+        if entries.iter().any(|e| e.name.eq_ignore_ascii_case(&entry.name)) {
+            return Err(problem(format!("device {:?} is defined twice", entry.name)));
+        }
+        entries.push(entry);
+    }
+    Ok(entries)
+}
+
+/// An address in the one spelling it is stored in: `TCP://Scope.lab:5025/` and
+/// `tcp://Scope.lab` are one address.
+fn canonical(address: &str) -> String {
+    Address::parse(address).map_or_else(|_| address.trim().to_string(), |a| a.to_string())
+}
+
+/// Whether two addresses are the same when spelled out; host names ignore case.
+pub fn same_address(a: &str, b: &str) -> bool {
+    let key = |address: &str| match Address::parse(address) {
+        Ok(parsed) if parsed.host().is_some() => parsed.to_string().to_ascii_lowercase(),
+        Ok(parsed) => parsed.to_string(),
+        Err(_) => address.trim().to_string(),
+    };
+    key(a) == key(b)
+}
+
+/// Held while the bench file is read, changed and written, so two programs
+/// saving at once do not lose each other's devices.
+struct Lock(PathBuf);
+
+impl Lock {
+    const WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+    /// A lock this old was left by a program that died.
+    const STALE: std::time::Duration = std::time::Duration::from_secs(30);
+
+    fn take(bench: &Path) -> Result<Self, String> {
+        let mut path = bench.to_path_buf().into_os_string();
+        path.push(".lock");
+        let path = PathBuf::from(path);
+        let started = std::time::Instant::now();
+        loop {
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
+                Ok(_) => return Ok(Self(path)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let age = std::fs::metadata(&path)
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|at| at.elapsed().ok());
+                    if age.is_some_and(|age| age > Self::STALE) {
+                        let _ = std::fs::remove_file(&path);
+                    } else if started.elapsed() > Self::WAIT {
+                        return Err(format!(
+                            "{} is being changed by another program; try again",
+                            bench.display()
+                        ));
+                    } else {
+                        std::thread::sleep(std::time::Duration::from_millis(15));
+                    }
+                }
+                Err(e) => return Err(format!("cannot write {}: {e}", bench.display())),
+            }
+        }
+    }
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
 }
 
 /// Names follow the rule for device aliases, because a saved device connects under its name.
@@ -83,26 +175,24 @@ impl Bench {
 
     /// Read the bench file. A file that does not exist yet is an empty bench.
     pub fn load(path: &Path) -> Result<Self, String> {
-        let text = match std::fs::read_to_string(path) {
-            Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
-        };
-        let file: File = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut bench = Self {
+        Ok(Self {
             path: path.to_path_buf(),
-            entries: Vec::new(),
-        };
-        for entry in file.device {
-            let problem = |e: String| format!("{}: {e}", path.display());
-            validate_name(&entry.name).map_err(problem)?;
-            Address::parse(&entry.address).map_err(|e| problem(format!("device {:?}: {e}", entry.name)))?;
-            if bench.get(&entry.name).is_some() {
-                return Err(problem(format!("device {:?} is defined twice", entry.name)));
+            entries: read(path)?,
+            stamp: stamp(path),
+        })
+    }
+
+    /// Pick up what another program wrote since this one last looked: a second server,
+    /// or `hardware-mcp bench add` while this one runs. A file that cannot be read just
+    /// now leaves the bench as it was.
+    pub fn refresh(&mut self) {
+        let now = stamp(&self.path);
+        if now != self.stamp {
+            if let Ok(entries) = read(&self.path) {
+                self.entries = entries;
+                self.stamp = now;
             }
-            bench.entries.push(entry);
         }
-        Ok(bench)
     }
 
     pub fn path(&self) -> &Path {
@@ -119,33 +209,52 @@ impl Bench {
     }
 
     pub fn by_address(&self, address: &str) -> Option<&Entry> {
-        self.entries.iter().find(|e| e.address == address)
+        self.entries.iter().find(|e| same_address(&e.address, address))
     }
 
     /// Add a device, or replace the one with the same name. A device has one name: saving an
     /// address again under a new name renames it.
-    pub fn put(&mut self, entry: Entry) -> Result<(), String> {
+    pub fn put(&mut self, mut entry: Entry) -> Result<(), String> {
         validate_name(&entry.name)?;
         Address::parse(&entry.address).map_err(|e| e.to_string())?;
-        let before = self.entries.clone();
-        self.entries
-            .retain(|e| !e.name.eq_ignore_ascii_case(&entry.name) && e.address != entry.address);
-        self.entries.push(entry);
-        self.entries.sort_by(|a, b| a.name.cmp(&b.name));
-        self.save().inspect_err(|_| self.entries = before)
+        entry.address = canonical(&entry.address);
+        self.change(|entries| {
+            entries.retain(|e| {
+                !e.name.eq_ignore_ascii_case(&entry.name) && !same_address(&e.address, &entry.address)
+            });
+            entries.push(entry);
+            entries.sort_by(|a, b| a.name.cmp(&b.name));
+            Ok(())
+        })
     }
 
     pub fn remove(&mut self, name: &str) -> Result<Entry, String> {
-        let at = self
-            .entries
-            .iter()
-            .position(|e| e.name.eq_ignore_ascii_case(name))
-            .ok_or_else(|| format!("no saved device named {name:?}"))?;
-        let entry = self.entries.remove(at);
+        self.change(|entries| {
+            let at = entries
+                .iter()
+                .position(|e| e.name.eq_ignore_ascii_case(name))
+                .ok_or_else(|| format!("no saved device named {name:?}"))?;
+            Ok(entries.remove(at))
+        })
+    }
+
+    /// Change the bench as it is on disk now, not as this program last saw it: whatever
+    /// another program saved in the meantime is kept.
+    fn change<T>(&mut self, apply: impl FnOnce(&mut Vec<Entry>) -> Result<T, String>) -> Result<T, String> {
+        if let Some(dir) = self.path.parent().filter(|d| !d.as_os_str().is_empty()) {
+            std::fs::create_dir_all(dir).map_err(|e| format!("cannot write {}: {e}", self.path.display()))?;
+        }
+        let _lock = Lock::take(&self.path)?;
+        let mut entries = read(&self.path)?;
+        let result = apply(&mut entries)?;
+        let before = std::mem::replace(&mut self.entries, entries);
         match self.save() {
-            Ok(()) => Ok(entry),
+            Ok(()) => {
+                self.stamp = stamp(&self.path);
+                Ok(result)
+            }
             Err(e) => {
-                self.entries.insert(at, entry);
+                self.entries = before;
                 Err(e)
             }
         }
@@ -461,6 +570,105 @@ mod tests {
     }
 
     #[test]
+    fn two_programs_saving_do_not_lose_each_others_devices() {
+        let path = scratch("merge").join("bench.toml");
+        // A server and `hardware-mcp bench add`, each with its own view of the file.
+        let mut server = Bench::load(&path).unwrap();
+        let mut cli = Bench::load(&path).unwrap();
+        server.put(entry("scope", "sim://scope", "", &[])).unwrap();
+        cli.put(entry("meter", "sim://dmm", "", &[])).unwrap();
+        server.put(entry("supply", "sim://psu", "", &[])).unwrap();
+        let names = |bench: &Bench| bench.entries().iter().map(|e| e.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&Bench::load(&path).unwrap()), ["meter", "scope", "supply"]);
+        assert_eq!(names(&server), ["meter", "scope", "supply"]);
+
+        // What the other one saved or removed shows up without a restart.
+        assert_eq!(names(&cli), ["meter", "scope"]);
+        cli.refresh();
+        assert_eq!(names(&cli), ["meter", "scope", "supply"]);
+        cli.remove("scope").unwrap();
+        server.refresh();
+        assert_eq!(names(&server), ["meter", "supply"]);
+        // Removing what the other already removed is an error, not a resurrection.
+        assert!(server.remove("scope").is_err());
+        assert_eq!(names(&Bench::load(&path).unwrap()), ["meter", "supply"]);
+
+        // A file that someone broke by hand is not overwritten with this program's view.
+        std::fs::write(&path, "[[device]]\nname = 3\n").unwrap();
+        assert!(server.put(entry("x", "sim://vna", "", &[])).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "[[device]]\nname = 3\n");
+        assert_eq!(names(&server), ["meter", "supply"]);
+    }
+
+    #[test]
+    fn many_savers_at_once_all_get_in() {
+        let path = scratch("lock").join("bench.toml");
+        let threads: Vec<_> = (0..8)
+            .map(|n| {
+                let path = path.clone();
+                std::thread::spawn(move || {
+                    let mut bench = Bench::load(&path).unwrap();
+                    let address = format!("tcp://10.0.0.{n}");
+                    bench.put(entry(&format!("dev{n}"), &address, "", &[])).unwrap();
+                })
+            })
+            .collect();
+        for thread in threads {
+            thread.join().unwrap();
+        }
+        assert_eq!(Bench::load(&path).unwrap().entries().len(), 8);
+        assert!(!path.with_extension("toml.lock").exists());
+    }
+
+    #[test]
+    fn a_lock_left_by_a_program_that_died_does_not_block_forever() {
+        let path = scratch("stale").join("bench.toml");
+        let lock = path.with_extension("toml.lock");
+        std::fs::write(&lock, "").unwrap();
+        // Fresh: someone is at work. The save waits, then gives up without writing.
+        let mut bench = Bench::load(&path).unwrap();
+        let busy = bench.put(entry("a", "sim://dmm", "", &[])).unwrap_err();
+        assert!(busy.contains("another program"), "{busy}");
+        assert!(bench.entries().is_empty() && !path.exists());
+        // Old: its owner is gone.
+        let long_ago = std::time::SystemTime::now() - 2 * Lock::STALE;
+        std::fs::File::options()
+            .write(true)
+            .open(&lock)
+            .unwrap()
+            .set_modified(long_ago)
+            .unwrap();
+        bench.put(entry("a", "sim://dmm", "", &[])).unwrap();
+        assert!(!lock.exists());
+    }
+
+    #[test]
+    fn an_address_is_one_address_however_it_is_spelled() {
+        let path = scratch("canonical").join("bench.toml");
+        let mut bench = Bench::load(&path).unwrap();
+        bench
+            .put(entry("scope", "TCP://Scope.Lab:5025/", "", &[]))
+            .unwrap();
+        assert_eq!(bench.entries()[0].address, "tcp://Scope.Lab:5025");
+        for spelling in ["tcp://scope.lab", "tcp://SCOPE.LAB:5025", "tcp://Scope.Lab:5025/"] {
+            assert_eq!(
+                bench.by_address(spelling).map(|e| e.name.as_str()),
+                Some("scope"),
+                "{spelling}"
+            );
+        }
+        assert!(bench.by_address("tcp://scope.lab:5026").is_none());
+        // Saving the same address under another name renames it, whatever the spelling.
+        bench
+            .put(entry("left-scope", "tcp://scope.lab", "", &[]))
+            .unwrap();
+        assert_eq!(bench.entries().len(), 1);
+        assert_eq!(bench.entries()[0].name, "left-scope");
+        // Serial paths keep their case: they are file names.
+        assert!(!same_address("serial:///dev/ttyUSB0", "serial:///dev/ttyusb0"));
+    }
+
+    #[test]
     fn a_failed_save_changes_nothing() {
         let dir = scratch("readonly");
         // The bench file's parent is a file, so nothing can be written there.
@@ -468,6 +676,7 @@ mod tests {
         let mut bench = Bench::load(&dir.join("blocker").join("bench.toml")).unwrap_or(Bench {
             path: dir.join("blocker").join("bench.toml"),
             entries: Vec::new(),
+            stamp: None,
         });
         assert!(bench
             .put(entry("a", "sim://dmm", "", &[]))

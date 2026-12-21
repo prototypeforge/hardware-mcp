@@ -13,7 +13,7 @@ Severity: **H** high, **M** medium, **L** low. "Repro" names the behaviour a reg
 | F2 | A late reply makes a session return wrong data (1 high) | **done** |
 | F3 | Hangs and unbounded memory against a misbehaving peer | **done**, one item open |
 | F4 | What a client can reach: connect targets, discovery, saved files | **done** |
-| F5 | Daemon and stored-state correctness | planned |
+| F5 | Daemon and stored-state correctness | **done** |
 | F6 | Device adapters: Bus Pirate, Ubertooth, Modbus, shell | planned |
 | F7 | Build, CI and release hardening | planned |
 
@@ -102,14 +102,21 @@ forged by someone on the same network segment, who could then get that address l
 
 ## F5. Daemon and stored state
 
-- [ ] **M** Saved devices: merge under a file lock; addresses stored and compared canonically.
-- [ ] **M** Token in the URL is percent-decoded before comparison.
-- [ ] **L** `restore` checks the serial number and publishes events.
-- [ ] **L** Auto aliases respect the 64-character rule.
-- [ ] **L** Live view survives a daemon restart; any loopback listen address works; tunnel check
-  covers more proxy headers; hardening headers on the page.
-- [ ] **L** Saved data has a retention limit; `discover --wait nan` is rejected; one unreachable
-  saved device no longer stalls the others.
+- [x] **M** Saved devices: changes merge with the file on disk under a lock file; a running server
+  reloads what another program saved; addresses stored and compared canonically.
+- [x] **M** Token in the URL is percent-decoded before comparison.
+- [x] **L** `restore` publishes an event and reports a snapshot taken on another unit. It does not
+  refuse it: copying a setup to a second instrument of the same model is a normal use.
+- [x] **L** Auto aliases respect the 64-character rule.
+- [x] **L** Live view survives a daemon restart (event ids name the server run); any loopback listen
+  address works; the tunnel check covers more proxy headers; hardening headers on every response and
+  a content security policy on the page.
+- [x] **L** Saved data has a retention limit (`--data-limit`, default 1 GiB and 5000 files);
+  `discover --wait nan` is rejected; saved devices connect under a lock of their own.
+
+Known limits: the lock is a file next to the bench, not an OS lock (the minimum Rust version has
+none); a lock left behind is ignored after 30 seconds. A change another program made is noticed by
+the file's time and size.
 
 ## F6. Device adapters
 

@@ -204,6 +204,9 @@ pub struct Snapshot {
 #[derive(Debug, Clone, Serialize)]
 pub struct Restored {
     pub applied: usize,
+    /// Set when the snapshot came from a different unit than the one written to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other_instrument: Option<String>,
     /// Settings left alone, with the reason (policy, or the instrument refused).
     pub skipped: Vec<Skipped>,
 }
@@ -1034,6 +1037,19 @@ impl SessionManager {
     /// Settings classed `actuate` are only written when the policy allows them
     /// outright; a restore never asks for confirmation.
     pub async fn restore(&self, alias: &str, snapshot: &Snapshot) -> Result<Restored> {
+        let request = json!({ "settings": snapshot.settings.len(), "from": snapshot.identity.serial });
+        let summary = |r: &Restored| format!("{} applied, {} skipped", r.applied, r.skipped.len());
+        self.observe(
+            alias,
+            "restore",
+            request,
+            summary,
+            self.restore_settings(alias, snapshot),
+        )
+        .await
+    }
+
+    async fn restore_settings(&self, alias: &str, snapshot: &Snapshot) -> Result<Restored> {
         let held = self.session(alias).await?;
         let (driver, policy) = (&held.driver, &held.policy);
         if driver.id != snapshot.driver {
@@ -1043,9 +1059,19 @@ impl SessionManager {
             )));
         }
         let writable = driver.settings();
+        // Copying a setup to a second unit of the same model is a normal thing to do; doing
+        // it by accident, to the wrong instrument on the bench, should not pass unnoticed.
+        let (from, to) = (snapshot.identity.serial.trim(), held.info.identity.serial.trim());
+        let other_instrument = (!from.is_empty() && !from.eq_ignore_ascii_case(to)).then(|| {
+            format!(
+                "the snapshot was taken on serial number {from:?}; {alias:?} is {to:?}, \
+                 another instrument of the same kind"
+            )
+        });
         let mut restored = Restored {
             applied: 0,
             skipped: Vec::new(),
+            other_instrument,
         };
         for setting in &snapshot.settings {
             let skip = |reason: String| Skipped {
@@ -1531,10 +1557,12 @@ fn unique_alias(model: &str, taken: impl Fn(&str) -> bool) -> String {
             }
         })
         .collect();
+    // Leave room for a number: the result must pass `validate_alias` (64 characters).
+    let base: String = base.trim_matches('-').chars().take(56).collect();
     let base = if base.trim_matches('-').is_empty() {
         "device".to_string()
     } else {
-        base
+        base.trim_end_matches('-').to_string()
     };
     if !taken(&base) {
         return base;
@@ -1774,6 +1802,12 @@ mod tests {
         );
         assert_eq!(unique_alias("DS1054Z/x", |_| false), "ds1054z-x");
         assert_eq!(unique_alias("//", |_| false), "device");
+        // A model name at the length limit, with every shorter alias taken.
+        let long = format!("{}…", "M".repeat(64));
+        let alias = unique_alias(&long, |a| !a.ends_with("-999"));
+        assert!(alias.len() <= 64 && alias.ends_with("-999"), "{alias}");
+        validate_alias(&alias).unwrap();
+        validate_alias(&unique_alias(&long, |_| false)).unwrap();
         assert!(validate_alias("bench-dmm_1.a").is_ok());
         assert!(validate_alias("bench dmm").is_err());
         assert!(validate_alias("").is_err());

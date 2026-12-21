@@ -41,6 +41,50 @@ pub fn data_dir() -> PathBuf {
         .join("data")
 }
 
+/// Where saved files go and how much of them is kept.
+#[derive(Debug, Clone)]
+pub struct Saved {
+    pub dir: PathBuf,
+    /// The most bytes of saved files to keep; the oldest go first. 0 keeps everything.
+    pub limit_bytes: u64,
+}
+
+/// How much saved data is kept unless the operator says otherwise.
+pub const DEFAULT_LIMIT_MB: u64 = 1024;
+/// The most saved files that are kept, whatever their size, unless everything is kept.
+pub const MAX_FILES: usize = 5000;
+
+/// Remove the oldest files the server saved until what is left fits the limits.
+/// `ours` says which names are the server's own; nothing else is touched, and the
+/// newest file always stays. Names start with the time they were saved, so the
+/// order of names is the order of age. Returns how many were removed.
+pub fn prune(dir: &Path, limit_bytes: u64, max_files: usize, ours: impl Fn(&str) -> bool) -> usize {
+    if limit_bytes == 0 {
+        return 0;
+    }
+    let mut files: Vec<(String, u64)> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            // `DirEntry::metadata` does not follow links: a link is not a saved file.
+            let size = entry.metadata().ok().filter(std::fs::Metadata::is_file)?.len();
+            let name = entry.file_name().into_string().ok()?;
+            ours(&name).then_some((name, size))
+        })
+        .collect();
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    let (mut kept_bytes, mut removed) = (0u64, 0);
+    for (position, (name, size)) in files.iter().enumerate() {
+        kept_bytes = kept_bytes.saturating_add(*size);
+        let over = kept_bytes > limit_bytes || position >= max_files;
+        if position > 0 && over && std::fs::remove_file(dir.join(name)).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
 /// Make sure `dir` exists as a directory only its owner can change. A new
 /// one is created private; an existing one that others can write to, or that
 /// is a link, is refused.
@@ -185,6 +229,41 @@ mod tests {
             .to_string()
             .contains("link"));
         assert!(std::fs::read_dir(&real).unwrap().next().is_none());
+    }
+
+    #[test]
+    fn the_oldest_saved_files_make_room_for_new_ones() {
+        let dir = scratch("prune");
+        let ours = |name: &str| name.as_bytes()[0].is_ascii_digit();
+        for n in 1..=6 {
+            write_private(&dir, &format!("170000000{n}-000-scope-capture.csv"), &[0u8; 100]).unwrap();
+        }
+        std::fs::write(dir.join("notes.txt"), vec![0u8; 1000]).unwrap();
+        let names = |dir: &Path| {
+            let mut names: Vec<String> = std::fs::read_dir(dir)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+        // Everything is kept when asked.
+        assert_eq!(prune(&dir, 0, 2, ours), 0);
+        // Room for three files' worth: the three newest stay, and so does what is not ours.
+        assert_eq!(prune(&dir, 350, MAX_FILES, ours), 3);
+        assert_eq!(
+            names(&dir),
+            [
+                "1700000004-000-scope-capture.csv",
+                "1700000005-000-scope-capture.csv",
+                "1700000006-000-scope-capture.csv",
+                "notes.txt"
+            ]
+        );
+        // A count limit works alone, and the newest file stays even when it is over the limit.
+        assert_eq!(prune(&dir, u64::MAX, 2, ours), 1);
+        assert_eq!(prune(&dir, 10, MAX_FILES, ours), 1);
+        assert_eq!(names(&dir), ["1700000006-000-scope-capture.csv", "notes.txt"]);
     }
 
     #[cfg(unix)]
