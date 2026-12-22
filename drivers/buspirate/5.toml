@@ -14,13 +14,16 @@ one USB-only REV10 board, firmware 2deb6a4, Windows x64, BPIO2 2.0, HiZ.
 On the same board, 2026-12-21: 3.3 V supply, I2C scan, register reads and
 ranging with a VL53L0X module; then power.set at 3.3 V, pins.* on IO2, I2C at
 400 kHz, i2c.write, i2c.transfer, i2c.receive and the switch-off on disconnect.
-Simulator only: pullups.set, power.off, other voltages and limits, long transfers.
+With nothing connected: 1.8 and 5 V, power.off, pullups.set, pins.* on every pin
+and an empty I2C bus at 100, 400 and 1000 kHz.
+Simulator only: a load on the supply, transfers over 12 bytes that a device answers.
 Maintainer verification is pending. No electrical calibration.
 I2C: SDA is IO0 and SCL is IO1. i2c.write, i2c.transfer and i2c.receive carry any
 bytes to and from any device; the ranging commands are a ready-made example.
 Pins and outputs work at the VOUT level, so switch the supply on first.
 Every command that drives a pin or the supply is actuate. Not mapped: SPI, UART,
 1-Wire, LED modes, clock stretching, unlimited supply current, reset, bootloader.
+I2C commands are refused while SDA or SCL is low, e.g. with the target unpowered.
 Firmware reports any NACK, timeout or bus error alike; a STOP follows each.
 Disconnecting runs system.safe_state if the session changed the board. Killing
 the server or losing the USB link does not.
@@ -34,6 +37,20 @@ firmware = "FW?"
 
 [[match]]
 idn = { manufacturer = "Dangerous Prototypes", model = "Bus Pirate 5 REV[0-9]+" }
+
+[[capability.measure]]
+quantity = "voltage_dc"
+dashboard = "Supply voltage"
+unit = "V"
+query = "PSU:VOLT?"
+doc = "Voltage at the supply output, VOUT."
+
+[[capability.measure]]
+quantity = "current_dc"
+dashboard = "Supply current"
+unit = "A"
+query = "PSU:CURR?"
+doc = "Current drawn from VOUT, in steps of 1 mA. Reads 2 to 4 mA with nothing connected."
 
 [[command]]
 id = "status.device"
@@ -58,6 +75,78 @@ id = "status.power"
 doc = "Reported PSU state, setpoints and measurements in mV and mA."
 safety = "read"
 get = "POWER?"
+
+[[command]]
+id = "power.enabled"
+dashboard = "Supply on"
+doc = "Whether the programmable supply is on. Read only: use power.set and power.off to switch it."
+safety = "read"
+get = "PSU:STAT?"
+returns = { type = "bool" }
+
+[[command]]
+id = "pins.io0_voltage"
+dashboard = "IO0 voltage"
+doc = "Voltage on IO0, measured by the board."
+safety = "read"
+get = "PIN:VOLT? 0"
+returns = { type = "quantity", unit = "V" }
+
+[[command]]
+id = "pins.io1_voltage"
+dashboard = "IO1 voltage"
+doc = "Voltage on IO1, measured by the board."
+safety = "read"
+get = "PIN:VOLT? 1"
+returns = { type = "quantity", unit = "V" }
+
+[[command]]
+id = "pins.io2_voltage"
+dashboard = "IO2 voltage"
+doc = "Voltage on IO2, measured by the board."
+safety = "read"
+get = "PIN:VOLT? 2"
+returns = { type = "quantity", unit = "V" }
+
+[[command]]
+id = "pins.io3_voltage"
+dashboard = "IO3 voltage"
+doc = "Voltage on IO3, measured by the board."
+safety = "read"
+get = "PIN:VOLT? 3"
+returns = { type = "quantity", unit = "V" }
+
+[[command]]
+id = "pins.io4_voltage"
+dashboard = "IO4 voltage"
+doc = "Voltage on IO4, measured by the board."
+safety = "read"
+get = "PIN:VOLT? 4"
+returns = { type = "quantity", unit = "V" }
+
+[[command]]
+id = "pins.io5_voltage"
+dashboard = "IO5 voltage"
+doc = "Voltage on IO5, measured by the board."
+safety = "read"
+get = "PIN:VOLT? 5"
+returns = { type = "quantity", unit = "V" }
+
+[[command]]
+id = "pins.io6_voltage"
+dashboard = "IO6 voltage"
+doc = "Voltage on IO6, measured by the board."
+safety = "read"
+get = "PIN:VOLT? 6"
+returns = { type = "quantity", unit = "V" }
+
+[[command]]
+id = "pins.io7_voltage"
+dashboard = "IO7 voltage"
+doc = "Voltage on IO7, measured by the board."
+safety = "read"
+get = "PIN:VOLT? 7"
+returns = { type = "quantity", unit = "V" }
 
 [[command]]
 id = "power.off"
@@ -122,7 +211,7 @@ action = "I2C:BEGIN {speed}"
 
 [[command]]
 id = "i2c.scan"
-doc = "7-bit addresses 0x08 to 0x77 that acknowledge, as a JSON array of numbers. Sends each address byte alone, no data. Needs I2C mode."
+doc = "7-bit addresses 0x08 to 0x77 that acknowledge, as a JSON array of numbers. Refused while SDA or SCL is low. Sends each address byte alone, no data. Needs I2C mode."
 safety = "actuate"
 get = "I2C:SCAN?"
 

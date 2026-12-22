@@ -288,6 +288,10 @@ async fn simulators_implement_everything_their_drivers_declare() {
             assert_eq!(driver.id, "fnirsi.dps150");
         } else if *model == "fnb58" {
             assert_eq!(driver.id, "fnirsi.fnb58");
+        } else if *model == "logicmso" {
+            assert_eq!(driver.id, "saleae.mso");
+        } else if model.starts_with("logic") {
+            assert_eq!(driver.id, "saleae.logic");
         } else if *model == "rtlsdr" {
             assert_eq!(driver.id, "realtek.rtlsdr_r820t");
         } else if *model == "ft4232h" {
@@ -302,6 +306,26 @@ async fn simulators_implement_everything_their_drivers_declare() {
             if *model == "bp5" && args.contains_key("address") {
                 // The simulated bus has one device; the lowest address is empty.
                 args.insert("address".into(), json!(hwmcp_sim::bpio::SENSOR));
+            }
+            if model.starts_with("logic") {
+                // Its samples are valid one by one, but not against each other.
+                let mut put = |name: &str, value| {
+                    if args.contains_key(name) {
+                        args.insert(name.into(), value);
+                    }
+                };
+                put("channels", json!("0-3"));
+                put("rate", json!(1_000_000));
+                put("seconds", json!(0.01));
+                put("clock", json!(2));
+                put("scl", json!(1));
+                put("mosi", json!(1));
+                put("volts", json!(1.8));
+                put("min", json!(0));
+                put("stop", json!(1));
+                if id == "threshold" && *model == "logic8" {
+                    continue;
+                }
             }
             if *model == "ft4232h" && args.contains_key("address") {
                 args.insert("address".into(), json!(hwmcp_sim::ft4232h::MEMORY));

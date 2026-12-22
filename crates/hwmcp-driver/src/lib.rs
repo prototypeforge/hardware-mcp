@@ -82,6 +82,14 @@ const BUILTIN: &[(&str, &str)] = &[
         include_str!("../../../drivers/fnirsi/fnb58.toml"),
     ),
     (
+        "saleae/logic.toml",
+        include_str!("../../../drivers/saleae/logic.toml"),
+    ),
+    (
+        "saleae/mso.toml",
+        include_str!("../../../drivers/saleae/mso.toml"),
+    ),
+    (
         "realtek/rtlsdr_r820t.toml",
         include_str!("../../../drivers/realtek/rtlsdr_r820t.toml"),
     ),
@@ -136,6 +144,8 @@ pub enum Protocol {
     Dps150,
     /// The HID reports of the FNIRSI FNB58 USB tester, through its read-only text façade.
     Fnb58,
+    /// Saleae logic analyzers through Logic 2's automation server, as a text façade.
+    Saleae,
     /// The binary protocol of the WeAct Studio Power Monitor Mini, through its text façade.
     Weact,
     /// One channel of an FTDI FT4232H, through its text façade.
@@ -156,6 +166,7 @@ impl Protocol {
             Self::Bpio2 => "bpio2",
             Self::Dps150 => "dps150",
             Self::Fnb58 => "fnb58",
+            Self::Saleae => "saleae",
             Self::Weact => "weact",
             Self::Ft4232h => "ft4232h",
             Self::Rtlsdr => "rtlsdr",
@@ -828,6 +839,7 @@ impl Driver {
                 | Protocol::Bpio2
                 | Protocol::Dps150
                 | Protocol::Fnb58
+                | Protocol::Saleae
                 | Protocol::Weact
                 | Protocol::Ft4232h
                 | Protocol::Rtlsdr,
