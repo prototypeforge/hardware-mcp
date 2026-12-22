@@ -14,16 +14,15 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 
 use hwmcp_core::{DeviceClass, Error, Identity, Reading, Result, Spectrum, Sweep, Waveform};
+use hwmcp_devices::{parse_address, OnDisconnect};
 use hwmcp_driver::{Driver, Operation, Plan, Protocol, Registry, Status};
 use hwmcp_protocol::modbus::{Framing, ModbusClient, ModbusFacade};
-use hwmcp_protocol::nanovna2::V2Facade;
 use hwmcp_protocol::scpi::{self, ScpiClient};
 use hwmcp_protocol::shell::{ShellFacade, ShellSettings};
-use hwmcp_protocol::ubertooth::UbertoothFacade;
 use hwmcp_sim::SimTransport;
 use hwmcp_transport::{
-    open_serial, open_tcp, Address, BoxStream, HislipTransport, SerialTransport, TcpTransport, Transport,
-    VendorUsb, Vxi11Transport,
+    open_serial, open_tcp, Address, BoxStream, DeviceAddress, DevicePlace, HislipTransport, SerialTransport,
+    TcpTransport, Transport, Vxi11Transport,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -297,7 +296,7 @@ pub struct SessionManager {
     settle: bool,
     /// Bridge programs the operator configured, by the name used in `plugin://name`.
     plugins: BTreeMap<String, Vec<String>>,
-    bpio_connect: Mutex<()>,
+    making_safe: Mutex<()>,
     sessions: Mutex<HashMap<String, Session>>,
     /// Places being connected to right now.
     connecting: std::sync::Mutex<Vec<Place>>,
@@ -319,7 +318,7 @@ impl SessionManager {
             sequence: AtomicU32::new(1),
             settle: true,
             plugins: BTreeMap::new(),
-            bpio_connect: Mutex::default(),
+            making_safe: Mutex::default(),
             sessions: Mutex::default(),
             connecting: std::sync::Mutex::default(),
             next_session: AtomicU64::new(1),
@@ -331,7 +330,7 @@ impl SessionManager {
     /// on. For addresses that did not come from the model: discovery results,
     /// saved devices, the operator's configuration.
     pub fn trust(&self, address: &str) {
-        if let Ok(address) = Address::parse(address) {
+        if let Ok(address) = parse_address(address) {
             self.reach.trust(&address);
         }
     }
@@ -397,17 +396,15 @@ impl SessionManager {
 
     /// Open a device, identify it, attach the matching driver and start its actor.
     pub async fn connect(&self, address: &str, alias: Option<&str>) -> Result<DeviceInfo> {
-        let address = Address::parse(address)?;
+        let address = parse_address(address)?;
         if let Some(alias) = alias {
             validate_alias(alias)?;
         }
         // Keep duplicate detection and registration atomic across the handshake.
-        let _guard = if matches!(&address, Address::Bpio2 { .. })
-            || matches!(&address, Address::Sim { model } if model == "bp5")
-        {
-            Some(self.bpio_connect.lock().await)
-        } else {
-            None
+        let adapter = hwmcp_devices::at(&address);
+        let _guard = match adapter.map(|a| a.on_disconnect()) {
+            Some(OnDisconnect::MakeSafe { .. }) => Some(self.making_safe.lock().await),
+            _ => None,
         };
         // Before anything is resolved or opened: may this address be reached at all?
         {
@@ -444,6 +441,14 @@ impl SessionManager {
 
         let mut known = None;
         let transport: Box<dyn Transport> = match &address {
+            Address::Device(device) => {
+                let adapter =
+                    adapter.ok_or_else(|| Error::Unsupported(format!("no adapter opens {address}")))?;
+                let transport = adapter.open(device, self.timeout).await?;
+                let (transport, found) = self.recognize(adapter, transport, &address).await?;
+                known = Some(found);
+                transport
+            }
             Address::Tcp { host, port } => Box::new(TcpTransport::connect(host, *port).await?),
             Address::Hislip {
                 host,
@@ -499,180 +504,23 @@ impl SessionManager {
                 transport
             }
             Address::Shell { .. } => unreachable!("handled by the guard above"),
-            Address::Bpio2 { path } => {
-                let link = open_bpio_link(path).await?;
-                let (transport, found) = self.open_bpio(link).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "bp5" => {
-                let (transport, found) = self.open_bpio(hwmcp_sim::bpio::connect().into()).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Dps150 { path } => {
-                let stream: BoxStream = Box::new(open_serial(path, hwmcp_transport::DEFAULT_USB_BAUD)?);
-                let (transport, found) = self.open_dps150(stream).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "dps150" => {
-                let (transport, found) = self.open_dps150(hwmcp_sim::dps150::connect()).await?;
-                known = Some(found);
-                transport
-            }
-            Address::NanovnaV2 { path, baud } => {
-                let (transport, found) = self
-                    .open_v2(Box::new(open_serial(path, *baud)?), &address)
-                    .await?;
-                known = Some(found);
-                transport
-            }
-            Address::Fnb58 { serial } => {
-                let stream = hwmcp_transport::hid::open(
-                    hwmcp_protocol::fnb58::VENDOR,
-                    hwmcp_protocol::fnb58::PRODUCT,
-                    serial.as_deref(),
-                    hwmcp_protocol::fnb58::REPORT,
-                )?;
-                let (transport, found) = self.open_fnb58(stream, serial.clone()).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Robotell { path, baud } => {
-                let (transport, found) = self.open_robotell(Box::new(open_serial(path, *baud)?)).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "robotell" => {
-                let (transport, found) = self.open_robotell(hwmcp_sim::robotell::connect()).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Ch9143 { path, baud } => {
-                let (transport, found) = self.open_ch9143(Box::new(open_serial(path, *baud)?)).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "ch9143" => {
-                let chip = hwmcp_sim::ch9143::connect(hwmcp_sim::ch9143::Switch::AsNeeded);
-                let (transport, found) = self.open_ch9143(chip).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Fx2Logic { serial } => {
-                let id = hwmcp_protocol::fx2logic::usb_id(serial.clone());
-                let usb = hwmcp_transport::usb::open_vendor(&id, "FX2LP logic analyzer").await?;
-                let (transport, found) = self.open_fx2logic(Box::new(usb)).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "fx2logic" => {
-                let (transport, found) = self.open_fx2logic(hwmcp_sim::fx2logic::connect()).await?;
-                known = Some(found);
-                transport
-            }
-            Address::CcDebugger { serial } => {
-                let id = hwmcp_protocol::ccdebugger::usb_id(serial.clone());
-                let usb = hwmcp_transport::usb::open_vendor(&id, "CC Debugger").await?;
-                let (transport, found) = self.open_ccdebugger(Box::new(usb)).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "ccdebugger" => {
-                let (transport, found) = self.open_ccdebugger(hwmcp_sim::ccdebugger::connect()).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Rtlsdr { serial } => {
-                let id = hwmcp_protocol::rtlsdr::usb_id(serial.clone());
-                let usb = hwmcp_transport::usb::open_vendor(&id, "RTL-SDR stick").await?;
-                let (transport, found) = self.open_rtlsdr(Box::new(usb)).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "rtlsdr" => {
-                let (transport, found) = self.open_rtlsdr(hwmcp_sim::rtlsdr::connect()).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Ft4232h { channel, serial } => {
-                let (channel, serial) = (*channel, serial.clone());
-                let port = tokio::task::spawn_blocking(move || {
-                    hwmcp_transport::ftdi::open(channel, serial.as_deref())
-                })
-                .await
-                .map_err(|e| Error::Transport(format!("FT4232H task failed: {e}")))??;
-                let (transport, found) = self.open_ft4232h(port, channel).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "ft4232h" => {
-                let (transport, found) = self.open_ft4232h(hwmcp_sim::ft4232h::connect('A'), 'A').await?;
-                known = Some(found);
-                transport
-            }
-            Address::Weact { path } => {
-                let stream: BoxStream = Box::new(open_serial(path, hwmcp_transport::DEFAULT_USB_BAUD)?);
-                let (transport, found) = self.open_weact(stream).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "weact" => {
-                let (transport, found) = self.open_weact(hwmcp_sim::weact::connect()).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "fnb58" => {
-                let (transport, found) = self
-                    .open_fnb58(hwmcp_sim::fnb58::connect(), Some(hwmcp_sim::fnb58::SERIAL.into()))
-                    .await?;
-                known = Some(found);
-                transport
-            }
-            Address::Saleae { id, port } => {
-                let connecting = tokio::net::TcpStream::connect(("127.0.0.1", *port));
-                let stream = tokio::time::timeout(self.timeout, connecting)
-                    .await
-                    .map_err(|_| Error::Timeout(self.timeout.as_millis() as u64))?
-                    .map_err(|e| {
-                        Error::Transport(format!(
-                            "Saleae's software does not answer on port {port} of this computer ({e}); start \
-                             Logic 2 and switch on its automation server in the preferences, or run the \
-                             server of logic2-automation"
-                        ))
-                    })?;
-                let (transport, found) = self.open_saleae(Box::new(stream), id.as_deref()).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model.starts_with("logic") => {
-                let stream = hwmcp_sim::saleae::connect(model)
-                    .ok_or_else(|| Error::NotFound(format!("no simulated instrument {model:?}")))?;
-                let (transport, found) = self.open_saleae(stream, None).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Ubertooth { serial } => {
-                let (transport, found) = self
-                    .open_ubertooth(open_ubertooth_usb(serial.clone()).await?, &address)
-                    .await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "ubertooth" => {
-                let (transport, found) = self
-                    .open_ubertooth(hwmcp_sim::ubertooth::connect(), &address)
-                    .await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "vna2" => {
-                let (transport, found) = self.open_v2(hwmcp_sim::vna2::connect(), &address).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } => Box::new(SimTransport::new(hwmcp_sim::create(model)?)),
+            Address::Sim { model } => match adapter {
+                Some(adapter) => {
+                    let transport = adapter.simulate(model, self.timeout).await?;
+                    let (transport, found) = self.recognize(adapter, transport, &address).await?;
+                    known = Some(found);
+                    transport
+                }
+                None if hwmcp_sim::MODELS.contains(&model.as_str()) => {
+                    Box::new(SimTransport::new(hwmcp_sim::create(model)?))
+                }
+                None => {
+                    return Err(Error::NotFound(format!(
+                        "simulated instrument {model:?} (available: {})",
+                        hwmcp_devices::models().join(", ")
+                    )))
+                }
+            },
         };
         let recorder = self.recorder(&address.to_string())?;
         self.attach(&address.to_string(), transport, alias, recorder, known)
@@ -740,190 +588,22 @@ impl SessionManager {
             .unwrap_or_else(|| Error::Driver(format!("{address} has a shell, but no driver recognizes it"))))
     }
 
-    /// Take over an Ubertooth on USB and find the driver that recognizes it.
-    async fn open_ubertooth(
+    /// Find the driver that recognizes a device its adapter has opened.
+    async fn recognize(
         &self,
-        usb: Box<dyn VendorUsb>,
+        adapter: &dyn hwmcp_devices::Adapter,
+        facade: Box<dyn Transport>,
         address: &Address,
     ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = UbertoothFacade::connect(usb, self.timeout).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Ubertooth) {
+        let mut client = ScpiClient::new(facade).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Device(adapter.protocol())) {
             if let Some(identity) = identify_as(&mut client, &driver).await? {
                 return Ok((client.into_transport(), (driver, identity)));
             }
         }
         Err(Error::Driver(format!(
-            "{address} answers like an Ubertooth, but no driver recognizes it"
-        )))
-    }
-
-    async fn open_bpio(
-        &self,
-        link: hwmcp_protocol::bpio::Link,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::bpio::Facade::connect(link, self.timeout).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Bpio2) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching Bus Pirate 5 descriptor".into()))
-    }
-
-    async fn open_dps150(&self, stream: BoxStream) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::dps150::Facade::connect(stream, self.timeout).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Dps150) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching DPS-150 descriptor".into()))
-    }
-
-    async fn open_robotell(
-        &self,
-        stream: BoxStream,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::robotell::Facade::connect(stream).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Robotell) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching Robotell USB-CAN descriptor".into()))
-    }
-
-    async fn open_ch9143(&self, stream: BoxStream) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::ch9143::Facade::new(stream);
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Ch9143) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching CH9143 descriptor".into()))
-    }
-
-    async fn open_fx2logic(
-        &self,
-        usb: Box<dyn VendorUsb>,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::fx2logic::Facade::connect(usb).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Fx2Logic) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver(
-            "no matching FX2LP logic analyzer descriptor".into(),
-        ))
-    }
-
-    async fn open_ccdebugger(
-        &self,
-        usb: Box<dyn VendorUsb>,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::ccdebugger::Facade::connect(usb).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::CcDebugger) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching CC Debugger descriptor".into()))
-    }
-
-    async fn open_rtlsdr(
-        &self,
-        usb: Box<dyn VendorUsb>,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::rtlsdr::Facade::connect(usb).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Rtlsdr) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching RTL-SDR descriptor".into()))
-    }
-
-    async fn open_ft4232h(
-        &self,
-        port: Box<dyn hwmcp_transport::ftdi::FtdiPort>,
-        channel: char,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::ft4232h::Facade::new(port, channel, self.timeout);
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Ft4232h) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching FT4232H descriptor".into()))
-    }
-
-    async fn open_weact(&self, stream: BoxStream) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::weact::Facade::connect(stream, self.timeout).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Weact) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching WeAct Power Monitor descriptor".into()))
-    }
-
-    async fn open_fnb58(
-        &self,
-        stream: BoxStream,
-        serial: Option<String>,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::fnb58::Facade::connect(stream, serial, self.timeout).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Fnb58) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching FNB58 descriptor".into()))
-    }
-
-    /// Greet Saleae's automation server and find the driver for its analyzer.
-    async fn open_saleae(
-        &self,
-        stream: BoxStream,
-        id: Option<&str>,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::saleae::Facade::connect(stream, id, self.timeout).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Saleae) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching Saleae descriptor".into()))
-    }
-
-    /// Wrap a serial line to a NanoVNA V2 family analyzer and find the driver that recognizes it.
-    async fn open_v2(
-        &self,
-        stream: BoxStream,
-        address: &Address,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = V2Facade::connect(stream, self.timeout).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::NanovnaV2) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver(format!(
-            "{address} speaks the NanoVNA V2 protocol, but no driver recognizes it"
+            "{address} answers like a device of the {} kind, but no driver recognizes it",
+            adapter.name()
         )))
     }
 
@@ -1028,21 +708,8 @@ impl SessionManager {
             .await?
         };
         let mut policy = policy?;
-        // Their façades have no raw form a policy could classify.
-        if matches!(
-            driver.protocol,
-            Protocol::Bpio2
-                | Protocol::Dps150
-                | Protocol::Fnb58
-                | Protocol::Saleae
-                | Protocol::Weact
-                | Protocol::Ft4232h
-                | Protocol::Rtlsdr
-                | Protocol::Fx2Logic
-                | Protocol::CcDebugger
-                | Protocol::Ch9143
-                | Protocol::Robotell
-        ) {
+        // Most façades have no raw form a policy could classify.
+        if adapter_of(&driver).is_some_and(|a| !a.raw()) {
             policy.raw = RawPolicy::Deny;
         }
 
@@ -1135,8 +802,8 @@ impl SessionManager {
         failed
     }
 
-    /// End a session's task. A Bus Pirate is switched off on the way out, and only
-    /// that is waited for.
+    /// End a session's task. A device that has to be made safe is, on the way out,
+    /// and only that is waited for.
     async fn shut_down(&self, session: Session) -> Result<()> {
         let Session {
             info,
@@ -1145,49 +812,52 @@ impl SessionManager {
             mut actor,
             ..
         } = session;
-        let left_safe = if driver.protocol == Protocol::Bpio2 {
-            // Nobody may open the port again before it is free.
-            let _guard = self.bpio_connect.lock().await;
-            let (reply, done) = oneshot::channel();
-            let closing = async {
-                // Without an actor there is no link to switch anything off through.
-                let gone =
-                    |_| Error::Transport("the session ended before the Bus Pirate was made safe".into());
-                requests
-                    .send(Request::ShutDown { reply })
+        let on_disconnect = adapter_of(&driver).map_or(OnDisconnect::Nothing, |a| a.on_disconnect());
+        let left_safe = match on_disconnect {
+            OnDisconnect::MakeSafe { warning } => {
+                // Nobody may open the port again before it is free.
+                let _guard = self.making_safe.lock().await;
+                let (reply, done) = oneshot::channel();
+                let closing = async {
+                    // Without an actor there is no link to switch anything off through.
+                    let gone = |_| {
+                        Error::Transport(format!(
+                            "the session of {:?} ended before the device was made safe; {warning}",
+                            info.alias
+                        ))
+                    };
+                    requests
+                        .send(Request::ShutDown { reply })
+                        .await
+                        .map_err(|_| gone(()))?;
+                    done.await.map_err(|_| gone(()))?
+                };
+                // An operation in progress is finished first.
+                tokio::time::timeout(CLOSE_GRACE, closing)
                     .await
-                    .map_err(|_| gone(()))?;
-                done.await.map_err(|_| gone(()))?
-            };
-            // An operation in progress is finished first.
-            tokio::time::timeout(CLOSE_GRACE, closing)
-                .await
-                .unwrap_or_else(|_| {
-                    Err(Error::Transport(format!(
-                        "{:?} is still busy with an earlier operation; its supply may still be on. \
-                         Reconnect and run system.safe_state, or unplug the board",
-                        info.alias
-                    )))
-                })
-        } else if matches!(
-            driver.protocol,
-            Protocol::Dps150 | Protocol::Rtlsdr | Protocol::CcDebugger | Protocol::Robotell
-        ) {
-            // A DPS-150 gets its front panel back, with its output as it is; an RTL-SDR stick is switched off,
-            // a chip on a CC Debugger runs again, and the USB-CAN adapter lets go of its port.
-            let (reply, done) = oneshot::channel();
-            if requests.send(Request::ShutDown { reply }).await.is_ok() {
-                let _ = tokio::time::timeout(CLOSE_GRACE, done).await;
+                    .unwrap_or_else(|_| {
+                        Err(Error::Transport(format!(
+                            "{:?} is still busy with an earlier operation; {warning}",
+                            info.alias
+                        )))
+                    })
             }
-            Ok(())
-        } else {
-            Ok(())
+            OnDisconnect::Try => {
+                let (reply, done) = oneshot::channel();
+                if requests.send(Request::ShutDown { reply }).await.is_ok() {
+                    let _ = tokio::time::timeout(CLOSE_GRACE, done).await;
+                }
+                Ok(())
+            }
+            OnDisconnect::Nothing => Ok(()),
         };
         // With its channel closed the task ends by itself once it is idle. One that is
         // stuck in an exchange is stopped, which closes the port or socket it holds.
-        // A serial port is waited for: it cannot be opened again while it is held.
-        let holds_port = Address::parse(&info.address)
-            .is_ok_and(|a| a.port_path().is_some() || matches!(a, Address::Ft4232h { .. }));
+        // A serial port or USB device is waited for: it cannot be opened again while it is held.
+        let holds_device = parse_address(&info.address).is_ok_and(|a| {
+            let here = |d: &DeviceAddress| !matches!(d.place, DevicePlace::Host(_));
+            a.port_path().is_some() || matches!(&a, Address::Device(d) if here(d))
+        });
         drop(requests);
         let closing = async move {
             if tokio::time::timeout(CLOSE_GRACE, &mut actor).await.is_err() {
@@ -1195,7 +865,7 @@ impl SessionManager {
                 let _ = actor.await;
             }
         };
-        if holds_port {
+        if holds_device {
             closing.await;
         } else {
             tokio::spawn(closing);
@@ -1926,15 +1596,16 @@ fn sweep_capability(driver: &Driver) -> Result<&hwmcp_driver::SweepCapability> {
     })
 }
 
-/// Ask an instrument the questions a driver's [identify] section lists.
-/// `Ok(None)` means it answered, but not as a device this driver is for.
-async fn open_ubertooth_usb(serial: Option<String>) -> Result<Box<dyn VendorUsb>> {
-    let id = hwmcp_protocol::ubertooth::usb_id(serial);
-    Ok(Box::new(
-        hwmcp_transport::usb::open_vendor(&id, "Ubertooth").await?,
-    ))
+/// The adapter whose protocol a driver speaks, if it is one device's own.
+fn adapter_of(driver: &Driver) -> Option<&'static dyn hwmcp_devices::Adapter> {
+    match driver.protocol {
+        Protocol::Device(name) => hwmcp_devices::speaking(name),
+        _ => None,
+    }
 }
 
+/// Ask an instrument the questions a driver's [identify] section lists.
+/// `Ok(None)` means it answered, but not as a device this driver is for.
 async fn identify_as(client: &mut ScpiClient, driver: &Driver) -> Result<Option<Identity>> {
     let Some(identify) = &driver.identify else {
         return Ok(None);
@@ -2236,25 +1907,6 @@ async fn check_errors(client: &mut ScpiClient) -> Result<()> {
     } else {
         Err(Error::Instrument(errors))
     }
-}
-
-/// The Bus Pirate answers in 2 to 4 ms. Blocking reads keep that on Windows,
-/// where the asynchronous port adds about 30 ms to every reply.
-#[cfg(windows)]
-async fn open_bpio_link(path: &str) -> Result<hwmcp_protocol::bpio::Link> {
-    let path = path.to_string();
-    let port = tokio::task::spawn_blocking(move || {
-        hwmcp_transport::open_blocking_serial(&path, hwmcp_transport::DEFAULT_USB_BAUD)
-    })
-    .await
-    .map_err(|e| Error::Transport(format!("serial port task failed: {e}")))??;
-    Ok(port.into())
-}
-
-#[cfg(not(windows))]
-async fn open_bpio_link(path: &str) -> Result<hwmcp_protocol::bpio::Link> {
-    let stream: BoxStream = Box::new(open_serial(path, hwmcp_transport::DEFAULT_USB_BAUD)?);
-    Ok(stream.into())
 }
 
 #[cfg(test)]

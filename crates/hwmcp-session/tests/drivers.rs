@@ -267,7 +267,7 @@ async fn every_capture_capability_runs_its_declared_sequence() {
 #[tokio::test]
 async fn simulators_implement_everything_their_drivers_declare() {
     // Each simulator and its descriptor are maintained separately; keep them in step.
-    for model in hwmcp_sim::MODELS {
+    for model in hwmcp_devices::models() {
         let manager = manager();
         let info = manager
             .connect(&format!("sim://{model}"), Some("sim"))
@@ -280,88 +280,16 @@ async fn simulators_implement_everything_their_drivers_declare() {
             .find(|d| d.id == info.driver)
             .unwrap()
             .clone();
-        if *model == "bp5" {
-            // Exercise the real status descriptor against a simulated binary endpoint.
-            assert_eq!(driver.id, "buspirate.5");
-        } else if *model == "dps150" {
-            // The real descriptor, against a simulated supply.
-            assert_eq!(driver.id, "fnirsi.dps150");
-        } else if *model == "fnb58" {
-            assert_eq!(driver.id, "fnirsi.fnb58");
-        } else if *model == "logicmso" {
-            assert_eq!(driver.id, "saleae.mso");
-        } else if model.starts_with("logic") {
-            assert_eq!(driver.id, "saleae.logic");
-        } else if *model == "robotell" {
-            assert_eq!(driver.id, "robotell.usb_can");
-        } else if *model == "ch9143" {
-            assert_eq!(driver.id, "wch.ch9143");
-        } else if *model == "fx2logic" {
-            assert_eq!(driver.id, "cypress.fx2_logic8");
-        } else if *model == "ccdebugger" {
-            assert_eq!(driver.id, "ti.cc_debugger");
-        } else if *model == "rtlsdr" {
-            assert_eq!(driver.id, "realtek.rtlsdr_r820t");
-        } else if *model == "ft4232h" {
-            assert_eq!(driver.id, "ftdi.ft4232h");
-        } else if *model == "weact" {
-            assert_eq!(driver.id, "weact.power_monitor_mini");
-        } else {
-            assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id);
+        // A device's simulator is recognized by a descriptor that speaks its adapter's protocol.
+        let adapter = hwmcp_devices::simulating(model);
+        match adapter {
+            Some(adapter) => assert_eq!(driver.protocol.name(), adapter.protocol(), "{model}"),
+            None => assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id),
         }
 
         for (id, mut args, operation) in invocations(&driver) {
-            if *model == "bp5" && args.contains_key("address") {
-                // The simulated bus has one device; the lowest address is empty.
-                args.insert("address".into(), json!(hwmcp_sim::bpio::SENSOR));
-            }
-            if *model == "fx2logic" {
-                // Its arguments are valid one by one, but not against each other.
-                let mut put = |name: &str, value| {
-                    if args.contains_key(name) {
-                        args.insert(name.into(), value);
-                    }
-                };
-                put("rate", json!(1_000_000));
-                put("seconds", json!(0.02));
-                put("before", json!(0));
-                put("after", json!(0.01));
-                put("wait", json!(0.1));
-                put("min", json!(0));
-                put("max", json!(0.001));
-                put("clock", json!(4));
-                put("scl", json!(3));
-                put("mosi", json!(5));
-                put("miso", json!(6));
-                put("enable", json!(7));
-                put("baud", json!(115_200));
-            }
-            if model.starts_with("logic") {
-                // Its samples are valid one by one, but not against each other.
-                let mut put = |name: &str, value| {
-                    if args.contains_key(name) {
-                        args.insert(name.into(), value);
-                    }
-                };
-                put("channels", json!("0-3"));
-                put("rate", json!(1_000_000));
-                put("seconds", json!(0.01));
-                put("clock", json!(2));
-                put("scl", json!(1));
-                put("mosi", json!(1));
-                put("volts", json!(1.8));
-                put("min", json!(0));
-                put("stop", json!(1));
-                if id == "threshold" && *model == "logic8" {
-                    continue;
-                }
-            }
-            if *model == "ft4232h" && args.contains_key("address") {
-                args.insert("address".into(), json!(hwmcp_sim::ft4232h::MEMORY));
-            }
-            if *model == "weact" && args.contains_key("voltage") {
-                // The simulated source offers 5 V and up as its steps.
-                args.insert("voltage".into(), json!("5V"));
+            if adapter.is_some_and(|a| !a.rehearse(model, &id, &mut args)) {
+                continue;
             }
             manager
                 .invoke("sim", &id, &args)

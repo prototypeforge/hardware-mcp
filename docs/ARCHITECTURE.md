@@ -12,6 +12,8 @@ are real.
 4. The server must not be able to damage hardware beyond what the operator's policy allows.
 5. The core is frontend-agnostic so that a GUI can be added without restructuring.
 
+The rules that keep devices out of the core are in [ADR 0001](adr/0001-devices-stay-out-of-the-core.md).
+
 Non-goals for now: hard real-time control, streaming acquisition at instrument sample rates, replacing
 vendor software for calibration or firmware work.
 
@@ -131,6 +133,13 @@ is what lets the actor's "write, then read the error queue" discipline work for 
 The trade-off is deliberate: the alternative, a typed operation interface per protocol, would have
 multiplied the policy, recording and test machinery by the number of protocols. The cost is that binary
 block data (waveforms, screenshots) is only available over SCPI.
+
+Modbus and serial shells are shared by many instruments and live in `hwmcp-protocol`. The adapter of a
+single device lives in `hwmcp-devices`, in a folder of its own, behind the `Adapter` trait. The trait is
+all the core knows of it: its address scheme and what an address opens (the policy on what may be reached
+reads that), which messages it takes (the lint asks), its USB ids (discovery asks), its simulators, whether
+raw messages can be allowed, and what must happen on disconnect. A build script finds the folders, and
+another finds the descriptors in `drivers/`.
 
 **Bridge plugins** cover everything else. The operator configures a program (`[[plugin]]` in the config
 file); when a session connects to `plugin://name` the server starts it and speaks line-based SCPI with it
@@ -386,7 +395,7 @@ overload, and a two-channel scope with settings, measurements, synthetic wavefor
 . Two more exist to exercise the non-SCPI paths on the wire rather than in
 the abstract: a power supply that is a real Modbus RTU slave (also served as Modbus TCP) with a resistive
 load, constant-current limiting and protection trips, and a network analyzer with a NanoVNA-style shell
-that measures a band-pass filter. A scripted instrument with canned replies backs the driver
+that measures a band-pass filter. Devices with an adapter bring their own simulator. A scripted instrument with canned replies backs the driver
 conformance tests. They make the project usable and testable with no
 hardware, back the examples in the docs, and give CI an end-to-end path through every layer. The
 simulators can also be served over raw TCP, HiSLIP and VXI-11, with deliberately small message sizes so

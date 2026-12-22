@@ -5,11 +5,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use hwmcp_core::Error;
-use hwmcp_protocol::nanovna2::V2Facade;
 use hwmcp_protocol::scpi::{parse_f64, ScpiClient};
 use hwmcp_protocol::shell::{ShellFacade, ShellSettings};
 use hwmcp_transport::TcpTransport;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
 const TIMEOUT: Duration = Duration::from_millis(150);
@@ -186,61 +185,6 @@ async fn late_shell_output_is_not_queued_as_the_next_response() {
         assert_eq!(
             client.query(&format!("{command}?")).await.unwrap(),
             format!("result-of-{command}")
-        );
-    }
-}
-
-/// A NanoVNA V2 that answers its first register read late. The protocol has no
-/// framing: without a resynchronisation the four late bytes are read as the
-/// next four one-byte answers.
-#[tokio::test]
-async fn late_nanovna_v2_bytes_are_not_read_as_later_answers() {
-    let (ours, mut theirs) = tokio::io::duplex(1 << 16);
-    tokio::spawn(async move {
-        let mut buffer = [0u8; 64];
-        let mut wide_reads = 0;
-        loop {
-            let count = match theirs.read(&mut buffer).await {
-                Ok(0) | Err(_) => break,
-                Ok(count) => count,
-            };
-            let mut at = 0;
-            while at < count {
-                match buffer[at] {
-                    // INDICATE
-                    0x0D => {
-                        theirs.write_all(b"2").await.unwrap();
-                        at += 1;
-                    }
-                    // READ4: the first one is answered late.
-                    0x12 => {
-                        wide_reads += 1;
-                        if wide_reads == 1 {
-                            tokio::time::sleep(Duration::from_millis(300)).await;
-                        }
-                        theirs.write_all(&[0xAA, 0xBB, 0xCC, 0xDD]).await.unwrap();
-                        at += 2;
-                    }
-                    // READ: answers with the address asked for.
-                    0x10 => {
-                        theirs.write_all(&[buffer[at + 1]]).await.unwrap();
-                        at += 2;
-                    }
-                    _ => at += 1,
-                }
-            }
-        }
-    });
-    let patience = Duration::from_millis(100);
-    let facade = V2Facade::connect(Box::new(ours), patience).await.unwrap();
-    let mut client = ScpiClient::new(Box::new(facade)).with_timeout(patience);
-    assert!(matches!(client.query("REG? 0 u32").await, Err(Error::Timeout(_))));
-    tokio::time::sleep(Duration::from_millis(400)).await;
-    for address in [0x11u8, 0x22, 0x33, 0x44, 0x55] {
-        assert_eq!(
-            client.query(&format!("REG? {address}")).await.unwrap(),
-            address.to_string(),
-            "register {address:#x}"
         );
     }
 }

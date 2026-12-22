@@ -12,53 +12,20 @@ use hwmcp_transport::{block, Transport};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
-pub mod bpio;
-pub mod ccdebugger;
-pub mod ch9143;
 mod dmm;
-pub mod dps150;
-pub mod fnb58;
-pub mod ft4232h;
-pub mod fx2logic;
 mod lan;
 mod png;
 pub mod psu;
-pub mod robotell;
-pub mod rtlsdr;
-pub mod saleae;
 mod scope;
-pub mod ubertooth;
 pub mod vna;
-pub mod vna2;
-pub mod weact;
 
 pub use dmm::SimDmm;
 pub use lan::{serve_hislip, serve_vxi11};
 pub use scope::SimScope;
 
-/// Models available as `sim://<model>`.
-pub const MODELS: &[&str] = &[
-    "dmm",
-    "scope",
-    "psu",
-    "vna",
-    "vna2",
-    "ubertooth",
-    "bp5",
-    "dps150",
-    "fnb58",
-    "logic8",
-    "logicpro8",
-    "logicpro16",
-    "logicmso",
-    "weact",
-    "ft4232h",
-    "rtlsdr",
-    "fx2logic",
-    "ccdebugger",
-    "ch9143",
-    "robotell",
-];
+/// The general models available as `sim://<model>`. Devices with an adapter
+/// bring their own; `hwmcp_devices::models` lists all.
+pub const MODELS: &[&str] = &["dmm", "scope", "psu", "vna"];
 
 /// A simulated instrument: consumes one program message, may produce a
 /// response (text, or a binary block for waveform and screenshot queries).
@@ -68,10 +35,7 @@ pub trait Instrument: Send {
 
 /// Create a simulated SCPI instrument by model name. The power supply
 /// (Modbus) and the network analyzer (serial shell) are not message based:
-/// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`],
-/// [`fnb58::connect`], [`saleae::connect`], [`weact::connect`], [`ft4232h::connect`],
-/// [`rtlsdr::connect`], [`ccdebugger::connect`], [`fx2logic::connect`],
-/// [`ch9143::connect`] and [`robotell::connect`].
+/// see [`psu::connect`] and [`vna::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {
     match model {
         "dmm" => Ok(Box::new(SimDmm::default())),

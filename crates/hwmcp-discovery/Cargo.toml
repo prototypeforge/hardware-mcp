@@ -13,6 +13,7 @@ default = ["usb"]
 usb = ["dep:nusb"]
 
 [dependencies]
+hwmcp-devices.workspace = true
 hwmcp-core.workspace = true
 serde.workspace = true
 tokio.workspace = true

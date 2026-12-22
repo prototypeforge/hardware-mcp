@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+hwmcp-devices.workspace = true
 hwmcp-core.workspace = true
 hwmcp-driver.workspace = true
 hwmcp-protocol.workspace = true

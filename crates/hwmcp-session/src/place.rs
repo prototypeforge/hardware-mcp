@@ -8,7 +8,8 @@
 use std::collections::BTreeSet;
 use std::net::{IpAddr, ToSocketAddrs};
 
-use hwmcp_transport::Address;
+use hwmcp_devices::parse_address;
+use hwmcp_transport::{Address, DeviceAddress, DevicePlace};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Place {
@@ -47,19 +48,17 @@ impl Place {
             Address::Serial { path, .. }
             | Address::Modbus { path, .. }
             | Address::Shell { path, .. }
-            | Address::NanovnaV2 { path, .. }
-            | Address::Bpio2 { path }
-            | Address::Dps150 { path }
-            | Address::Weact { path }
-            | Address::Ch9143 { path, .. }
-            | Address::Robotell { path, .. } => Self::Port(port_name(path)),
+            | Address::Device(DeviceAddress {
+                place: DevicePlace::Serial(path),
+                ..
+            }) => Self::Port(port_name(path)),
             other => Self::Other(other.to_string()),
         }
     }
 
     /// The place a piece of text names; text that is not an address is only itself.
     pub(crate) fn of_text(text: &str) -> Self {
-        match Address::parse(text) {
+        match parse_address(text) {
             Ok(address) => Self::of(&address),
             Err(_) => Self::Other(text.trim().to_string()),
         }
@@ -136,6 +135,11 @@ mod tests {
         let node = node.display().to_string();
         let canonical = serial(node.clone(), 9600);
         let others = [
+            Place::of(&Address::Device(DeviceAddress {
+                scheme: "device",
+                rest: "anything".into(),
+                place: DevicePlace::Serial(node.clone()),
+            })),
             serial(node.clone(), 115200),
             serial(format!("{}//ttyFAKE0", dir.display()), 9600),
             serial(link.display().to_string(), 9600),

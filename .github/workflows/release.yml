@@ -63,6 +63,9 @@ jobs:
               echo "commit $GITHUB_SHA is not on main; releases are published from main only" >&2
               exit 1
             }
+            # Everything contributors left in files of their own has been collected.
+            scripts/changelog.sh --none
+            scripts/support-table.sh --check
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "release tag: ${tag:-none, build only}"

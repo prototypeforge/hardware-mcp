@@ -14,7 +14,7 @@ const CENTER_HZ: f64 = 100e6;
 const Q: f64 = 10.0;
 
 /// S11 and S21 of a lossless single-resonator band-pass filter.
-pub(crate) fn filter(frequency: f64) -> ([f64; 2], [f64; 2]) {
+pub fn filter(frequency: f64) -> ([f64; 2], [f64; 2]) {
     let detuning = Q * (frequency / CENTER_HZ - CENTER_HZ / frequency);
     let denominator = 1.0 + detuning * detuning;
     // S21 = 1 / (1 + jx), S11 = jx / (1 + jx).
