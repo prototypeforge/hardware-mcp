@@ -205,6 +205,14 @@ pub fn serial_address(port: &str, description: &str) -> (String, String) {
                 .into(),
         );
     }
+    if description.contains("1a86:55d6") {
+        return (
+            format!("ch9143://{port}"),
+            "a WCH CH9143 USB, UART and BLE bridge; what is behind its UART can also be reached \
+             directly, with serial:// or shell:// and this port"
+                .into(),
+        );
+    }
     if description.contains("1a86:fe0c") {
         return (
             format!("weact://{port}"),
@@ -288,6 +296,9 @@ mod tests {
         let (address, note) = serial_address("COM14", "USB serial adapter 04b4:0008");
         assert_eq!(address, "nanovna2://COM14");
         assert!(note.contains("LiteVNA"), "{note}");
+        let (address, note) = serial_address("COM21", "USB serial adapter 1a86:55d6");
+        assert_eq!(address, "ch9143://COM21");
+        assert!(note.contains("BLE"), "{note}");
         let (address, note) = serial_address("COM15", "USB serial adapter 1a86:fe0c");
         assert_eq!(address, "weact://COM15");
         assert!(note.contains("WeAct"), "{note}");

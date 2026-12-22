@@ -1430,3 +1430,23 @@ async fn ccdebugger_reads_a_chip_and_guards_its_flash() {
     assert!(text(call("flash.read", json!({"offset": 4096, "count": 4})).await).contains("01020304"));
     manager.disconnect("cc").await.unwrap();
 }
+
+#[tokio::test]
+async fn ch9143_carries_data_and_takes_settings() {
+    let manager = manager();
+    let info = manager.connect("sim://ch9143", Some("ble")).await.unwrap();
+    assert_eq!(info.driver, "wch.ch9143");
+    assert_eq!(info.policy.raw, RawPolicy::Deny);
+    let call = |command: &'static str, arguments: Value| {
+        let manager = &manager;
+        async move { manager.invoke("ble", command, &args(arguments)).await }
+    };
+    call("data.write", json!({"data": "68 69"})).await.unwrap();
+    assert!(text(call("data.read", json!({"count": 2, "wait_ms": 500})).await).contains("\"hi\""));
+    let early = instrument_error(call("at.info", json!({})).await);
+    assert!(early.contains("at.test"), "{early}");
+    assert_eq!(text(call("at.test", json!({})).await), "on");
+    call("at.set_power", json!({"dbm": "-14"})).await.unwrap();
+    assert!(text(call("at.info", json!({})).await).contains("\"power_dbm\":-14"));
+    manager.disconnect("ble").await.unwrap();
+}

@@ -288,6 +288,8 @@ async fn simulators_implement_everything_their_drivers_declare() {
             assert_eq!(driver.id, "fnirsi.dps150");
         } else if *model == "fnb58" {
             assert_eq!(driver.id, "fnirsi.fnb58");
+        } else if *model == "ch9143" {
+            assert_eq!(driver.id, "wch.ch9143");
         } else if *model == "ccdebugger" {
             assert_eq!(driver.id, "ti.cc_debugger");
         } else if *model == "rtlsdr" {

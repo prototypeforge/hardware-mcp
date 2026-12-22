@@ -1,0 +1,20 @@
+# hardware-mcp session transcript v1
+# address: ch9143://COM1?baud=115200
+# driver: wch.ch9143
+# identity: WCH,CH9143,,
+@ {"args":{"count":64,"wait_ms":300},"command":"data.read","op":"invoke"}
+> DATA:READ? 64 300
+< {"count":0,"hex":"","text":""}
+= {"ok":"{\"count\":0,\"hex\":\"\",\"text\":\"\"}"}
+@ {"args":{},"command":"at.test","op":"invoke"}
+> AT:TEST?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{},"command":"at.info","op":"invoke"}
+> AT:INFO?
+<! timeout 5000
+> SYSTem:ERRor?
+< -200,"Execution error; the chip is not known to take AT commands: set its AT switch on, then run at.test"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Execution error; the chip is not known to take AT commands: set its AT switch on, then run at.test\""}

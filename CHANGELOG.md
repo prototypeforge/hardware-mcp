@@ -15,6 +15,10 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **WCH CH9143** bridge between USB, a UART and Bluetooth Low Energy (`wch.ch9143`,
+  `ch9143://COM21`, `sim://ch9143`), as on the WeAct Studio board: sends and receives data; with
+  the AT switch on, reads the addresses and settings and changes power, connection interval and
+  UART settings. Discovery suggests the address for 1a86:55d6.
 - **TI CC Debugger** (`ti.cc_debugger`, `ccdebugger://`, `sim://ccdebugger`): puts TI's 8051 radio
   chips in debug mode, halts and steps them and reads and writes their memory; reads, erases and
   writes the flash of the CC253x and CC254x. Flash is only written where it is erased, and read

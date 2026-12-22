@@ -82,6 +82,10 @@ const BUILTIN: &[(&str, &str)] = &[
         include_str!("../../../drivers/fnirsi/fnb58.toml"),
     ),
     (
+        "wch/ch9143.toml",
+        include_str!("../../../drivers/wch/ch9143.toml"),
+    ),
+    (
         "ti/cc_debugger.toml",
         include_str!("../../../drivers/ti/cc_debugger.toml"),
     ),
@@ -148,6 +152,8 @@ pub enum Protocol {
     Rtlsdr,
     /// A TI CC Debugger, through its text façade.
     CcDebugger,
+    /// A WCH CH9143 bridge, through its text façade.
+    Ch9143,
 }
 
 impl Protocol {
@@ -166,6 +172,7 @@ impl Protocol {
             Self::Ft4232h => "ft4232h",
             Self::Rtlsdr => "rtlsdr",
             Self::CcDebugger => "cc_debugger",
+            Self::Ch9143 => "ch9143",
         }
     }
 }
@@ -838,7 +845,8 @@ impl Driver {
                 | Protocol::Weact
                 | Protocol::Ft4232h
                 | Protocol::Rtlsdr
-                | Protocol::CcDebugger,
+                | Protocol::CcDebugger
+                | Protocol::Ch9143,
             ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),

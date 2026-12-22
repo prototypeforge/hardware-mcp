@@ -14,6 +14,7 @@ use tokio::net::TcpListener;
 
 pub mod bpio;
 pub mod ccdebugger;
+pub mod ch9143;
 mod dmm;
 pub mod dps150;
 pub mod fnb58;
@@ -47,6 +48,7 @@ pub const MODELS: &[&str] = &[
     "ft4232h",
     "rtlsdr",
     "ccdebugger",
+    "ch9143",
 ];
 
 /// A simulated instrument: consumes one program message, may produce a
@@ -59,7 +61,7 @@ pub trait Instrument: Send {
 /// (Modbus) and the network analyzer (serial shell) are not message based:
 /// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`],
 /// [`fnb58::connect`], [`weact::connect`], [`ft4232h::connect`],
-/// [`rtlsdr::connect`] and [`ccdebugger::connect`].
+/// [`rtlsdr::connect`], [`ccdebugger::connect`] and [`ch9143::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {
     match model {
         "dmm" => Ok(Box::new(SimDmm::default())),
