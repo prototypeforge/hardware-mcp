@@ -135,10 +135,11 @@ impl Board {
         let hash = b.create_string("SIMULATED");
         let mode = b.create_string(if self.i2c { "I2C" } else { "HiZ" });
         let measured = if self.psu { self.set_mv } else { 0 };
-        // An output reads its own level; other pins follow the supply.
+        // An output reads its own level. The sensor module pulls SDA and SCL up; other
+        // inputs are high only with the board's pull-ups on.
         let adc = std::array::from_fn::<u32, 8, _>(|i| match self.outputs >> i & 1 {
             1 => measured * u32::from(self.levels >> i & 1),
-            _ => measured,
+            _ => measured * u32::from(i < 2 || self.pullups),
         });
         let adc = b.create_vector(&adc);
         let status = StatusResponse::create(
