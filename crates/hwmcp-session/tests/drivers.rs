@@ -267,7 +267,7 @@ async fn every_capture_capability_runs_its_declared_sequence() {
 #[tokio::test]
 async fn simulators_implement_everything_their_drivers_declare() {
     // Each simulator and its descriptor are maintained separately; keep them in step.
-    for model in hwmcp_sim::MODELS {
+    for model in hwmcp_devices::models() {
         let manager = manager();
         let info = manager
             .connect(&format!("sim://{model}"), Some("sim"))
@@ -280,46 +280,16 @@ async fn simulators_implement_everything_their_drivers_declare() {
             .find(|d| d.id == info.driver)
             .unwrap()
             .clone();
-        if *model == "bp5" {
-            // Exercise the real status descriptor against a simulated binary endpoint.
-            assert_eq!(driver.id, "buspirate.5");
-        } else if *model == "dps150" {
-            // The real descriptor, against a simulated supply.
-            assert_eq!(driver.id, "fnirsi.dps150");
-        } else if *model == "fnb58" {
-            assert_eq!(driver.id, "fnirsi.fnb58");
-        } else if *model == "logicmso" {
-            assert_eq!(driver.id, "saleae.mso");
-        } else if model.starts_with("logic") {
-            assert_eq!(driver.id, "saleae.logic");
-        } else {
-            assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id);
+        // A device's simulator is recognized by a descriptor that speaks its adapter's protocol.
+        let adapter = hwmcp_devices::simulating(model);
+        match adapter {
+            Some(adapter) => assert_eq!(driver.protocol.name(), adapter.protocol(), "{model}"),
+            None => assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id),
         }
 
         for (id, mut args, operation) in invocations(&driver) {
-            if *model == "bp5" && args.contains_key("address") {
-                // The simulated bus has one device; the lowest address is empty.
-                args.insert("address".into(), json!(hwmcp_sim::bpio::SENSOR));
-            }
-            if model.starts_with("logic") {
-                // Its samples are valid one by one, but not against each other.
-                let mut put = |name: &str, value| {
-                    if args.contains_key(name) {
-                        args.insert(name.into(), value);
-                    }
-                };
-                put("channels", json!("0-3"));
-                put("rate", json!(1_000_000));
-                put("seconds", json!(0.01));
-                put("clock", json!(2));
-                put("scl", json!(1));
-                put("mosi", json!(1));
-                put("volts", json!(1.8));
-                put("min", json!(0));
-                put("stop", json!(1));
-                if id == "threshold" && *model == "logic8" {
-                    continue;
-                }
+            if adapter.is_some_and(|a| !a.rehearse(model, &id, &mut args)) {
+                continue;
             }
             manager
                 .invoke("sim", &id, &args)

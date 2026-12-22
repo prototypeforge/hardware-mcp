@@ -14,6 +14,7 @@ hwmcp-core = { path = "crates/hwmcp-core" }
 hwmcp-transport = { path = "crates/hwmcp-transport" }
 hwmcp-protocol = { path = "crates/hwmcp-protocol" }
 hwmcp-driver = { path = "crates/hwmcp-driver" }
+hwmcp-devices = { path = "crates/hwmcp-devices" }
 hwmcp-session = { path = "crates/hwmcp-session" }
 hwmcp-sim = { path = "crates/hwmcp-sim" }
 hwmcp-discovery = { path = "crates/hwmcp-discovery" }

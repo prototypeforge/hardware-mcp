@@ -564,10 +564,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "hwmcp-devices"
+version = "0.1.0-alpha.4"
+dependencies = [
+ "async-trait",
+ "bpio2",
+ "bytes",
+ "cobs",
+ "flatbuffers",
+ "h2",
+ "http",
+ "hwmcp-core",
+ "hwmcp-driver",
+ "hwmcp-protocol",
+ "hwmcp-session",
+ "hwmcp-sim",
+ "hwmcp-transport",
+ "prost",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "hwmcp-discovery"
 version = "0.1.0-alpha.4"
 dependencies = [
  "hwmcp-core",
+ "hwmcp-devices",
  "hwmcp-transport",
  "nusb",
  "serde",
@@ -580,6 +603,7 @@ name = "hwmcp-driver"
 version = "0.1.0-alpha.4"
 dependencies = [
  "hwmcp-core",
+ "hwmcp-devices",
  "regex",
  "serde",
  "serde_json",
@@ -591,16 +615,8 @@ name = "hwmcp-protocol"
 version = "0.1.0-alpha.4"
 dependencies = [
  "async-trait",
- "bpio2",
- "bytes",
- "cobs",
- "flatbuffers",
- "h2",
- "http",
  "hwmcp-core",
  "hwmcp-transport",
- "prost",
- "serde_json",
  "tokio",
 ]
 
@@ -614,6 +630,7 @@ dependencies = [
  "clap",
  "futures-util",
  "hwmcp-core",
+ "hwmcp-devices",
  "hwmcp-discovery",
  "hwmcp-driver",
  "hwmcp-protocol",
@@ -635,6 +652,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "hwmcp-core",
+ "hwmcp-devices",
  "hwmcp-driver",
  "hwmcp-protocol",
  "hwmcp-sim",
@@ -650,16 +668,9 @@ name = "hwmcp-sim"
 version = "0.1.0-alpha.4"
 dependencies = [
  "async-trait",
- "bpio2",
- "bytes",
- "cobs",
- "flatbuffers",
- "h2",
- "http",
  "hwmcp-core",
  "hwmcp-protocol",
  "hwmcp-transport",
- "prost",
  "tokio",
 ]
 

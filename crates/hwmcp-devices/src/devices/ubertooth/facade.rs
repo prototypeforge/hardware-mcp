@@ -208,7 +208,7 @@ impl Command {
             return Err("empty message".into());
         };
         let args: Vec<&str> = words.collect();
-        let is = |pattern: &str| crate::scpi::header_matches(pattern, header);
+        let is = |pattern: &str| hwmcp_protocol::scpi::header_matches(pattern, header);
         let count = |n: usize| {
             if args.len() == n {
                 Ok(())
@@ -665,7 +665,7 @@ impl Transport for UbertoothFacade {
         let text = String::from_utf8_lossy(message);
         let text = text.trim();
         let header = text.split_whitespace().next().unwrap_or("");
-        if crate::scpi::header_matches("SYSTem:ERRor?", header) {
+        if hwmcp_protocol::scpi::header_matches("SYSTem:ERRor?", header) {
             self.responses.push_back(match self.errors.pop_front() {
                 Some((code, message)) => format!("{code},\"{}\"", message.replace('"', "'")),
                 None => "0,\"No error\"".into(),

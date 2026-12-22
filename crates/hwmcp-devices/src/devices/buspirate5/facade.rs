@@ -1108,7 +1108,8 @@ impl Transport for Facade {
     async fn write_message(&mut self, message: &[u8]) -> Result<()> {
         let text = std::str::from_utf8(message).unwrap_or_default().trim();
         // Refusals are queued like an instrument's error queue, for the SCPI client to collect.
-        if !text.contains(char::is_whitespace) && crate::scpi::header_matches("SYSTem:ERRor?", text) {
+        if !text.contains(char::is_whitespace) && hwmcp_protocol::scpi::header_matches("SYSTem:ERRor?", text)
+        {
             let reply = match self.errors.pop_front() {
                 Some((code, why)) => format!("{code},\"{}\"", why.replace('"', "'")),
                 None => "0,\"No error\"".into(),

@@ -18,78 +18,9 @@ pub mod value;
 pub use command::{Command, Operation, Plan, Template};
 pub use value::{Channels, DashboardTag};
 
-/// Descriptors compiled into the binary. Extra ones can be loaded from a directory.
-const BUILTIN: &[(&str, &str)] = &[
-    (
-        "generic/scpi.toml",
-        include_str!("../../../drivers/generic/scpi.toml"),
-    ),
-    (
-        "keysight/truevolt.toml",
-        include_str!("../../../drivers/keysight/truevolt.toml"),
-    ),
-    (
-        "rigol/ds1000z.toml",
-        include_str!("../../../drivers/rigol/ds1000z.toml"),
-    ),
-    (
-        "nanovna/nanovna.toml",
-        include_str!("../../../drivers/nanovna/nanovna.toml"),
-    ),
-    (
-        "riden/rd6006.toml",
-        include_str!("../../../drivers/riden/rd6006.toml"),
-    ),
-    (
-        "riden/rd6012-18-24.toml",
-        include_str!("../../../drivers/riden/rd6012-18-24.toml"),
-    ),
-    (
-        "rigol/dg1000z.toml",
-        include_str!("../../../drivers/rigol/dg1000z.toml"),
-    ),
-    (
-        "rigol/dp800.toml",
-        include_str!("../../../drivers/rigol/dp800.toml"),
-    ),
-    ("sim/dmm.toml", include_str!("../../../drivers/sim/dmm.toml")),
-    ("sim/psu.toml", include_str!("../../../drivers/sim/psu.toml")),
-    ("sim/scope.toml", include_str!("../../../drivers/sim/scope.toml")),
-    ("sim/vna.toml", include_str!("../../../drivers/sim/vna.toml")),
-    ("sim/vna2.toml", include_str!("../../../drivers/sim/vna2.toml")),
-    (
-        "nanovna/v2.toml",
-        include_str!("../../../drivers/nanovna/v2.toml"),
-    ),
-    (
-        "sim/ubertooth.toml",
-        include_str!("../../../drivers/sim/ubertooth.toml"),
-    ),
-    (
-        "greatscott/ubertooth_one.toml",
-        include_str!("../../../drivers/greatscott/ubertooth_one.toml"),
-    ),
-    (
-        "buspirate/5.toml",
-        include_str!("../../../drivers/buspirate/5.toml"),
-    ),
-    (
-        "fnirsi/dps150.toml",
-        include_str!("../../../drivers/fnirsi/dps150.toml"),
-    ),
-    (
-        "fnirsi/fnb58.toml",
-        include_str!("../../../drivers/fnirsi/fnb58.toml"),
-    ),
-    (
-        "saleae/logic.toml",
-        include_str!("../../../drivers/saleae/logic.toml"),
-    ),
-    (
-        "saleae/mso.toml",
-        include_str!("../../../drivers/saleae/mso.toml"),
-    ),
-];
+// `BUILTIN`: the descriptors compiled into the binary, every `*.toml` below
+// `drivers/`, found by the build script. More can be loaded from a directory.
+include!(concat!(env!("OUT_DIR"), "/library.rs"));
 
 /// How much a driver can be trusted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,24 +47,14 @@ pub enum Coverage {
 
 /// The language the instrument speaks. It decides how templates are read:
 /// SCPI text, the Modbus register dialect (`REG? 10 x100`), or shell commands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(into = "String")]
 pub enum Protocol {
     Scpi,
     Modbus,
     Shell,
-    /// The binary register protocol of the NanoVNA V2 family, through its text façade.
-    NanovnaV2,
-    /// The USB vendor requests of the Ubertooth, through its receive-only text façade.
-    Ubertooth,
-    /// Bus Pirate 5 BPIO2 status queries, through a read-only text façade.
-    Bpio2,
-    /// The FNIRSI DPS-150 binary protocol, through its text façade.
-    Dps150,
-    /// The HID reports of the FNIRSI FNB58 USB tester, through its read-only text façade.
-    Fnb58,
-    /// Saleae logic analyzers through Logic 2's automation server, as a text façade.
-    Saleae,
+    /// The text façade of a device's adapter in `hwmcp-devices`, by its protocol name.
+    Device(&'static str),
 }
 
 impl Protocol {
@@ -143,13 +64,43 @@ impl Protocol {
             Self::Scpi => "scpi",
             Self::Modbus => "modbus",
             Self::Shell => "shell",
-            Self::NanovnaV2 => "nanovna_v2",
-            Self::Ubertooth => "ubertooth",
-            Self::Bpio2 => "bpio2",
-            Self::Dps150 => "dps150",
-            Self::Fnb58 => "fnb58",
-            Self::Saleae => "saleae",
+            Self::Device(name) => name,
         }
+    }
+}
+
+impl TryFrom<String> for Protocol {
+    type Error = String;
+
+    fn try_from(name: String) -> std::result::Result<Self, String> {
+        let general = [Self::Scpi, Self::Modbus, Self::Shell];
+        if let Some(protocol) = general.into_iter().find(|p| p.name() == name) {
+            return Ok(protocol);
+        }
+        if let Some(adapter) = hwmcp_devices::speaking(&name) {
+            return Ok(Self::Device(adapter.protocol()));
+        }
+        let known: Vec<_> = general
+            .iter()
+            .map(|p| p.name())
+            .chain(hwmcp_devices::ADAPTERS.iter().map(|a| a.protocol()))
+            .collect();
+        Err(format!(
+            "unknown protocol {name:?}, expected one of {}",
+            known.join(", ")
+        ))
+    }
+}
+
+impl<'de> Deserialize<'de> for Protocol {
+    fn deserialize<D: serde::Deserializer<'de>>(source: D) -> std::result::Result<Self, D::Error> {
+        Self::try_from(String::deserialize(source)?).map_err(serde::de::Error::custom)
+    }
+}
+
+impl From<Protocol> for String {
+    fn from(protocol: Protocol) -> Self {
+        protocol.name().into()
     }
 }
 
@@ -809,17 +760,7 @@ impl Driver {
             (Some(_), Protocol::Scpi) => {
                 return Err(err("[identify] is for non-SCPI drivers; SCPI uses *IDN?".into()))
             }
-            (
-                None,
-                Protocol::Modbus
-                | Protocol::Shell
-                | Protocol::NanovnaV2
-                | Protocol::Ubertooth
-                | Protocol::Bpio2
-                | Protocol::Dps150
-                | Protocol::Fnb58
-                | Protocol::Saleae,
-            ) => {
+            (None, Protocol::Modbus | Protocol::Shell | Protocol::Device(_)) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
                 ))

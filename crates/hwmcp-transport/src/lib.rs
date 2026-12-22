@@ -102,74 +102,63 @@ pub enum Address {
     ModbusTcp { host: String, port: u16, unit: u8 },
     /// An instrument with a text shell on a serial port: `shell:///dev/ttyACM0?baud=115200`.
     Shell { path: String, baud: u32 },
-    /// Explicit Bus Pirate 5 binary USB endpoint.
-    Bpio2 { path: String },
-    /// FNIRSI DPS-150 power supply on its USB serial port: `dps150://COM12`.
-    Dps150 { path: String },
-    /// A NanoVNA V2 or LiteVNA (binary protocol) on a serial port: `nanovna2:///dev/ttyACM0`.
-    NanovnaV2 { path: String, baud: u32 },
-    /// A FNIRSI FNB58 USB tester on its HID interface: `fnb58://` for the only one
-    /// plugged in, or `fnb58://<usb-serial>` to pick one of several.
-    Fnb58 { serial: Option<String> },
-    /// An Ubertooth One on USB: `ubertooth://` for the only one plugged in, or
-    /// `ubertooth://<usb-serial>` to pick one of several.
-    Ubertooth { serial: Option<String> },
-    /// A Saleae logic analyzer, through the automation server of Saleae's Logic 2 software
-    /// on this computer: `saleae://` for the only one connected, or `saleae://<device-id>`.
-    /// `?port=` when the server does not listen on its usual port.
-    Saleae { id: Option<String>, port: u16 },
+    /// A device with an adapter of its own in `hwmcp-devices`: `dps150://COM12`.
+    Device(DeviceAddress),
     /// A bridge program the operator configured: `plugin://name`.
     Plugin { name: String },
     /// Built-in simulated instrument: `sim://dmm`.
     Sim { model: String },
 }
 
-/// Where Logic 2 serves its automation API.
-pub const SALEAE_PORT: u16 = 10430;
+/// The address of a device with an adapter of its own, as that adapter read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceAddress {
+    pub scheme: &'static str,
+    /// What follows `scheme://`, in its one canonical spelling.
+    pub rest: String,
+    pub place: DevicePlace,
+}
+
+/// What the address of a device opens, for the rules on what may be reached
+/// and on one controller per instrument.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DevicePlace {
+    /// Something on this computer that needs nobody's word, such as a USB device known by its ids.
+    Local,
+    /// A serial port, by its path or name.
+    Serial(String),
+    /// A network host. The operator must have allowed it.
+    Host(String),
+}
+
+/// The schemes [`Address::parse_built_in`] knows.
+pub const SCHEMES: &[&str] = &[
+    "tcp",
+    "hislip",
+    "vxi11",
+    "usbtmc",
+    "serial",
+    "modbus",
+    "modbus-tcp",
+    "shell",
+    "plugin",
+    "sim",
+];
 /// Default Modbus TCP port.
 pub const DEFAULT_MODBUS_PORT: u16 = 502;
 /// Default serial line speed for Modbus RTU and shell instruments, which are mostly USB serial devices.
 pub const DEFAULT_USB_BAUD: u32 = 115_200;
 
 impl Address {
-    pub fn parse(s: &str) -> Result<Self> {
+    /// Read an address of a kind that is not one device's own. Everything outside
+    /// this crate reads addresses with `hwmcp_devices::parse_address`, which knows all.
+    pub fn parse_built_in(s: &str) -> Result<Self> {
         let bad = |why: &str| Error::InvalidAddress(format!("{s:?}: {why}"));
         let (scheme, rest) = s
             .trim()
             .split_once("://")
             .ok_or_else(|| bad("expected scheme://, for example tcp://192.168.1.50:5025 or sim://dmm"))?;
         let rest = rest.trim_end_matches('/');
-        if scheme == "ubertooth" || scheme == "fnb58" {
-            if !rest.chars().all(|c| c.is_ascii_alphanumeric()) {
-                return Err(bad("a USB serial number may only contain letters and digits"));
-            }
-            let serial = (!rest.is_empty()).then(|| rest.to_string());
-            return Ok(if scheme == "fnb58" {
-                Self::Fnb58 { serial }
-            } else {
-                Self::Ubertooth { serial }
-            });
-        }
-        if scheme == "saleae" {
-            let (id, query) = rest.split_once('?').unwrap_or((rest, ""));
-            let id = id.trim_end_matches('/');
-            if !id.chars().all(|c| c.is_ascii_alphanumeric()) {
-                return Err(bad("a Saleae device id may only contain letters and digits"));
-            }
-            let port = match query.split_once('=') {
-                None if query.is_empty() => SALEAE_PORT,
-                Some(("port", port)) => port
-                    .parse()
-                    .ok()
-                    .filter(|p| *p != 0)
-                    .ok_or_else(|| bad("invalid port"))?,
-                _ => return Err(bad(&format!("unknown option {query:?}"))),
-            };
-            return Ok(Self::Saleae {
-                id: (!id.is_empty()).then(|| id.to_string()),
-                port,
-            });
-        }
         if rest.is_empty() {
             return Err(bad("missing host or model"));
         }
@@ -268,19 +257,6 @@ impl Address {
                 let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
                 Ok(Self::Shell { path, baud })
             }
-            "bpio2" => Ok(Self::Bpio2 {
-                path: device_path(rest).map_err(|_| {
-                    bad("expected an explicit binary endpoint such as COM7 or /dev/ttyACM1")
-                })?,
-            }),
-            "dps150" => Ok(Self::Dps150 {
-                path: device_path(rest)
-                    .map_err(|_| bad("expected a serial port such as COM12 or /dev/ttyACM0"))?,
-            }),
-            "nanovna2" => {
-                let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
-                Ok(Self::NanovnaV2 { path, baud })
-            }
             "modbus" => {
                 let (path, baud, unit) = with_options(DEFAULT_USB_BAUD, true)?;
                 Ok(Self::Modbus { path, baud, unit })
@@ -304,9 +280,7 @@ impl Address {
             "sim" => Ok(Self::Sim {
                 model: rest.to_ascii_lowercase(),
             }),
-            other => Err(bad(&format!(
-                "unsupported scheme {other:?} (supported: tcp, hislip, vxi11, usbtmc, serial, modbus, modbus-tcp, shell, saleae, plugin, sim)"
-            ))),
+            other => Err(bad(&format!("unsupported scheme {other:?}"))),
         }
     }
 }
@@ -344,21 +318,10 @@ impl std::fmt::Display for Address {
             }
             Self::Serial { path, baud } => write!(f, "serial://{path}?baud={baud}"),
             Self::Shell { path, baud } => write!(f, "shell://{path}?baud={baud}"),
-            Self::Bpio2 { path } => write!(f, "bpio2://{path}"),
-            Self::Dps150 { path } => write!(f, "dps150://{path}"),
-            Self::NanovnaV2 { path, baud } => write!(f, "nanovna2://{path}?baud={baud}"),
+            Self::Device(device) => write!(f, "{}://{}", device.scheme, device.rest),
             Self::Modbus { path, baud, unit } => write!(f, "modbus://{path}?baud={baud}&unit={unit}"),
             Self::ModbusTcp { host, port, unit } => {
                 write!(f, "modbus-tcp://{}:{port}?unit={unit}", bracket(host))
-            }
-            Self::Ubertooth { serial } => write!(f, "ubertooth://{}", serial.as_deref().unwrap_or("")),
-            Self::Fnb58 { serial } => write!(f, "fnb58://{}", serial.as_deref().unwrap_or("")),
-            Self::Saleae { id, port } => {
-                write!(f, "saleae://{}", id.as_deref().unwrap_or(""))?;
-                match *port {
-                    SALEAE_PORT => Ok(()),
-                    port => write!(f, "?port={port}"),
-                }
             }
             Self::Plugin { name } => write!(f, "plugin://{name}"),
             Self::Sim { model } => write!(f, "sim://{model}"),
@@ -369,7 +332,7 @@ impl std::fmt::Display for Address {
 /// A serial port as an address may name it: a device node under `/dev` or a
 /// Windows COM port. Anything else (a regular file, a path that climbs out of
 /// `/dev`) is refused before it is opened.
-fn device_path(path: &str) -> std::result::Result<String, &'static str> {
+pub fn device_path(path: &str) -> std::result::Result<String, &'static str> {
     const WHY: &str = "a serial port is a device such as /dev/ttyACM0 or COM7";
     if let Some(below) = path.strip_prefix("/dev/") {
         let plain = below
@@ -392,6 +355,22 @@ fn device_path(path: &str) -> std::result::Result<String, &'static str> {
     }
 }
 
+/// `path?baud=115200`: a serial port and its speed, for a device's own address.
+pub fn serial_with_baud(rest: &str, default_baud: u32) -> std::result::Result<(String, u32), String> {
+    let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let mut baud = default_baud;
+    for pair in query.split('&').filter(|p| !p.is_empty()) {
+        baud = match pair.split_once('=') {
+            Some(("baud", value)) => value.parse().map_err(|_| "invalid baud rate")?,
+            _ => return Err(format!("unknown option {pair:?}")),
+        };
+    }
+    if path.is_empty() {
+        return Err("missing port".into());
+    }
+    Ok((device_path(path)?, baud))
+}
+
 impl Address {
     /// The host a network address names.
     pub fn host(&self) -> Option<&str> {
@@ -400,8 +379,10 @@ impl Address {
             | Self::Hislip { host, .. }
             | Self::Vxi11 { host, .. }
             | Self::ModbusTcp { host, .. } => Some(host),
-            // The usual port is Logic 2's; any other could be anything that runs here.
-            Self::Saleae { port, .. } if *port != SALEAE_PORT => Some("127.0.0.1"),
+            Self::Device(DeviceAddress {
+                place: DevicePlace::Host(host),
+                ..
+            }) => Some(host),
             _ => None,
         }
     }
@@ -412,9 +393,10 @@ impl Address {
             Self::Serial { path, .. }
             | Self::Modbus { path, .. }
             | Self::Shell { path, .. }
-            | Self::NanovnaV2 { path, .. }
-            | Self::Bpio2 { path }
-            | Self::Dps150 { path } => Some(path),
+            | Self::Device(DeviceAddress {
+                place: DevicePlace::Serial(path),
+                ..
+            }) => Some(path),
             _ => None,
         }
     }
@@ -435,39 +417,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dps150_addresses() {
-        for path in ["COM12", "/dev/ttyACM0"] {
-            let url = format!("dps150://{path}");
-            assert_eq!(Address::parse(&url).unwrap().to_string(), url);
-            assert_eq!(Address::parse(&url).unwrap().port_path(), Some(path));
-        }
-        for bad in ["", "COM0", "COM3?baud=9600", "host:1"] {
-            assert!(Address::parse(&format!("dps150://{bad}")).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn bpio_addresses() {
-        for path in ["COM12", "/dev/ttyACM1", "/dev/cu.usbmodem123"] {
-            let url = format!("bpio2://{path}");
-            assert_eq!(Address::parse(&url).unwrap().to_string(), url);
-        }
-        for bad in [
-            "",
-            "COM0",
-            "COM1?baud=0",
-            "host:123",
-            "/dev/../etc",
-            "/dev/",
-            "COM2#x",
-        ] {
-            assert!(Address::parse(&format!("bpio2://{bad}")).is_err());
-        }
-    }
-
-    #[test]
     fn parses_addresses() {
-        let parse = |s| Address::parse(s).unwrap();
+        let parse = |s| Address::parse_built_in(s).unwrap();
         assert_eq!(
             parse("tcp://192.168.1.50:5555"),
             Address::Tcp {
@@ -548,7 +499,7 @@ mod tests {
 
     #[test]
     fn non_scpi_addresses_have_usb_serial_defaults() {
-        let parse = |s| Address::parse(s).unwrap();
+        let parse = |s| Address::parse_built_in(s).unwrap();
         assert_eq!(
             parse("modbus:///dev/ttyUSB0"),
             Address::Modbus {
@@ -564,51 +515,6 @@ mod tests {
                 port: 502,
                 unit: 7
             }
-        );
-        assert_eq!(parse("ubertooth://"), Address::Ubertooth { serial: None });
-        assert_eq!(parse("ubertooth://").to_string(), "ubertooth://");
-        assert_eq!(
-            parse("ubertooth://0A1b"),
-            Address::Ubertooth {
-                serial: Some("0A1b".into())
-            }
-        );
-        assert_eq!(parse("ubertooth://0A1b").to_string(), "ubertooth://0A1b");
-        assert!(Address::parse("ubertooth://a/b").is_err());
-        assert_eq!(parse("fnb58://"), Address::Fnb58 { serial: None });
-        assert_eq!(parse("fnb58://0C9D66AD3C64").to_string(), "fnb58://0C9D66AD3C64");
-        for (text, id, port) in [
-            ("saleae://", None, SALEAE_PORT),
-            ("saleae://F4241", Some("F4241"), SALEAE_PORT),
-            ("saleae://F4241?port=10500", Some("F4241"), 10500),
-            ("saleae://?port=10500", None, 10500),
-        ] {
-            let address = parse(text);
-            let id = id.map(String::from);
-            assert_eq!(address, Address::Saleae { id, port });
-            assert_eq!(address.to_string(), text);
-            // Another port than Logic 2's needs the operator's word.
-            assert_eq!(address.host().is_some(), port != SALEAE_PORT, "{text}");
-        }
-        for bad in [
-            "saleae://a-b",
-            "saleae://x?port=0",
-            "saleae://x?host=1.2.3.4",
-            "saleae://10.0.0.5",
-        ] {
-            assert!(Address::parse(bad).is_err(), "{bad}");
-        }
-        assert!(Address::parse("fnb58://COM13").is_ok() && Address::parse("fnb58://a&b").is_err());
-        assert_eq!(
-            parse("nanovna2:///dev/ttyACM0"),
-            Address::NanovnaV2 {
-                path: "/dev/ttyACM0".into(),
-                baud: 115_200
-            }
-        );
-        assert_eq!(
-            parse("nanovna2:///dev/ttyACM0").to_string(),
-            "nanovna2:///dev/ttyACM0?baud=115200"
         );
         assert_eq!(
             parse("shell://COM7"),
@@ -648,7 +554,6 @@ mod tests {
             "serial:///dev//ttyUSB0",
             "serial:///dev/",
             "shell:///tmp/pipe",
-            "nanovna2://./ttyACM0",
             "modbus:///home/user/file?unit=1",
             "serial://COM0",
             "serial://COM1x",
@@ -663,7 +568,30 @@ mod tests {
             "plugin://../bin/sh",
             "plugin://my plugin",
         ] {
-            assert!(Address::parse(bad).is_err(), "{bad} should be rejected");
+            assert!(Address::parse_built_in(bad).is_err(), "{bad} should be rejected");
+        }
+    }
+
+    #[test]
+    fn every_scheme_listed_is_understood_and_no_other() {
+        for scheme in SCHEMES {
+            let refused = Address::parse_built_in(&format!("{scheme}://?"));
+            assert!(
+                !matches!(&refused, Err(e) if e.to_string().contains("unsupported scheme")),
+                "{scheme}"
+            );
+        }
+        let other = Address::parse_built_in("usb://x").unwrap_err();
+        assert!(other.to_string().contains("unsupported scheme"), "{other}");
+    }
+
+    #[test]
+    fn a_port_of_a_device_takes_only_a_baud_rate() {
+        let port = |rest| serial_with_baud(rest, 115_200);
+        assert_eq!(port("COM3").unwrap(), ("COM3".into(), 115_200));
+        assert_eq!(port("com3?baud=9600").unwrap(), ("COM3".into(), 9600));
+        for bad in ["", "?baud=9600", "COM3?baud=x", "COM3?unit=2", "/etc/passwd"] {
+            assert!(port(bad).is_err(), "{bad}");
         }
     }
 
@@ -686,7 +614,7 @@ mod tests {
             "modbus-tcp://10.0.0.9:502?unit=3",
             "plugin://bench-load",
         ] {
-            assert_eq!(Address::parse(s).unwrap().to_string(), s);
+            assert_eq!(Address::parse_built_in(s).unwrap().to_string(), s);
         }
     }
 }

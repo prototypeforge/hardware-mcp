@@ -10,7 +10,7 @@
 use hwmcp_transport::BoxStream;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 
-use crate::vna::filter;
+use hwmcp_sim::vna::filter;
 
 /// What register 0xF0 reports. Real devices report 2; this is "S" for simulator.
 pub const VARIANT: u8 = 0x53;

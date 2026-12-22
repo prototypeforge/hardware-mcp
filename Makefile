@@ -20,4 +20,4 @@ package:
 	scripts/package.sh
 
 fmt:
-	cargo fmt --all
+	scripts/fmt.sh

@@ -15,9 +15,9 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use super::facade as wire;
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
-use hwmcp_protocol::ubertooth as wire;
 use hwmcp_transport::VendorUsb;
 
 /// What the board id request reports. Real devices report 0 to 2; this is "S" for simulator.

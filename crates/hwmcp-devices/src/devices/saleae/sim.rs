@@ -9,12 +9,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-use bytes::Bytes;
-use hwmcp_protocol::saleae::grpc::{frame, unframe};
-use hwmcp_protocol::saleae::proto::{
+use super::grpc::{frame, unframe};
+use super::proto::{
     self, capture_mode::Mode, device_configuration::Device as Configuration, export_channels::Channels,
     mso_channel::Channel, mso_trigger::Trigger, setting, DeviceType,
 };
+use bytes::Bytes;
 use hwmcp_transport::BoxStream;
 use prost::Message;
 
@@ -449,8 +449,8 @@ pub fn connect(model: &str) -> Option<BoxStream> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::facade::Facade;
     use super::*;
-    use hwmcp_protocol::saleae::Facade;
     use hwmcp_transport::Transport;
     use std::time::Duration;
 

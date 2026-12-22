@@ -7,8 +7,8 @@
 use std::path::{Path, PathBuf};
 
 use hwmcp_core::DeviceClass;
+use hwmcp_devices::parse_address;
 use hwmcp_session::DeviceInfo;
-use hwmcp_transport::Address;
 use serde::{Deserialize, Serialize};
 
 /// One remembered instrument.
@@ -81,7 +81,7 @@ fn read(path: &Path) -> Result<Vec<Entry>, String> {
     for entry in file.device {
         let problem = |e: String| format!("{}: {e}", path.display());
         validate_name(&entry.name).map_err(problem)?;
-        Address::parse(&entry.address).map_err(|e| problem(format!("device {:?}: {e}", entry.name)))?;
+        parse_address(&entry.address).map_err(|e| problem(format!("device {:?}: {e}", entry.name)))?;
         if entries.iter().any(|e| e.name.eq_ignore_ascii_case(&entry.name)) {
             return Err(problem(format!("device {:?} is defined twice", entry.name)));
         }
@@ -93,12 +93,12 @@ fn read(path: &Path) -> Result<Vec<Entry>, String> {
 /// An address in the one spelling it is stored in: `TCP://Scope.lab:5025/` and
 /// `tcp://Scope.lab` are one address.
 fn canonical(address: &str) -> String {
-    Address::parse(address).map_or_else(|_| address.trim().to_string(), |a| a.to_string())
+    parse_address(address).map_or_else(|_| address.trim().to_string(), |a| a.to_string())
 }
 
 /// Whether two addresses are the same when spelled out; host names ignore case.
 pub fn same_address(a: &str, b: &str) -> bool {
-    let key = |address: &str| match Address::parse(address) {
+    let key = |address: &str| match parse_address(address) {
         Ok(parsed) if parsed.host().is_some() => parsed.to_string().to_ascii_lowercase(),
         Ok(parsed) => parsed.to_string(),
         Err(_) => address.trim().to_string(),
@@ -225,7 +225,7 @@ impl Bench {
     /// address again under a new name renames it.
     pub fn put(&mut self, mut entry: Entry) -> Result<(), String> {
         validate_name(&entry.name)?;
-        Address::parse(&entry.address).map_err(|e| e.to_string())?;
+        parse_address(&entry.address).map_err(|e| e.to_string())?;
         entry.address = canonical(&entry.address);
         self.change(|entries| {
             entries.retain(|e| {

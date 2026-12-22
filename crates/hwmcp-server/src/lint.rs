@@ -75,27 +75,9 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
                 Ok(None) => Some("is not in the register dialect (REG, REG?, IREG?)".to_string()),
                 Err(why) => Some(why),
             },
-            Protocol::Bpio2 => (!hwmcp_protocol::bpio::allowed(&message))
-                .then(|| "is not in the Bus Pirate 5 facade dialect".to_string()),
-            Protocol::Dps150 => (!hwmcp_protocol::dps150::allowed(&message))
-                .then(|| "is not in the DPS-150 facade dialect".to_string()),
-            Protocol::Fnb58 => (!hwmcp_protocol::fnb58::allowed(&message))
-                .then(|| "is not in the FNB58 facade dialect".to_string()),
-            Protocol::Saleae => (!hwmcp_protocol::saleae::allowed(&message))
-                .then(|| "is not in the Saleae facade dialect".to_string()),
-            Protocol::NanovnaV2 => match hwmcp_protocol::nanovna2::Command::parse(&message) {
-                Ok(Some(_)) => None,
-                Ok(None) => {
-                    Some("is not in the NanoVNA V2 dialect (MODEL?, FW?, REG, REG?, SWEEP?)".to_string())
-                }
-                Err(why) => Some(why),
-            },
-            Protocol::Ubertooth => match hwmcp_protocol::ubertooth::Command::parse(&message) {
-                Ok(Some(_)) => None,
-                Ok(None) => Some(
-                    "is not in the Ubertooth adapter's dialect (see hwmcp_protocol::ubertooth)".to_string(),
-                ),
-                Err(why) => Some(why),
+            Protocol::Device(name) => match hwmcp_devices::speaking(name) {
+                Some(adapter) => adapter.check(&message).err(),
+                None => Some(format!("has no adapter for {name:?}")),
             },
             // A second line would be a second command the driver never declared.
             Protocol::Scpi | Protocol::Shell => message
@@ -460,6 +442,17 @@ mod tests {
             .filter(|f| f.severity == severity)
             .map(|f| f.message.as_str())
             .collect()
+    }
+
+    #[test]
+    fn a_message_a_device_does_not_understand_is_an_error() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../drivers/fnirsi/dps150.toml");
+        let source = std::fs::read_to_string(path).unwrap();
+        assert!(source.contains("\"OUTP?\""));
+        let driver = Driver::from_toml(&source.replace("\"OUTP?\"", "\"BOGUS?\""), path).unwrap();
+        let findings = lint_driver(&driver);
+        let errors = messages(&findings, Severity::Error);
+        assert!(errors.iter().any(|e| e.contains("dialect")), "{errors:?}");
     }
 
     #[test]

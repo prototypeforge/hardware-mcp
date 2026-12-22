@@ -269,23 +269,31 @@ impl Server {
     }
 }
 
+/// What `connect` accepts, with what each device's adapter says about its own address.
+fn address_help() -> String {
+    let devices: Vec<_> = hwmcp_devices::ADAPTERS.iter().map(|a| a.address_help()).collect();
+    let models: Vec<_> = hwmcp_devices::models()
+        .iter()
+        .map(|m| format!("`sim://{m}`"))
+        .collect();
+    format!(
+        "Device address. `tcp://host[:port]` for SCPI over a LAN socket (port defaults to 5025; \
+         Rigol uses 5555). `hislip://host` and `vxi11://host` for the LXI protocols. \
+         `usbtmc://vid:pid[/serial]` for USB instruments, ids in hex, e.g. `usbtmc://1ab1:04ce`. \
+         `serial:///dev/ttyUSB0?baud=115200` for serial ports. \
+         `modbus:///dev/ttyUSB0?baud=115200&unit=1` and `modbus-tcp://host?unit=1` for Modbus \
+         devices such as bench power supplies. `shell:///dev/ttyACM0` for devices with a text \
+         shell, such as a classic NanoVNA. {} \
+         `plugin://name` for a bridge program the operator configured. \
+         Built-in simulated instruments: {}.",
+        devices.join(" "),
+        models.join(", ")
+    )
+}
+
 #[derive(Deserialize, JsonSchema)]
 struct ConnectArgs {
-    /// Device address. `tcp://host[:port]` for SCPI over a LAN socket (port defaults to 5025;
-    /// Rigol uses 5555). `hislip://host` and `vxi11://host` for the LXI protocols.
-    /// `usbtmc://vid:pid[/serial]` for USB instruments, ids in hex, e.g.
-    /// `usbtmc://1ab1:04ce`. `serial:///dev/ttyUSB0?baud=115200` for serial ports.
-    /// `modbus:///dev/ttyUSB0?baud=115200&unit=1` and `modbus-tcp://host?unit=1` for Modbus
-    /// devices such as bench power supplies. `shell:///dev/ttyACM0` for devices with a text
-    /// shell, such as a classic NanoVNA. `nanovna2:///dev/ttyACM0` for a NanoVNA V2 or LiteVNA.
-    /// `ubertooth://` for an Ubertooth One on USB (`ubertooth://<usb-serial>` to pick one of several).
-    /// Bus Pirate 5: `bpio2://COM7` or `bpio2:///dev/ttyACM1` on its binary port.
-    /// `saleae://` for a Saleae logic analyzer, through its Logic 2 software running on this computer
-    /// (`saleae://<device-id>` to pick one of several).
-    /// `plugin://name` for a bridge program the operator configured.
-    /// `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2`, `sim://ubertooth`, `sim://bp5`, `sim://dps150`, `sim://fnb58`,
-    /// `sim://logic8`, `sim://logicpro8`, `sim://logicpro16` or `sim://logicmso`
-    /// for the built-in simulated instruments.
+    #[schemars(extend("description" = address_help()))]
     address: String,
     /// Optional short name for the device, e.g. "bench-dmm". Defaults to one derived from the model.
     alias: Option<String>,

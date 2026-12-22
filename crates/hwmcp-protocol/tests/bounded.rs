@@ -4,7 +4,6 @@ use std::time::Duration;
 
 use hwmcp_core::Error;
 use hwmcp_protocol::modbus::{Framing, ModbusClient};
-use hwmcp_protocol::nanovna2::V2Facade;
 use tokio::io::AsyncWriteExt;
 
 /// The far end of a line that sends a few bytes every 5 ms, whatever it is asked.
@@ -31,17 +30,4 @@ async fn modbus_gives_up_on_a_line_that_is_never_quiet() {
         matches!(&second, Err(Error::Protocol(why)) if why.contains("not quiet")),
         "{second:?}"
     );
-}
-
-#[tokio::test]
-async fn nanovna_v2_connect_gives_up_on_a_device_that_never_stops_sending() {
-    let connect = V2Facade::connect(Box::new(chatty_line()), Duration::from_millis(200));
-    let outcome = tokio::time::timeout(Duration::from_secs(3), connect)
-        .await
-        .expect("the connect ends instead of draining for ever");
-    match outcome {
-        Err(Error::Protocol(why)) => assert!(why.contains("keeps sending"), "{why}"),
-        Err(other) => panic!("expected a protocol error, got {other}"),
-        Ok(_) => panic!("noise is not a NanoVNA"),
-    }
 }

@@ -164,11 +164,11 @@ fn driver_lint_passes_the_library_and_fails_a_bad_descriptor() {
     // The descriptor files in the repository, checked from disk.
     let files = run(&["driver", "lint", "--strict", &repository("drivers")]);
     assert!(files.status.success(), "{}", text(&files.stdout));
-    assert!(
-        text(&files.stdout).contains("21 descriptor(s) checked"),
-        "{}",
-        text(&files.stdout)
-    );
+    // As many as are compiled in.
+    let summary = |out: &str| out.lines().last().unwrap_or_default().to_string();
+    let counted = summary(&text(&files.stdout));
+    assert!(counted.contains("descriptor(s) checked"), "{counted}");
+    assert_eq!(counted, summary(&stdout));
 
     let dir = scratch("lint");
     let good = std::fs::read_to_string(repository("drivers/sim/psu.toml")).unwrap();

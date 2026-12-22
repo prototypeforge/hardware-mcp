@@ -8,14 +8,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-bpio2.workspace = true
-flatbuffers.workspace = true
-cobs.workspace = true
-bytes.workspace = true
-h2.workspace = true
-http.workspace = true
-prost.workspace = true
-serde_json.workspace = true
 hwmcp-core.workspace = true
 hwmcp-transport.workspace = true
 async-trait.workspace = true

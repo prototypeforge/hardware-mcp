@@ -7,24 +7,20 @@
 //! printed on the devices. On a Logic MSO, digital channel `4 * port + n` is
 //! input `n` of the probe on instrument port `port`.
 
-pub mod export;
-pub mod grpc;
-pub mod proto;
-
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
+use super::export::{self, Data};
+use super::grpc::Grpc;
+use super::proto::{
+    self, capture_mode, device_configuration, export_channels, mso_channel, mso_instrument, mso_trigger,
+    setting, DeviceType,
+};
 use async_trait::async_trait;
-use export::Data;
-use grpc::Grpc;
 use hwmcp_core::{Error, Result};
 use hwmcp_transport::{BoxStream, Transport};
-use proto::{
-    capture_mode, device_configuration, export_channels, mso_channel, mso_instrument, mso_trigger, setting,
-    DeviceType,
-};
 use serde_json::{json, Value};
 
 /// The longest capture made in one command, and the longest wait for a trigger.
@@ -1520,7 +1516,8 @@ impl Transport for Facade {
     async fn write_message(&mut self, message: &[u8]) -> Result<()> {
         let text = std::str::from_utf8(message).unwrap_or_default().trim();
         // Refusals are returned at once and in full, so the queue is always empty.
-        if !text.contains(char::is_whitespace) && crate::scpi::header_matches("SYSTem:ERRor?", text) {
+        if !text.contains(char::is_whitespace) && hwmcp_protocol::scpi::header_matches("SYSTem:ERRor?", text)
+        {
             self.responses.push_back("0,\"No error\"".into());
             return Ok(());
         }

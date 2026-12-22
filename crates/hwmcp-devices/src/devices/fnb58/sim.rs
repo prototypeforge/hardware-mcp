@@ -4,7 +4,7 @@
 //! keep sending.
 use std::time::Duration;
 
-use hwmcp_protocol::fnb58::{readings, report, Sample, INFO, INIT, PER_REPORT, REFRESH, REPORT, START};
+use super::facade::{readings, report, Sample, INFO, INIT, PER_REPORT, REFRESH, REPORT, START};
 use hwmcp_transport::BoxStream;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::Instant;
