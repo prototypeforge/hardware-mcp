@@ -539,6 +539,18 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::Rtlsdr { serial } => {
+                let id = hwmcp_protocol::rtlsdr::usb_id(serial.clone());
+                let usb = hwmcp_transport::usb::open_vendor(&id, "RTL-SDR stick").await?;
+                let (transport, found) = self.open_rtlsdr(Box::new(usb)).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "rtlsdr" => {
+                let (transport, found) = self.open_rtlsdr(hwmcp_sim::rtlsdr::connect()).await?;
+                known = Some(found);
+                transport
+            }
             Address::Ft4232h { channel, serial } => {
                 let (channel, serial) = (*channel, serial.clone());
                 let port = tokio::task::spawn_blocking(move || {
@@ -701,6 +713,20 @@ impl SessionManager {
             }
         }
         Err(Error::Driver("no matching DPS-150 descriptor".into()))
+    }
+
+    async fn open_rtlsdr(
+        &self,
+        usb: Box<dyn VendorUsb>,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::rtlsdr::Facade::connect(usb).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Rtlsdr) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver("no matching RTL-SDR descriptor".into()))
     }
 
     async fn open_ft4232h(
@@ -866,7 +892,12 @@ impl SessionManager {
         // Their façades have no raw form a policy could classify.
         if matches!(
             driver.protocol,
-            Protocol::Bpio2 | Protocol::Dps150 | Protocol::Fnb58 | Protocol::Weact | Protocol::Ft4232h
+            Protocol::Bpio2
+                | Protocol::Dps150
+                | Protocol::Fnb58
+                | Protocol::Weact
+                | Protocol::Ft4232h
+                | Protocol::Rtlsdr
         ) {
             policy.raw = RawPolicy::Deny;
         }
@@ -994,8 +1025,8 @@ impl SessionManager {
                         info.alias
                     )))
                 })
-        } else if driver.protocol == Protocol::Dps150 {
-            // Close its session, which hands the front panel back; the output stays as it is.
+        } else if matches!(driver.protocol, Protocol::Dps150 | Protocol::Rtlsdr) {
+            // A DPS-150 gets its front panel back, with its output as it is; an RTL-SDR stick is switched off.
             let (reply, done) = oneshot::channel();
             if requests.send(Request::ShutDown { reply }).await.is_ok() {
                 let _ = tokio::time::timeout(CLOSE_GRACE, done).await;

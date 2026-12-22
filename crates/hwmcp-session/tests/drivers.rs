@@ -288,6 +288,8 @@ async fn simulators_implement_everything_their_drivers_declare() {
             assert_eq!(driver.id, "fnirsi.dps150");
         } else if *model == "fnb58" {
             assert_eq!(driver.id, "fnirsi.fnb58");
+        } else if *model == "rtlsdr" {
+            assert_eq!(driver.id, "realtek.rtlsdr_r820t");
         } else if *model == "ft4232h" {
             assert_eq!(driver.id, "ftdi.ft4232h");
         } else if *model == "weact" {

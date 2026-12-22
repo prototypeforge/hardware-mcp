@@ -127,6 +127,8 @@ const KNOWN_USB: &[(u16, u16, &str, &str)] = &[
     (0x1d50, 0x6002, "ubertooth", "Ubertooth One"),
     (0x1d50, 0x6000, "ubertooth", "Ubertooth Zero"),
     (0x2e3c, 0x5558, "fnb58", "FNIRSI FNB58 USB tester"),
+    (0x0bda, 0x2838, "rtlsdr", "RTL2832U receiver (RTL-SDR)"),
+    (0x0bda, 0x2832, "rtlsdr", "RTL2832U receiver (RTL-SDR)"),
 ];
 
 /// The address one USB device is reached at, and a description when its own is missing.
@@ -291,6 +293,8 @@ mod tests {
         let (address, note) = serial_address("COM13", "USB serial adapter 2e3c:5558");
         assert_eq!(address, "fnb58://");
         assert!(note.contains("HID"), "{note}");
+        let (address, _) = usb_address(0x0bda, 0x2838, false, Some("00000001")).unwrap();
+        assert_eq!(address, "rtlsdr://00000001");
         let (address, _) = usb_address(0x0403, 0x6011, false, None).unwrap();
         assert_eq!(address, "ft4232h://A");
         let (address, _) = usb_address(0x0403, 0x6011, false, Some("FT4ABC12")).unwrap();

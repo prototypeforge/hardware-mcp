@@ -197,13 +197,24 @@ impl crate::VendorUsb for NusbVendor {
     }
 
     async fn control_out(&mut self, request: u8, value: u16, index: u16, timeout: Duration) -> Result<()> {
+        self.control_write(request, value, index, &[], timeout).await
+    }
+
+    async fn control_write(
+        &mut self,
+        request: u8,
+        value: u16,
+        index: u16,
+        data: &[u8],
+        timeout: Duration,
+    ) -> Result<()> {
         let setup = ControlOut {
             control_type: ControlType::Vendor,
             recipient: Recipient::Device,
             request,
             value,
             index,
-            data: &[],
+            data,
         };
         self.interface
             .control_out(setup, timeout)

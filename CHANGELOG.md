@@ -15,6 +15,10 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **RTL-SDR receivers** (`realtek.rtlsdr_r820t`, `rtlsdr://`, `sim://rtlsdr`): DVB-T sticks with an
+  RTL2832U and an R820T or R820T2 tuner. Spectrum scans from 24 to 1766 MHz in steps of 10 kHz,
+  100 kHz or 1 MHz, signal level, frequency, gain, sample rate, crystal correction and short I/Q
+  captures. Levels are relative to full scale, not calibrated. Tested on the simulator only.
 - **FTDI FT4232H** (`ftdi.ft4232h`, `ft4232h://A` to `ft4232h://D`, `sim://ft4232h`): each channel
   as a device with I2C, SPI (modes 0 and 2), JTAG (chain scan, IR and DR shifts), UART and single
   pins, and a self-test through the chip's internal loopback. I2C reports lines that are not high,

@@ -7,6 +7,7 @@ pub mod fnb58;
 pub mod ft4232h;
 pub mod modbus;
 pub mod nanovna2;
+pub mod rtlsdr;
 pub mod scpi;
 pub mod shell;
 pub mod ubertooth;

@@ -20,6 +20,7 @@ pub mod ft4232h;
 mod lan;
 mod png;
 pub mod psu;
+pub mod rtlsdr;
 mod scope;
 pub mod ubertooth;
 pub mod vna;
@@ -43,6 +44,7 @@ pub const MODELS: &[&str] = &[
     "fnb58",
     "weact",
     "ft4232h",
+    "rtlsdr",
 ];
 
 /// A simulated instrument: consumes one program message, may produce a
@@ -54,7 +56,7 @@ pub trait Instrument: Send {
 /// Create a simulated SCPI instrument by model name. The power supply
 /// (Modbus) and the network analyzer (serial shell) are not message based:
 /// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`],
-/// [`fnb58::connect`], [`weact::connect`] and [`ft4232h::connect`].
+/// [`fnb58::connect`], [`weact::connect`], [`ft4232h::connect`] and [`rtlsdr::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {
     match model {
         "dmm" => Ok(Box::new(SimDmm::default())),

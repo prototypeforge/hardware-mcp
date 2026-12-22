@@ -114,6 +114,9 @@ pub enum Address {
     /// A FNIRSI FNB58 USB tester on its HID interface: `fnb58://` for the only one
     /// plugged in, or `fnb58://<usb-serial>` to pick one of several.
     Fnb58 { serial: Option<String> },
+    /// A DVB-T stick with an RTL2832U as a receiver: `rtlsdr://` for the only one
+    /// plugged in, or `rtlsdr://<usb-serial>` to pick one of several.
+    Rtlsdr { serial: Option<String> },
     /// One channel, `A` to `D`, of an FTDI FT4232H: `ft4232h://A`, or
     /// `ft4232h://A?serial=FT123` to pick one of several chips.
     Ft4232h { channel: char, serial: Option<String> },
@@ -139,15 +142,15 @@ impl Address {
             .split_once("://")
             .ok_or_else(|| bad("expected scheme://, for example tcp://192.168.1.50:5025 or sim://dmm"))?;
         let rest = rest.trim_end_matches('/');
-        if scheme == "ubertooth" || scheme == "fnb58" {
+        if matches!(scheme, "ubertooth" | "fnb58" | "rtlsdr") {
             if !rest.chars().all(|c| c.is_ascii_alphanumeric()) {
                 return Err(bad("a USB serial number may only contain letters and digits"));
             }
             let serial = (!rest.is_empty()).then(|| rest.to_string());
-            return Ok(if scheme == "fnb58" {
-                Self::Fnb58 { serial }
-            } else {
-                Self::Ubertooth { serial }
+            return Ok(match scheme {
+                "fnb58" => Self::Fnb58 { serial },
+                "rtlsdr" => Self::Rtlsdr { serial },
+                _ => Self::Ubertooth { serial },
             });
         }
         if scheme == "ft4232h" {
@@ -358,6 +361,7 @@ impl std::fmt::Display for Address {
                 write!(f, "ft4232h://{channel}")?;
                 serial.iter().try_for_each(|s| write!(f, "?serial={s}"))
             }
+            Self::Rtlsdr { serial } => write!(f, "rtlsdr://{}", serial.as_deref().unwrap_or("")),
             Self::Fnb58 { serial } => write!(f, "fnb58://{}", serial.as_deref().unwrap_or("")),
             Self::Plugin { name } => write!(f, "plugin://{name}"),
             Self::Sim { model } => write!(f, "sim://{model}"),
@@ -431,6 +435,14 @@ pub fn usb_serial_ports() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rtlsdr_addresses() {
+        for url in ["rtlsdr://", "rtlsdr://00000001"] {
+            assert_eq!(parse_ok(url).to_string(), url);
+        }
+        assert!(Address::parse("rtlsdr://a/b").is_err());
+    }
 
     #[test]
     fn ft4232h_addresses() {
