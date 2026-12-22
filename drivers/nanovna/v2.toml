@@ -6,12 +6,14 @@ class    = ["vna"]
 protocol = "nanovna_v2"
 status   = "verified"
 coverage = "partial"
-idn_examples = ["NanoVNA,V2 rev 2,,2.2", "NanoVNA,V2 rev 4,,1.1"]
+idn_examples = ["NanoVNA,V2 rev 2,,2.2", "NanoVNA,V2 rev 4,,1.1"]  # a LiteVNA 64 reports the first
 notes = """
 For the NanoVNA V2 family (S-A-A-2, V2 Plus, V2 Plus4) and the LiteVNA 62 / 64,
 which use the same protocol. Written from the NanoVNA V2 firmware and manual,
-the LiteVNA user guide and the nanovna-saver host software; never run against
-the hardware. Connect explicitly: nanovna2:///dev/ttyACM0. A classic NanoVNA
+the LiteVNA user guide and the nanovna-saver host software. A LiteVNA 64
+(firmware 64-0.3.1, which reports V2 rev 2 and 2.2) was identified and swept
+on Windows. Connect explicitly: nanovna2:///dev/ttyACM0 or nanovna2://COM14;
+discovery suggests that address for USB id 04b4:0008. A classic NanoVNA
 (-H, -H4) has a text shell instead; use shell:// for it.
 SWEEP DATA IS NOT CALIBRATED. These devices do not apply their stored
 calibration to what they send over USB, and this driver does not correct the
