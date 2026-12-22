@@ -25,6 +25,10 @@ h2.workspace = true
 http.workspace = true
 prost.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+# FTDI FT4232H: loads FTDI's own library.
+windows-sys.workspace = true
+
 [dev-dependencies]
 # The tests of a device run it through a whole session.
 hwmcp-driver.workspace = true
