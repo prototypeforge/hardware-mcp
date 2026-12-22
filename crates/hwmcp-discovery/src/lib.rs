@@ -187,6 +187,14 @@ async fn usb_devices() -> Result<Vec<Found>, String> {
 /// What to suggest for a serial port. A FNIRSI DPS-150 has an id of its microcontroller
 /// that other devices share, so it is only a suggestion.
 pub fn serial_address(port: &str, description: &str) -> (String, String) {
+    if description.contains("1a86:fe0c") {
+        return (
+            format!("weact://{port}"),
+            "probably a WeAct Studio Power Monitor Mini: 1a86:fe0c is an id of WCH's \
+             microcontrollers, so another device may answer here"
+                .into(),
+        );
+    }
     if description.contains("2e3c:5558") {
         return (
             "fnb58://".into(),
@@ -259,6 +267,9 @@ mod tests {
         let (address, note) = serial_address("COM12", "USB serial adapter 2e3c:5740 Microsoft");
         assert_eq!(address, "dps150://COM12");
         assert!(note.contains("another device"), "{note}");
+        let (address, note) = serial_address("COM15", "USB serial adapter 1a86:fe0c");
+        assert_eq!(address, "weact://COM15");
+        assert!(note.contains("WeAct"), "{note}");
         let (address, note) = serial_address("COM13", "USB serial adapter 2e3c:5558");
         assert_eq!(address, "fnb58://");
         assert!(note.contains("HID"), "{note}");

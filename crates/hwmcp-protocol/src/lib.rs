@@ -9,3 +9,4 @@ pub mod nanovna2;
 pub mod scpi;
 pub mod shell;
 pub mod ubertooth;
+pub mod weact;

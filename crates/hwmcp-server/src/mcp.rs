@@ -281,7 +281,7 @@ struct ConnectArgs {
     /// `ubertooth://` for an Ubertooth One on USB (`ubertooth://<usb-serial>` to pick one of several).
     /// Bus Pirate 5: `bpio2://COM7` or `bpio2:///dev/ttyACM1` on its binary port.
     /// `plugin://name` for a bridge program the operator configured.
-    /// `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2`, `sim://ubertooth`, `sim://bp5`, `sim://dps150` or `sim://fnb58`
+    /// `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2`, `sim://ubertooth`, `sim://bp5`, `sim://dps150`, `sim://fnb58` or `sim://weact`
     /// for the built-in simulated instruments.
     address: String,
     /// Optional short name for the device, e.g. "bench-dmm". Defaults to one derived from the model.

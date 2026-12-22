@@ -175,6 +175,7 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | untested on hardware | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
 | `riden.rd6006` | Riden RD6006 (Modbus) | untested on hardware | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
 | `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
+| `weact.power_monitor_mini` | WeAct Studio Power Monitor Mini V1 | contributor-tested on Windows x64, firmware V1.0.0.1, DC input | voltage, current, power and their peaks, charge and energy, uptime, input kind, shunt; USB-PD source steps and requests, on the simulator only |
 | `fnirsi.fnb58` | FNIRSI FNB58 USB tester | written and simulated; the hardware run is still to come | VBUS voltage, current, power, D+ and D-, temperature, charge and energy counted from the samples, the last 10 s of samples at 100/s |
 | `fnirsi.dps150` | FNIRSI DPS-150 USB-C power supply | contributor-tested on Windows x64 | setpoints, output, CV/CC mode, protection levels and trip state, input voltage, temperature, measurements; every setting is read back |
 | `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 device, protocol, pins and power status; supply at 3.3 V, one IO pin, I2C scan and transfers up to 400 kHz, VL53L0X ranging. Other voltages on the simulator only |
@@ -392,6 +393,7 @@ you will [not need the address again](#name-your-devices):
 | `modbus:///dev/ttyUSB0?baud=115200&unit=1` | Modbus RTU on a serial port. `unit` is the device's Modbus address (default 1) |
 | `modbus-tcp://192.168.1.70?unit=1` | Modbus TCP, port 502 unless given |
 | `shell:///dev/ttyACM0` | A text shell on a serial port (classic NanoVNA: -H, -H4) |
+| `weact://COM15`, `weact:///dev/ttyACM0`, `sim://weact` | [WeAct Studio Power Monitor Mini](docs/DRIVERS.md#weact-studio-power-monitor-mini-v1) on its USB serial port, or a simulated one |
 | `fnb58://`, `fnb58://<usb-serial>`, `sim://fnb58` | [FNIRSI FNB58](docs/DRIVERS.md#fnirsi-fnb58) USB tester on its HID interface (Windows and Linux), or a simulated one |
 | `dps150://COM12`, `dps150:///dev/ttyACM0`, `sim://dps150` | [FNIRSI DPS-150](docs/DRIVERS.md#fnirsi-dps-150) power supply on its USB serial port, or a simulated one |
 | `bpio2://COM7`, `bpio2:///dev/ttyACM1`, `sim://bp5` | [Bus Pirate 5](docs/DRIVERS.md#bus-pirate-5-bpio2), status, supply, pins, I2C and VL53L0X ranging on the binary USB port or a simulated endpoint |

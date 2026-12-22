@@ -81,6 +81,10 @@ const BUILTIN: &[(&str, &str)] = &[
         "fnirsi/fnb58.toml",
         include_str!("../../../drivers/fnirsi/fnb58.toml"),
     ),
+    (
+        "weact/power_monitor_mini.toml",
+        include_str!("../../../drivers/weact/power_monitor_mini.toml"),
+    ),
 ];
 
 /// How much a driver can be trusted.
@@ -124,6 +128,8 @@ pub enum Protocol {
     Dps150,
     /// The HID reports of the FNIRSI FNB58 USB tester, through its read-only text façade.
     Fnb58,
+    /// The binary protocol of the WeAct Studio Power Monitor Mini, through its text façade.
+    Weact,
 }
 
 impl Protocol {
@@ -138,6 +144,7 @@ impl Protocol {
             Self::Bpio2 => "bpio2",
             Self::Dps150 => "dps150",
             Self::Fnb58 => "fnb58",
+            Self::Weact => "weact",
         }
     }
 }
@@ -806,7 +813,8 @@ impl Driver {
                 | Protocol::Ubertooth
                 | Protocol::Bpio2
                 | Protocol::Dps150
-                | Protocol::Fnb58,
+                | Protocol::Fnb58
+                | Protocol::Weact,
             ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),

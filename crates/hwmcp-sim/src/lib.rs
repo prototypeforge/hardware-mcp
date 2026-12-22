@@ -23,6 +23,7 @@ mod scope;
 pub mod ubertooth;
 pub mod vna;
 pub mod vna2;
+pub mod weact;
 
 pub use dmm::SimDmm;
 pub use lan::{serve_hislip, serve_vxi11};
@@ -39,6 +40,7 @@ pub const MODELS: &[&str] = &[
     "bp5",
     "dps150",
     "fnb58",
+    "weact",
 ];
 
 /// A simulated instrument: consumes one program message, may produce a
@@ -49,7 +51,7 @@ pub trait Instrument: Send {
 
 /// Create a simulated SCPI instrument by model name. The power supply
 /// (Modbus) and the network analyzer (serial shell) are not message based:
-/// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`] and [`fnb58::connect`].
+/// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`] and [`fnb58::connect`], [`weact::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {
     match model {
         "dmm" => Ok(Box::new(SimDmm::default())),

@@ -288,6 +288,8 @@ async fn simulators_implement_everything_their_drivers_declare() {
             assert_eq!(driver.id, "fnirsi.dps150");
         } else if *model == "fnb58" {
             assert_eq!(driver.id, "fnirsi.fnb58");
+        } else if *model == "weact" {
+            assert_eq!(driver.id, "weact.power_monitor_mini");
         } else {
             assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id);
         }
@@ -296,6 +298,10 @@ async fn simulators_implement_everything_their_drivers_declare() {
             if *model == "bp5" && args.contains_key("address") {
                 // The simulated bus has one device; the lowest address is empty.
                 args.insert("address".into(), json!(hwmcp_sim::bpio::SENSOR));
+            }
+            if *model == "weact" && args.contains_key("voltage") {
+                // The simulated source offers 5 V and up as its steps.
+                args.insert("voltage".into(), json!("5V"));
             }
             manager
                 .invoke("sim", &id, &args)
