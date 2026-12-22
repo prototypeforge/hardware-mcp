@@ -134,6 +134,8 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Changed
 
+- Discovery suggests `nanovna2://` for a serial port with USB id 04b4:0008 (NanoVNA V2, LiteVNA)
+  instead of a plain serial address with a guessed baud rate.
 - **Disconnecting a Bus Pirate 5 returns it to its safe state**, supply off, if the session changed
   the board. So does a server that exits normally. If the board cannot be reached, `disconnect` says
   that the supply may still be on.

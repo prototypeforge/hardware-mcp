@@ -187,6 +187,14 @@ async fn usb_devices() -> Result<Vec<Found>, String> {
 /// What to suggest for a serial port. A FNIRSI DPS-150 has an id of its microcontroller
 /// that other devices share, so it is only a suggestion.
 pub fn serial_address(port: &str, description: &str) -> (String, String) {
+    if description.contains("04b4:0008") {
+        return (
+            format!("nanovna2://{port}"),
+            "probably a NanoVNA V2 or LiteVNA: 04b4:0008 is Cypress's generic USB serial id, \
+             so another device may answer here"
+                .into(),
+        );
+    }
     if description.contains("1a86:fe0c") {
         return (
             format!("weact://{port}"),
@@ -267,6 +275,9 @@ mod tests {
         let (address, note) = serial_address("COM12", "USB serial adapter 2e3c:5740 Microsoft");
         assert_eq!(address, "dps150://COM12");
         assert!(note.contains("another device"), "{note}");
+        let (address, note) = serial_address("COM14", "USB serial adapter 04b4:0008");
+        assert_eq!(address, "nanovna2://COM14");
+        assert!(note.contains("LiteVNA"), "{note}");
         let (address, note) = serial_address("COM15", "USB serial adapter 1a86:fe0c");
         assert_eq!(address, "weact://COM15");
         assert!(note.contains("WeAct"), "{note}");
