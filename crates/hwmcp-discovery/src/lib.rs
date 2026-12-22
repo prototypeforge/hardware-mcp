@@ -127,6 +127,7 @@ const KNOWN_USB: &[(u16, u16, &str, &str)] = &[
     (0x1d50, 0x6002, "ubertooth", "Ubertooth One"),
     (0x1d50, 0x6000, "ubertooth", "Ubertooth Zero"),
     (0x2e3c, 0x5558, "fnb58", "FNIRSI FNB58 USB tester"),
+    (0x0451, 0x16a2, "ccdebugger", "TI CC Debugger"),
     (0x0bda, 0x2838, "rtlsdr", "RTL2832U receiver (RTL-SDR)"),
     (0x0bda, 0x2832, "rtlsdr", "RTL2832U receiver (RTL-SDR)"),
 ];

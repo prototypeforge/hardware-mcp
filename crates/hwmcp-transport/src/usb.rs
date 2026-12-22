@@ -116,6 +116,7 @@ impl BulkPipe for NusbPipe {
 pub struct NusbVendor {
     interface: Interface,
     input: Endpoint<Bulk, In>,
+    output: Option<Endpoint<Bulk, Out>>,
     release: u16,
     packet: usize,
 }
@@ -153,9 +154,18 @@ pub async fn open_vendor(id: &crate::VendorUsbId, what: &str) -> Result<NusbVend
     let input = interface
         .endpoint::<Bulk, In>(id.bulk_in)
         .map_err(|e| usb_error("endpoint", e))?;
+    let output = match id.bulk_out {
+        Some(address) => Some(
+            interface
+                .endpoint::<Bulk, Out>(address)
+                .map_err(|e| usb_error("endpoint", e))?,
+        ),
+        None => None,
+    };
     Ok(NusbVendor {
         interface,
         input,
+        output,
         release,
         packet: id.packet,
     })
@@ -223,6 +233,22 @@ impl crate::VendorUsb for NusbVendor {
                 Error::Timeout(_) => Error::Timeout(timeout.as_millis() as u64),
                 other => other,
             })
+    }
+
+    async fn bulk_out(&mut self, data: &[u8], timeout: Duration) -> Result<()> {
+        let output = self
+            .output
+            .as_mut()
+            .ok_or_else(|| Error::Unsupported("this device has no bulk OUT endpoint".into()))?;
+        output.submit(data.to_vec().into());
+        match tokio::time::timeout(timeout, output.next_complete()).await {
+            Ok(done) => done.status.map_err(|e| usb_error("write", e)),
+            Err(_) => {
+                output.cancel_all();
+                let _ = output.next_complete().await;
+                Err(Error::Timeout(timeout.as_millis() as u64))
+            }
+        }
     }
 
     async fn bulk_in(&mut self, timeout: Duration) -> Result<Vec<u8>> {

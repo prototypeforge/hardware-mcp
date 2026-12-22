@@ -15,6 +15,10 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **TI CC Debugger** (`ti.cc_debugger`, `ccdebugger://`, `sim://ccdebugger`): puts TI's 8051 radio
+  chips in debug mode, halts and steps them and reads and writes their memory; reads, erases and
+  writes the flash of the CC253x and CC254x. Flash is only written where it is erased, and read
+  back. Tested on the simulator only.
 - **RTL-SDR receivers** (`realtek.rtlsdr_r820t`, `rtlsdr://`, `sim://rtlsdr`): DVB-T sticks with an
   RTL2832U and an R820T or R820T2 tuner. Spectrum scans from 24 to 1766 MHz in steps of 10 kHz,
   100 kHz or 1 MHz, signal level, frequency, gain, sample rate, crystal correction and short I/Q

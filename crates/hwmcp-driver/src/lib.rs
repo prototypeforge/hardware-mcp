@@ -82,6 +82,10 @@ const BUILTIN: &[(&str, &str)] = &[
         include_str!("../../../drivers/fnirsi/fnb58.toml"),
     ),
     (
+        "ti/cc_debugger.toml",
+        include_str!("../../../drivers/ti/cc_debugger.toml"),
+    ),
+    (
         "realtek/rtlsdr_r820t.toml",
         include_str!("../../../drivers/realtek/rtlsdr_r820t.toml"),
     ),
@@ -142,6 +146,8 @@ pub enum Protocol {
     Ft4232h,
     /// An RTL2832U stick as a receiver, through its text façade.
     Rtlsdr,
+    /// A TI CC Debugger, through its text façade.
+    CcDebugger,
 }
 
 impl Protocol {
@@ -159,6 +165,7 @@ impl Protocol {
             Self::Weact => "weact",
             Self::Ft4232h => "ft4232h",
             Self::Rtlsdr => "rtlsdr",
+            Self::CcDebugger => "cc_debugger",
         }
     }
 }
@@ -830,7 +837,8 @@ impl Driver {
                 | Protocol::Fnb58
                 | Protocol::Weact
                 | Protocol::Ft4232h
-                | Protocol::Rtlsdr,
+                | Protocol::Rtlsdr
+                | Protocol::CcDebugger,
             ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),

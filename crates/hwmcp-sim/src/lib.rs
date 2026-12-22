@@ -13,6 +13,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
 pub mod bpio;
+pub mod ccdebugger;
 mod dmm;
 pub mod dps150;
 pub mod fnb58;
@@ -45,6 +46,7 @@ pub const MODELS: &[&str] = &[
     "weact",
     "ft4232h",
     "rtlsdr",
+    "ccdebugger",
 ];
 
 /// A simulated instrument: consumes one program message, may produce a
@@ -56,7 +58,8 @@ pub trait Instrument: Send {
 /// Create a simulated SCPI instrument by model name. The power supply
 /// (Modbus) and the network analyzer (serial shell) are not message based:
 /// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`],
-/// [`fnb58::connect`], [`weact::connect`], [`ft4232h::connect`] and [`rtlsdr::connect`].
+/// [`fnb58::connect`], [`weact::connect`], [`ft4232h::connect`],
+/// [`rtlsdr::connect`] and [`ccdebugger::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {
     match model {
         "dmm" => Ok(Box::new(SimDmm::default())),

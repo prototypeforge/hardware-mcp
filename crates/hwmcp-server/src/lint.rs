@@ -81,6 +81,8 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
                 .then(|| "is not in the DPS-150 facade dialect".to_string()),
             Protocol::Fnb58 => (!hwmcp_protocol::fnb58::allowed(&message))
                 .then(|| "is not in the FNB58 facade dialect".to_string()),
+            Protocol::CcDebugger => (!hwmcp_protocol::ccdebugger::allowed(&message))
+                .then(|| "is not in the CC Debugger facade dialect".to_string()),
             Protocol::Rtlsdr => (!hwmcp_protocol::rtlsdr::allowed(&message))
                 .then(|| "is not in the RTL-SDR facade dialect".to_string()),
             Protocol::Ft4232h => (!hwmcp_protocol::ft4232h::allowed(&message))

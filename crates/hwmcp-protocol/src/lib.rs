@@ -2,6 +2,7 @@
 //! Modbus and serial-shell instruments be driven through the same model.
 
 pub mod bpio;
+pub mod ccdebugger;
 pub mod dps150;
 pub mod fnb58;
 pub mod ft4232h;

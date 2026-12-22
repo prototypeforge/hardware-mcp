@@ -38,6 +38,10 @@ pub trait VendorUsb: Send {
             "this device takes no data with a request".into(),
         ))
     }
+    /// Send bytes to the device's bulk OUT endpoint, if it was opened with one.
+    async fn bulk_out(&mut self, _data: &[u8], _timeout: Duration) -> Result<()> {
+        Err(Error::Unsupported("this device has no bulk OUT endpoint".into()))
+    }
     /// One transfer from the device's bulk IN endpoint. May be shorter than a full packet.
     async fn bulk_in(&mut self, timeout: Duration) -> Result<Vec<u8>>;
     /// The device release number from the USB device descriptor (`bcdDevice`).
@@ -53,6 +57,8 @@ pub struct VendorUsbId {
     pub serial: Option<String>,
     pub interface: u8,
     pub bulk_in: u8,
+    /// Where data goes in, for a device that takes any this way.
+    pub bulk_out: Option<u8>,
     /// Size of one bulk read.
     pub packet: usize,
 }
