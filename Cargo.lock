@@ -615,6 +615,7 @@ dependencies = [
  "hwmcp-core",
  "hwmcp-protocol",
  "hwmcp-transport",
+ "serde_json",
  "tokio",
 ]
 

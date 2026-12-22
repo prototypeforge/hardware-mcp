@@ -8,6 +8,7 @@ use hwmcp_core::{Error, Result};
 
 pub mod block;
 mod blocking;
+pub mod ftdi;
 pub mod hid;
 pub mod hislip;
 mod stream;
@@ -113,6 +114,9 @@ pub enum Address {
     /// A FNIRSI FNB58 USB tester on its HID interface: `fnb58://` for the only one
     /// plugged in, or `fnb58://<usb-serial>` to pick one of several.
     Fnb58 { serial: Option<String> },
+    /// One channel, `A` to `D`, of an FTDI FT4232H: `ft4232h://A`, or
+    /// `ft4232h://A?serial=FT123` to pick one of several chips.
+    Ft4232h { channel: char, serial: Option<String> },
     /// An Ubertooth One on USB: `ubertooth://` for the only one plugged in, or
     /// `ubertooth://<usb-serial>` to pick one of several.
     Ubertooth { serial: Option<String> },
@@ -145,6 +149,23 @@ impl Address {
             } else {
                 Self::Ubertooth { serial }
             });
+        }
+        if scheme == "ft4232h" {
+            let (channel, serial) = match rest.split_once("?serial=") {
+                Some((channel, serial)) => (channel, Some(serial.to_string())),
+                None => (rest, None),
+            };
+            let channel = match channel.to_ascii_uppercase().as_bytes() {
+                [c @ b'A'..=b'D'] => char::from(*c),
+                _ => return Err(bad("expected a channel, ft4232h://A to ft4232h://D")),
+            };
+            if serial
+                .as_ref()
+                .is_some_and(|s| s.is_empty() || !s.chars().all(|c| c.is_ascii_alphanumeric()))
+            {
+                return Err(bad("a USB serial number may only contain letters and digits"));
+            }
+            return Ok(Self::Ft4232h { channel, serial });
         }
         if rest.is_empty() {
             return Err(bad("missing host or model"));
@@ -333,6 +354,10 @@ impl std::fmt::Display for Address {
                 write!(f, "modbus-tcp://{}:{port}?unit={unit}", bracket(host))
             }
             Self::Ubertooth { serial } => write!(f, "ubertooth://{}", serial.as_deref().unwrap_or("")),
+            Self::Ft4232h { channel, serial } => {
+                write!(f, "ft4232h://{channel}")?;
+                serial.iter().try_for_each(|s| write!(f, "?serial={s}"))
+            }
             Self::Fnb58 { serial } => write!(f, "fnb58://{}", serial.as_deref().unwrap_or("")),
             Self::Plugin { name } => write!(f, "plugin://{name}"),
             Self::Sim { model } => write!(f, "sim://{model}"),
@@ -406,6 +431,17 @@ pub fn usb_serial_ports() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ft4232h_addresses() {
+        for url in ["ft4232h://A", "ft4232h://D?serial=FT4ABC12"] {
+            assert_eq!(parse_ok(url).to_string(), url);
+        }
+        assert_eq!(parse_ok("ft4232h://b").to_string(), "ft4232h://B");
+        for bad in ["", "E", "AB", "A?serial=", "A?serial=a&b", "COM16"] {
+            assert!(Address::parse(&format!("ft4232h://{bad}")).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn weact_addresses() {

@@ -1,0 +1,29 @@
+# hardware-mcp session transcript v1
+# address: ft4232h://A
+# driver: ftdi.ft4232h
+# identity: FTDI,FT4232H,,
+@ {"args":{},"command":"status.channel","op":"invoke"}
+> STATUS?
+< {"channel":"A","mode":"untouched","pins":[{"high":true,"output":true,"pin":0,"role":"TXD"},{"high":true,"output":false,"pin":1,"role":"RXD"},{"high":true,"output":true,"pin":2,"role":"RTS#"},{"high":true,"output":false,"pin":3,"role":"CTS#"},{"high":true,"output":true,"pin":4,"role":"DTR#"},{"high":true,"output":false,"pin":5,"role":"DSR#"},{"high":true,"output":false,"pin":6,"role":"DCD#"},{"high":true,"output":false,"pin":7,"role":"RI#"}]}
+= {"ok":"{\"channel\":\"A\",\"mode\":\"untouched\",\"pins\":[{\"high\":true,\"output\":true,\"pin\":0,\"role\":\"TXD\"},{\"high\":true,\"output\":false,\"pin\":1,\"role\":\"RXD\"},{\"high\":true,\"output\":true,\"pin\":2,\"role\":\"RTS#\"},{\"high\":true,\"output\":false,\"pin\":3,\"role\":\"CTS#\"},{\"high\":true,\"output\":true,\"pin\":4,\"role\":\"DTR#\"},{\"high\":true,\"output\":false,\"pin\":5,\"role\":\"DSR#\"},{\"high\":true,\"output\":false,\"pin\":6,\"role\":\"DCD#\"},{\"high\":true,\"output\":false,\"pin\":7,\"role\":\"RI#\"}]}"}
+@ {"args":{},"command":"system.self_test","op":"invoke"}
+> TEST?
+< {"bytes":256,"passed":true}
+= {"ok":"{\"bytes\":256,\"passed\":true}"}
+@ {"args":{},"command":"system.safe_state","op":"invoke"}
+> SAFE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.channel","op":"invoke"}
+> STATUS?
+< {"channel":"A","mode":"pins","pins":[{"high":true,"output":false,"pin":0},{"high":true,"output":false,"pin":1},{"high":true,"output":false,"pin":2},{"high":true,"output":false,"pin":3},{"high":true,"output":false,"pin":4},{"high":true,"output":false,"pin":5},{"high":true,"output":false,"pin":6},{"high":true,"output":false,"pin":7}]}
+= {"ok":"{\"channel\":\"A\",\"mode\":\"pins\",\"pins\":[{\"high\":true,\"output\":false,\"pin\":0},{\"high\":true,\"output\":false,\"pin\":1},{\"high\":true,\"output\":false,\"pin\":2},{\"high\":true,\"output\":false,\"pin\":3},{\"high\":true,\"output\":false,\"pin\":4},{\"high\":true,\"output\":false,\"pin\":5},{\"high\":true,\"output\":false,\"pin\":6},{\"high\":true,\"output\":false,\"pin\":7}]}"}
+@ {"args":{},"command":"i2c.scan","op":"invoke"}
+> I2C:SCAN?
+<! timeout 5000
+> SYSTem:ERRor?
+< -221,"Settings conflict; the channel is not in I2C mode; call i2c.begin first"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; the channel is not in I2C mode; call i2c.begin first\""}
