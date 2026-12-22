@@ -292,6 +292,8 @@ async fn simulators_implement_everything_their_drivers_declare() {
             assert_eq!(driver.id, "saleae.mso");
         } else if model.starts_with("logic") {
             assert_eq!(driver.id, "saleae.logic");
+        } else if *model == "rtlsdr" {
+            assert_eq!(driver.id, "realtek.rtlsdr_r820t");
         } else if *model == "ft4232h" {
             assert_eq!(driver.id, "ftdi.ft4232h");
         } else if *model == "weact" {

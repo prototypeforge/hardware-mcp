@@ -1584,3 +1584,38 @@ async fn ft4232h_talks_i2c_spi_and_jtag_and_needs_the_actuate_policy() {
         Err(Error::PolicyDenied(_))
     ));
 }
+
+#[tokio::test]
+async fn rtlsdr_scans_and_measures_and_refuses_raw() {
+    let manager = manager();
+    let info = manager.connect("sim://rtlsdr", Some("sdr")).await.unwrap();
+    assert_eq!(info.driver, "realtek.rtlsdr_r820t");
+    assert_eq!(info.policy.raw, RawPolicy::Deny);
+    let scan = manager.spectrum("sdr", 98e6, 104e6, Some(2)).await.unwrap();
+    assert_eq!(scan.frequencies.len(), 601);
+    let average = &scan.traces[1].dbm;
+    let strongest = (0..601)
+        .max_by(|a, b| average[*a].total_cmp(&average[*b]))
+        .unwrap();
+    assert_eq!(scan.frequencies[strongest], 100e6);
+    manager
+        .invoke(
+            "sdr",
+            "tuner.frequency",
+            &args(json!({"frequency": "433.92 MHz"})),
+        )
+        .await
+        .unwrap();
+    let level = manager
+        .measure("sdr", "signal_level")
+        .await
+        .unwrap()
+        .value
+        .unwrap();
+    assert!((level + 20.0).abs() < 0.5, "{level}");
+    let refused = manager
+        .invoke("sdr", "tuner.sample_rate", &args(json!({"rate": 500000})))
+        .await;
+    assert!(refused.is_err());
+    manager.disconnect("sdr").await.unwrap();
+}

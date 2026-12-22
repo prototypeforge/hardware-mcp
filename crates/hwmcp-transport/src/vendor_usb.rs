@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use hwmcp_core::Result;
+use hwmcp_core::{Error, Result};
 
 /// Vendor-specific access to one USB device.
 ///
@@ -25,6 +25,19 @@ pub trait VendorUsb: Send {
     ) -> Result<Vec<u8>>;
     /// A vendor request to the device without data (`bmRequestType` 0x40).
     async fn control_out(&mut self, request: u8, value: u16, index: u16, timeout: Duration) -> Result<()>;
+    /// A vendor request to the device that sends data (`bmRequestType` 0x40).
+    async fn control_write(
+        &mut self,
+        _request: u8,
+        _value: u16,
+        _index: u16,
+        _data: &[u8],
+        _timeout: Duration,
+    ) -> Result<()> {
+        Err(Error::Unsupported(
+            "this device takes no data with a request".into(),
+        ))
+    }
     /// One transfer from the device's bulk IN endpoint. May be shorter than a full packet.
     async fn bulk_in(&mut self, timeout: Duration) -> Result<Vec<u8>>;
     /// The device release number from the USB device descriptor (`bcdDevice`).

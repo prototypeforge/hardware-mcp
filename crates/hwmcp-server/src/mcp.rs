@@ -284,7 +284,7 @@ struct ConnectArgs {
     /// (`saleae://<device-id>` to pick one of several).
     /// `plugin://name` for a bridge program the operator configured.
     /// `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2`, `sim://ubertooth`, `sim://bp5`, `sim://dps150`, `sim://fnb58`,
-    /// `sim://logic8`, `sim://logicpro8`, `sim://logicpro16`, `sim://logicmso`, `sim://weact` or `sim://ft4232h`
+    /// `sim://logic8`, `sim://logicpro8`, `sim://logicpro16`, `sim://logicmso`, `sim://weact`, `sim://ft4232h` or `sim://rtlsdr`
     /// for the built-in simulated instruments.
     address: String,
     /// Optional short name for the device, e.g. "bench-dmm". Defaults to one derived from the model.

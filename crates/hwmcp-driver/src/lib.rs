@@ -90,6 +90,10 @@ const BUILTIN: &[(&str, &str)] = &[
         include_str!("../../../drivers/saleae/mso.toml"),
     ),
     (
+        "realtek/rtlsdr_r820t.toml",
+        include_str!("../../../drivers/realtek/rtlsdr_r820t.toml"),
+    ),
+    (
         "ftdi/ft4232h.toml",
         include_str!("../../../drivers/ftdi/ft4232h.toml"),
     ),
@@ -146,6 +150,8 @@ pub enum Protocol {
     Weact,
     /// One channel of an FTDI FT4232H, through its text façade.
     Ft4232h,
+    /// An RTL2832U stick as a receiver, through its text façade.
+    Rtlsdr,
 }
 
 impl Protocol {
@@ -163,6 +169,7 @@ impl Protocol {
             Self::Saleae => "saleae",
             Self::Weact => "weact",
             Self::Ft4232h => "ft4232h",
+            Self::Rtlsdr => "rtlsdr",
         }
     }
 }
@@ -834,7 +841,8 @@ impl Driver {
                 | Protocol::Fnb58
                 | Protocol::Saleae
                 | Protocol::Weact
-                | Protocol::Ft4232h,
+                | Protocol::Ft4232h
+                | Protocol::Rtlsdr,
             ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
