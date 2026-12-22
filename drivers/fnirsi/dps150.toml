@@ -1,0 +1,179 @@
+# FNIRSI DPS-150 USB-C bench power supply, over the binary protocol on its USB serial port.
+[driver]
+id       = "fnirsi.dps150"
+name     = "FNIRSI DPS-150 power supply"
+class    = ["power_supply"]
+protocol = "dps150"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["FNIRSI,DPS-150,,V1.2"]
+notes = """
+Connect explicitly: dps150://COM12 or dps150:///dev/ttyACM0. The USB id
+2e3c:5740 is a generic one of its microcontroller, so discovery only suggests it.
+Written from two published descriptions of the protocol, which disagree in
+places; where they do, the choice was checked on one supply (V1.0 / V1.2).
+The supply does not answer writes: every setting is read back until the supply
+shows it, and one it did not take is an error that says what it shows instead.
+After a change of the output or of a setpoint the output takes about 0.7 s to
+settle; the commands wait 0.8 s, so a reading right after shows the new value.
+A large step down undershoots for a moment: from 20 V to 3.3 V it went to 2.5 V.
+A setpoint above the input voltage is kept, but the output stops about 0.15 V
+below the input (output.max_voltage reports the input less 0.2 V). The
+supply's limits are 5.1 A and 150 W.
+Disconnecting closes the session and leaves the output as it is.
+Not mapped: the six stored presets, brightness, volume, the energy meter switch,
+and the over-temperature limit, which is read only here.
+"""
+
+[identify]
+manufacturer = "FNIRSI"
+model        = "MODEL?"
+firmware     = "FW?"
+
+[[match]]
+idn = { manufacturer = "FNIRSI", model = "DPS-150" }
+
+[[capability.measure]]
+quantity  = "voltage_dc"
+dashboard = "Output voltage"
+unit      = "V"
+query     = "MEAS:VOLT?"
+doc       = "Voltage at the output terminals; 0 while the output is off."
+
+[[capability.measure]]
+quantity  = "current_dc"
+dashboard = "Output current"
+unit      = "A"
+query     = "MEAS:CURR?"
+doc       = "Current delivered to the load."
+
+[[capability.measure]]
+quantity  = "power"
+dashboard = "Output power"
+unit      = "W"
+query     = "MEAS:POW?"
+doc       = "Power delivered to the load."
+
+[[capability.measure]]
+quantity  = "input_voltage"
+dashboard = "Input voltage"
+unit      = "V"
+query     = "MEAS:VIN?"
+doc       = "Voltage of the USB-C or DC supply feeding it."
+
+[[capability.measure]]
+quantity  = "temperature"
+dashboard = "Temperature"
+unit      = "°C"
+query     = "MEAS:TEMP?"
+doc       = "Internal temperature."
+
+[[capability.measure]]
+quantity  = "charge"
+unit      = "Ah"
+query     = "MEAS:CHAR?"
+doc       = "Charge delivered since the counter was reset on the supply."
+
+[[capability.measure]]
+quantity  = "energy"
+dashboard = "Energy"
+unit      = "Wh"
+query     = "MEAS:ENER?"
+doc       = "Energy delivered since the counter was reset on the supply."
+
+[[command]]
+id     = "status.all"
+doc    = "Everything the supply reports, as JSON: input, setpoints, output state and readings, mode, protection and its limits, temperature, counters."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id        = "output.voltage"
+dashboard = "Voltage setpoint"
+doc       = "Output voltage setpoint. Takes effect if the output is on, settled after about 0.7 s; a large step down undershoots briefly. Above output.max_voltage it is kept, but the output stops about 0.15 V below the input."
+safety    = "actuate"
+settle_ms = 800
+args      = [{ name = "value", type = "quantity", unit = "V", min = 0, max = 30 }]
+set       = "VOLT {value}"
+get       = "VOLT?"
+
+[[command]]
+id        = "output.current_limit"
+dashboard = "Current limit"
+doc       = "Current limit. The supply switches to constant current when the load reaches it."
+safety    = "actuate"
+args      = [{ name = "value", type = "quantity", unit = "A", min = 0, max = 5.1 }]
+set       = "CURR {value}"
+get       = "CURR?"
+
+[[command]]
+id        = "output.enabled"
+dashboard = "Output on"
+doc       = "Switch the output on or off. Switching it on energizes whatever is connected: check the setpoints first. The output settles in about 0.7 s either way."
+safety    = "actuate"
+settle_ms = 800
+args      = [{ name = "state", type = "bool" }]
+set       = "OUTP {state}"
+get       = "OUTP?"
+
+[[command]]
+id        = "output.mode"
+dashboard = "Regulation mode"
+doc       = "Whether the output regulates voltage (CV) or limits current (CC)."
+safety    = "read"
+get       = "MODE?"
+returns   = { type = "enum", values = ["CV", "CC"] }
+
+[[command]]
+id        = "output.max_voltage"
+doc       = "Highest output voltage the present input allows."
+safety    = "read"
+get       = "VMAX?"
+returns   = { type = "quantity", unit = "V" }
+
+[[command]]
+id        = "protection.tripped"
+dashboard = "Protection"
+doc       = "The protection that switched the output off: NONE, OVP, OCP, OPP, OTP, LVP or REP."
+safety    = "read"
+get       = "PROT?"
+returns   = { type = "enum", values = ["NONE", "OVP", "OCP", "OPP", "OTP", "LVP", "REP", "UNKNOWN"] }
+
+[[command]]
+id     = "protection.over_voltage"
+doc    = "Over-voltage protection level."
+safety = "actuate"
+args   = [{ name = "value", type = "quantity", unit = "V", min = 0, max = 31 }]
+set    = "OVP {value}"
+get    = "OVP?"
+
+[[command]]
+id     = "protection.over_current"
+doc    = "Over-current protection level."
+safety = "actuate"
+args   = [{ name = "value", type = "quantity", unit = "A", min = 0, max = 5.2 }]
+set    = "OCP {value}"
+get    = "OCP?"
+
+[[command]]
+id     = "protection.over_power"
+doc    = "Over-power protection level."
+safety = "actuate"
+args   = [{ name = "value", type = "quantity", unit = "W", min = 0, max = 155 }]
+set    = "OPP {value}"
+get    = "OPP?"
+
+[[command]]
+id     = "protection.low_input_voltage"
+doc    = "The output switches off when the input falls below this."
+safety = "actuate"
+args   = [{ name = "value", type = "quantity", unit = "V", min = 0, max = 30 }]
+set    = "LVP {value}"
+get    = "LVP?"
+
+[[command]]
+id      = "protection.over_temperature"
+doc     = "Over-temperature protection level, set on the supply itself."
+safety  = "read"
+get     = "OTP?"
+returns = { type = "quantity", unit = "°C" }

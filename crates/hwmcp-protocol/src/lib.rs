@@ -2,6 +2,7 @@
 //! Modbus and serial-shell instruments be driven through the same model.
 
 pub mod bpio;
+pub mod dps150;
 pub mod modbus;
 pub mod nanovna2;
 pub mod scpi;

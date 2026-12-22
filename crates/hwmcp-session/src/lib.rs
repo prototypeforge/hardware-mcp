@@ -510,6 +510,17 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::Dps150 { path } => {
+                let stream: BoxStream = Box::new(open_serial(path, hwmcp_transport::DEFAULT_USB_BAUD)?);
+                let (transport, found) = self.open_dps150(stream).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "dps150" => {
+                let (transport, found) = self.open_dps150(hwmcp_sim::dps150::connect()).await?;
+                known = Some(found);
+                transport
+            }
             Address::NanovnaV2 { path, baud } => {
                 let (transport, found) = self
                     .open_v2(Box::new(open_serial(path, *baud)?), &address)
@@ -636,6 +647,17 @@ impl SessionManager {
         Err(Error::Driver("no matching Bus Pirate 5 descriptor".into()))
     }
 
+    async fn open_dps150(&self, stream: BoxStream) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::dps150::Facade::connect(stream, self.timeout).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Dps150) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver("no matching DPS-150 descriptor".into()))
+    }
+
     /// Wrap a serial line to a NanoVNA V2 family analyzer and find the driver that recognizes it.
     async fn open_v2(
         &self,
@@ -755,7 +777,8 @@ impl SessionManager {
             .await?
         };
         let mut policy = policy?;
-        if driver.protocol == Protocol::Bpio2 {
+        // Their façades have no raw form a policy could classify.
+        if matches!(driver.protocol, Protocol::Bpio2 | Protocol::Dps150) {
             policy.raw = RawPolicy::Deny;
         }
 
@@ -882,6 +905,13 @@ impl SessionManager {
                         info.alias
                     )))
                 })
+        } else if driver.protocol == Protocol::Dps150 {
+            // Close its session, which hands the front panel back; the output stays as it is.
+            let (reply, done) = oneshot::channel();
+            if requests.send(Request::ShutDown { reply }).await.is_ok() {
+                let _ = tokio::time::timeout(CLOSE_GRACE, done).await;
+            }
+            Ok(())
         } else {
             Ok(())
         };
