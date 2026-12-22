@@ -179,6 +179,7 @@ the spirit of the IVI instrument classes:
 | `signal_generator` | waveform, frequency, amplitude, offset, output state, modulation |
 | `spectrum_analyzer` | center/span, RBW/VBW, markers, trace capture |
 | `electronic_load` | mode (CC/CV/CR/CP), level, input state |
+| `logic_analyzer` | channels, sample rate, trigger, edges, protocol decoding (as device commands so far; no portable tool) |
 
 The portable tools (`measure`, `capture`, `sweep`, `spectrum`, `screenshot`) are implemented once per class against these
 capabilities. A device may belong to several classes (a scope with a built-in generator).

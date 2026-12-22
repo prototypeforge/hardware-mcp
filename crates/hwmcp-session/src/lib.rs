@@ -573,6 +573,29 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::Saleae { id, port } => {
+                let connecting = tokio::net::TcpStream::connect(("127.0.0.1", *port));
+                let stream = tokio::time::timeout(self.timeout, connecting)
+                    .await
+                    .map_err(|_| Error::Timeout(self.timeout.as_millis() as u64))?
+                    .map_err(|e| {
+                        Error::Transport(format!(
+                            "Saleae's software does not answer on port {port} of this computer ({e}); start \
+                             Logic 2 and switch on its automation server in the preferences, or run the \
+                             server of logic2-automation"
+                        ))
+                    })?;
+                let (transport, found) = self.open_saleae(Box::new(stream), id.as_deref()).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model.starts_with("logic") => {
+                let stream = hwmcp_sim::saleae::connect(model)
+                    .ok_or_else(|| Error::NotFound(format!("no simulated instrument {model:?}")))?;
+                let (transport, found) = self.open_saleae(stream, None).await?;
+                known = Some(found);
+                transport
+            }
             Address::Ubertooth { serial } => {
                 let (transport, found) = self
                     .open_ubertooth(open_ubertooth_usb(serial.clone()).await?, &address)
@@ -744,6 +767,22 @@ impl SessionManager {
         Err(Error::Driver("no matching FNB58 descriptor".into()))
     }
 
+    /// Greet Saleae's automation server and find the driver for its analyzer.
+    async fn open_saleae(
+        &self,
+        stream: BoxStream,
+        id: Option<&str>,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::saleae::Facade::connect(stream, id, self.timeout).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Saleae) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver("no matching Saleae descriptor".into()))
+    }
+
     /// Wrap a serial line to a NanoVNA V2 family analyzer and find the driver that recognizes it.
     async fn open_v2(
         &self,
@@ -866,7 +905,12 @@ impl SessionManager {
         // Their façades have no raw form a policy could classify.
         if matches!(
             driver.protocol,
-            Protocol::Bpio2 | Protocol::Dps150 | Protocol::Fnb58 | Protocol::Weact | Protocol::Ft4232h
+            Protocol::Bpio2
+                | Protocol::Dps150
+                | Protocol::Fnb58
+                | Protocol::Saleae
+                | Protocol::Weact
+                | Protocol::Ft4232h
         ) {
             policy.raw = RawPolicy::Deny;
         }
