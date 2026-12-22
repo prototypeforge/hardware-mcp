@@ -114,6 +114,9 @@ pub enum Address {
     /// A FNIRSI FNB58 USB tester on its HID interface: `fnb58://` for the only one
     /// plugged in, or `fnb58://<usb-serial>` to pick one of several.
     Fnb58 { serial: Option<String> },
+    /// A TI CC Debugger: `ccdebugger://` for the only one plugged in, or
+    /// `ccdebugger://<usb-serial>` to pick one of several.
+    CcDebugger { serial: Option<String> },
     /// A DVB-T stick with an RTL2832U as a receiver: `rtlsdr://` for the only one
     /// plugged in, or `rtlsdr://<usb-serial>` to pick one of several.
     Rtlsdr { serial: Option<String> },
@@ -148,7 +151,7 @@ impl Address {
             .split_once("://")
             .ok_or_else(|| bad("expected scheme://, for example tcp://192.168.1.50:5025 or sim://dmm"))?;
         let rest = rest.trim_end_matches('/');
-        if matches!(scheme, "ubertooth" | "fnb58" | "rtlsdr") {
+        if matches!(scheme, "ubertooth" | "fnb58" | "rtlsdr" | "ccdebugger") {
             if !rest.chars().all(|c| c.is_ascii_alphanumeric()) {
                 return Err(bad("a USB serial number may only contain letters and digits"));
             }
@@ -156,6 +159,7 @@ impl Address {
             return Ok(match scheme {
                 "fnb58" => Self::Fnb58 { serial },
                 "rtlsdr" => Self::Rtlsdr { serial },
+                "ccdebugger" => Self::CcDebugger { serial },
                 _ => Self::Ubertooth { serial },
             });
         }
@@ -387,6 +391,7 @@ impl std::fmt::Display for Address {
                 write!(f, "ft4232h://{channel}")?;
                 serial.iter().try_for_each(|s| write!(f, "?serial={s}"))
             }
+            Self::CcDebugger { serial } => write!(f, "ccdebugger://{}", serial.as_deref().unwrap_or("")),
             Self::Rtlsdr { serial } => write!(f, "rtlsdr://{}", serial.as_deref().unwrap_or("")),
             Self::Fnb58 { serial } => write!(f, "fnb58://{}", serial.as_deref().unwrap_or("")),
             Self::Saleae { id, port } => {
@@ -472,8 +477,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rtlsdr_addresses() {
-        for url in ["rtlsdr://", "rtlsdr://00000001"] {
+    fn vendor_usb_addresses() {
+        for url in [
+            "rtlsdr://",
+            "rtlsdr://00000001",
+            "ccdebugger://",
+            "ccdebugger://0100",
+        ] {
             assert_eq!(parse_ok(url).to_string(), url);
         }
         assert!(Address::parse("rtlsdr://a/b").is_err());

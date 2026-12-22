@@ -539,6 +539,18 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::CcDebugger { serial } => {
+                let id = hwmcp_protocol::ccdebugger::usb_id(serial.clone());
+                let usb = hwmcp_transport::usb::open_vendor(&id, "CC Debugger").await?;
+                let (transport, found) = self.open_ccdebugger(Box::new(usb)).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "ccdebugger" => {
+                let (transport, found) = self.open_ccdebugger(hwmcp_sim::ccdebugger::connect()).await?;
+                known = Some(found);
+                transport
+            }
             Address::Rtlsdr { serial } => {
                 let id = hwmcp_protocol::rtlsdr::usb_id(serial.clone());
                 let usb = hwmcp_transport::usb::open_vendor(&id, "RTL-SDR stick").await?;
@@ -736,6 +748,20 @@ impl SessionManager {
             }
         }
         Err(Error::Driver("no matching DPS-150 descriptor".into()))
+    }
+
+    async fn open_ccdebugger(
+        &self,
+        usb: Box<dyn VendorUsb>,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::ccdebugger::Facade::connect(usb).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::CcDebugger) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver("no matching CC Debugger descriptor".into()))
     }
 
     async fn open_rtlsdr(
@@ -938,6 +964,7 @@ impl SessionManager {
                 | Protocol::Weact
                 | Protocol::Ft4232h
                 | Protocol::Rtlsdr
+                | Protocol::CcDebugger
         ) {
             policy.raw = RawPolicy::Deny;
         }
@@ -1065,8 +1092,12 @@ impl SessionManager {
                         info.alias
                     )))
                 })
-        } else if matches!(driver.protocol, Protocol::Dps150 | Protocol::Rtlsdr) {
-            // A DPS-150 gets its front panel back, with its output as it is; an RTL-SDR stick is switched off.
+        } else if matches!(
+            driver.protocol,
+            Protocol::Dps150 | Protocol::Rtlsdr | Protocol::CcDebugger
+        ) {
+            // A DPS-150 gets its front panel back, with its output as it is; an RTL-SDR stick is switched off,
+            // and a chip on a CC Debugger runs again.
             let (reply, done) = oneshot::channel();
             if requests.send(Request::ShutDown { reply }).await.is_ok() {
                 let _ = tokio::time::timeout(CLOSE_GRACE, done).await;

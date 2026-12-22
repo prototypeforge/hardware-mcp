@@ -133,6 +133,7 @@ const KNOWN_USB: &[(u16, u16, &str, &str)] = &[
     (0x21a9, 0x1005, "saleae", SALEAE),
     (0x21a9, 0x1006, "saleae", SALEAE),
     (0x21a9, 0x1007, "saleae", SALEAE),
+    (0x0451, 0x16a2, "ccdebugger", "TI CC Debugger"),
     (0x0bda, 0x2838, "rtlsdr", "RTL2832U receiver (RTL-SDR)"),
     (0x0bda, 0x2832, "rtlsdr", "RTL2832U receiver (RTL-SDR)"),
 ];

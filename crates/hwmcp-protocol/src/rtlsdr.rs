@@ -75,6 +75,7 @@ pub fn usb_id(serial: Option<String>) -> VendorUsbId {
         serial,
         interface: 0,
         bulk_in: 0x81,
+        bulk_out: None,
         packet: TRANSFER,
     }
 }

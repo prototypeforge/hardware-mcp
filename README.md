@@ -175,6 +175,7 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | untested on hardware | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
 | `riden.rd6006` | Riden RD6006 (Modbus) | untested on hardware | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
 | `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
+| `ti.cc_debugger` | TI CC Debugger, for the CC253x, CC254x and other 8051 radio chips | simulator only | halt, step, memory; flash read, page erase, verified write and full erase on the CC253x and CC254x |
 | `realtek.rtlsdr_r820t` | RTL-SDR sticks (RTL2832U with R820T / R820T2) | simulator only | receive only: spectrum 24 to 1766 MHz and signal level, **uncalibrated**; frequency, gain, sample rate, correction, short I/Q captures |
 | `ftdi.ft4232h` | FTDI FT4232H, one channel at a time (Windows only) | contributor-tested on Windows x64: connect, pin levels, internal loopback, all pins inputs; the buses on the simulator only | I2C, SPI modes 0 and 2, JTAG, UART and single pins |
 | `weact.power_monitor_mini` | WeAct Studio Power Monitor Mini V1 | contributor-tested on Windows x64, firmware V1.0.0.1, DC input | voltage, current, power and their peaks, charge and energy, uptime, input kind, shunt; USB-PD source steps and requests, on the simulator only |
@@ -397,6 +398,7 @@ you will [not need the address again](#name-your-devices):
 | `modbus:///dev/ttyUSB0?baud=115200&unit=1` | Modbus RTU on a serial port. `unit` is the device's Modbus address (default 1) |
 | `modbus-tcp://192.168.1.70?unit=1` | Modbus TCP, port 502 unless given |
 | `shell:///dev/ttyACM0` | A text shell on a serial port (classic NanoVNA: -H, -H4) |
+| `ccdebugger://`, `ccdebugger://<usb-serial>`, `sim://ccdebugger` | [TI CC Debugger](docs/DRIVERS.md#ti-cc-debugger) on USB, or a simulated one with a CC2531 |
 | `rtlsdr://`, `rtlsdr://<usb-serial>`, `sim://rtlsdr` | [RTL-SDR receiver](docs/DRIVERS.md#rtl-sdr-receivers) on USB, or a simulated one |
 | `ft4232h://A` to `ft4232h://D`, `ft4232h://A?serial=FT123`, `sim://ft4232h` | One channel of an [FTDI FT4232H](docs/DRIVERS.md#ftdi-ft4232h) through FTDI's Windows driver, or a simulated one |
 | `weact://COM15`, `weact:///dev/ttyACM0`, `sim://weact` | [WeAct Studio Power Monitor Mini](docs/DRIVERS.md#weact-studio-power-monitor-mini-v1) on its USB serial port, or a simulated one |
