@@ -119,6 +119,7 @@ pub fn usb_id(serial: Option<String>) -> VendorUsbId {
         ids: vec![(VENDOR, PRODUCT)],
         serial,
         interface: 0,
+        alternate: 0,
         bulk_in: 0x84,
         bulk_out: Some(0x04),
         packet: PACKET,

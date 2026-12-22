@@ -177,6 +177,7 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
 | `robotell.usb_can` | Robotell USB-CAN adapter | contributor-tested on Windows x64: connect, settings, filters; frames on the simulator only | send and receive CAN frames, bit rate, fourteen filters, retransmission and recovery |
 | `wch.ch9143` | WCH CH9143 USB / UART / BLE bridge (WeAct Studio board) | partly tried on Windows x64, see [DRIVERS.md](docs/DRIVERS.md#wch-ch9143) | send and receive over the UART and Bluetooth; with its AT switch on, addresses, power, connection interval and UART settings |
+| `cypress.fx2_logic8` | 8-channel, 24 MHz USB logic analyzers with a Cypress FX2LP | simulator only | timed, edge- and pulse-triggered captures; edges, frequency, duty cycle; I2C, SPI and serial decoding |
 | `ti.cc_debugger` | TI CC Debugger, for the CC253x, CC254x and other 8051 radio chips | simulator only | halt, step, memory; flash read, page erase, verified write and full erase on the CC253x and CC254x |
 | `realtek.rtlsdr_r820t` | RTL-SDR sticks (RTL2832U with R820T / R820T2) | simulator only | receive only: spectrum 24 to 1766 MHz and signal level, **uncalibrated**; frequency, gain, sample rate, correction, short I/Q captures |
 | `ftdi.ft4232h` | FTDI FT4232H, one channel at a time (Windows only) | contributor-tested on Windows x64: connect, pin levels, internal loopback, all pins inputs; the buses on the simulator only | I2C, SPI modes 0 and 2, JTAG, UART and single pins |
@@ -402,6 +403,7 @@ you will [not need the address again](#name-your-devices):
 | `shell:///dev/ttyACM0` | A text shell on a serial port (classic NanoVNA: -H, -H4) |
 | `robotell://COM20`, `robotell:///dev/ttyUSB0`, `sim://robotell` | [Robotell USB-CAN adapter](docs/DRIVERS.md#robotell-usb-can) on its USB serial port, or a simulated one on a bus with one other member |
 | `ch9143://COM21`, `ch9143:///dev/ttyACM0?baud=9600`, `sim://ch9143` | [WCH CH9143 bridge](docs/DRIVERS.md#wch-ch9143) on its USB serial port, or a simulated one |
+| `fx2logic://`, `sim://fx2logic` | An inexpensive [8-channel logic analyzer](docs/DRIVERS.md#fx2lp-logic-analyzers) on USB, or a simulated one |
 | `ccdebugger://`, `ccdebugger://<usb-serial>`, `sim://ccdebugger` | [TI CC Debugger](docs/DRIVERS.md#ti-cc-debugger) on USB, or a simulated one with a CC2531 |
 | `rtlsdr://`, `rtlsdr://<usb-serial>`, `sim://rtlsdr` | [RTL-SDR receiver](docs/DRIVERS.md#rtl-sdr-receivers) on USB, or a simulated one |
 | `ft4232h://A` to `ft4232h://D`, `ft4232h://A?serial=FT123`, `sim://ft4232h` | One channel of an [FTDI FT4232H](docs/DRIVERS.md#ftdi-ft4232h) through FTDI's Windows driver, or a simulated one |

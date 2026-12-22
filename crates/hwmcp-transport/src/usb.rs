@@ -151,6 +151,12 @@ pub async fn open_vendor(id: &crate::VendorUsbId, what: &str) -> Result<NusbVend
         .detach_and_claim_interface(id.interface)
         .await
         .map_err(|e| usb_error("interface claim", e))?;
+    if id.alternate != 0 {
+        interface
+            .set_alt_setting(id.alternate)
+            .await
+            .map_err(|e| usb_error("interface setting", e))?;
+    }
     let input = interface
         .endpoint::<Bulk, In>(id.bulk_in)
         .map_err(|e| usb_error("endpoint", e))?;
@@ -265,6 +271,38 @@ impl crate::VendorUsb for NusbVendor {
                 Err(Error::Timeout(timeout.as_millis() as u64))
             }
         }
+    }
+
+    async fn stream_start(&mut self, transfers: usize, size: usize) -> Result<()> {
+        for _ in 0..transfers {
+            let buffer = self.input.allocate(size);
+            self.input.submit(buffer);
+        }
+        Ok(())
+    }
+
+    async fn stream_next(&mut self, timeout: Duration) -> Result<Vec<u8>> {
+        let done = tokio::time::timeout(timeout, self.input.next_complete())
+            .await
+            .map_err(|_| Error::Timeout(timeout.as_millis() as u64))?;
+        done.status.map_err(|e| usb_error("read", e))?;
+        let data = done.buffer.to_vec();
+        let mut buffer = done.buffer;
+        buffer.clear();
+        self.input.submit(buffer);
+        Ok(data)
+    }
+
+    async fn stream_stop(&mut self) -> Result<()> {
+        self.input.cancel_all();
+        while self.input.pending() > 0 {
+            let _ = self.input.next_complete().await;
+        }
+        Ok(())
+    }
+
+    fn packet_size(&self) -> usize {
+        self.input.max_packet_size()
     }
 
     fn release(&self) -> u16 {

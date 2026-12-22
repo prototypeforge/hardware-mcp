@@ -119,6 +119,9 @@ pub enum Address {
     /// A FNIRSI FNB58 USB tester on its HID interface: `fnb58://` for the only one
     /// plugged in, or `fnb58://<usb-serial>` to pick one of several.
     Fnb58 { serial: Option<String> },
+    /// An inexpensive 8-channel logic analyzer with a Cypress FX2LP: `fx2logic://` for the
+    /// only one plugged in, or `fx2logic://<usb-serial>` for one that has a serial number.
+    Fx2Logic { serial: Option<String> },
     /// A TI CC Debugger: `ccdebugger://` for the only one plugged in, or
     /// `ccdebugger://<usb-serial>` to pick one of several.
     CcDebugger { serial: Option<String> },
@@ -156,7 +159,10 @@ impl Address {
             .split_once("://")
             .ok_or_else(|| bad("expected scheme://, for example tcp://192.168.1.50:5025 or sim://dmm"))?;
         let rest = rest.trim_end_matches('/');
-        if matches!(scheme, "ubertooth" | "fnb58" | "rtlsdr" | "ccdebugger") {
+        if matches!(
+            scheme,
+            "ubertooth" | "fnb58" | "rtlsdr" | "ccdebugger" | "fx2logic"
+        ) {
             if !rest.chars().all(|c| c.is_ascii_alphanumeric()) {
                 return Err(bad("a USB serial number may only contain letters and digits"));
             }
@@ -164,6 +170,7 @@ impl Address {
             return Ok(match scheme {
                 "fnb58" => Self::Fnb58 { serial },
                 "rtlsdr" => Self::Rtlsdr { serial },
+                "fx2logic" => Self::Fx2Logic { serial },
                 "ccdebugger" => Self::CcDebugger { serial },
                 _ => Self::Ubertooth { serial },
             });
@@ -406,6 +413,7 @@ impl std::fmt::Display for Address {
                 write!(f, "ft4232h://{channel}")?;
                 serial.iter().try_for_each(|s| write!(f, "?serial={s}"))
             }
+            Self::Fx2Logic { serial } => write!(f, "fx2logic://{}", serial.as_deref().unwrap_or("")),
             Self::CcDebugger { serial } => write!(f, "ccdebugger://{}", serial.as_deref().unwrap_or("")),
             Self::Rtlsdr { serial } => write!(f, "rtlsdr://{}", serial.as_deref().unwrap_or("")),
             Self::Fnb58 { serial } => write!(f, "fnb58://{}", serial.as_deref().unwrap_or("")),
@@ -516,6 +524,7 @@ mod tests {
         for url in [
             "rtlsdr://",
             "rtlsdr://00000001",
+            "fx2logic://",
             "ccdebugger://",
             "ccdebugger://0100",
         ] {

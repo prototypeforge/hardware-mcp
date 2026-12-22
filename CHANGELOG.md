@@ -15,6 +15,11 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **8-channel, 24 MHz USB logic analyzers with a Cypress FX2LP** (`cypress.fx2_logic8`,
+  `fx2logic://`, `sim://fx2logic`), the inexpensive ones with USB ID 0925:3881: timed, edge- and
+  pulse-triggered captures from 50 kHz to 24 MHz; edges, frequency and duty cycle; I2C, SPI and
+  serial decoding. The program the chip needs is part of hardware-mcp and goes into its RAM on
+  connecting. Discovery lists the analyzer. Tested on the simulator only.
 - **Robotell USB-CAN** adapter (`robotell.usb_can`, `robotell://COM20`, `sim://robotell`): sends
   data and remote frames, keeps received ones with their time until they are read, and sets the
   bit rate, the filters, retransmission and recovery. Settings live in the adapter's flash, so
