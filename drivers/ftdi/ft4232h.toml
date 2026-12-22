@@ -1,0 +1,234 @@
+# One channel of an FTDI FT4232H USB bridge: I2C, SPI, JTAG, UART and pins.
+[driver]
+id       = "ftdi.ft4232h"
+name     = "FTDI FT4232H channel (I2C, SPI, JTAG, UART, pins)"
+class    = ["generic"]
+protocol = "ft4232h"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["FTDI,FT4232H,,"]
+notes = """
+Each of the chip's four channels is a device of its own: ft4232h://A to
+ft4232h://D, with ?serial= to pick one of several chips. Windows only so far,
+through FTDI's driver (ftd2xx.dll). A channel and its COM port cannot be open
+at once; the other channels keep theirs, so serial:// still works for them.
+I2C, SPI and JTAG are on channels A and B; C and D have the UART and pins.
+Pin n is xDBUSn of the channel, e.g. AD0 to AD7:
+  I2C   0 SCL, 1 and 2 joined to SDA; pull-ups to the target's supply needed
+  SPI   0 SCK, 1 MOSI, 2 MISO, 3 CS (low while selected); modes 0 and 2
+  JTAG  0 TCK, 1 TDI, 2 TDO, 3 TMS
+  UART  0 TXD, 1 RXD, 2 RTS#, 3 CTS#, 4 DTR#, 5 DSR#, 6 DCD#, 7 RI#
+Pins drive 3.3 V and are not a supply. Connecting changes nothing. Until a mode
+is chosen, and again after disconnecting, the chip's UART drives pins 0, 2 and 4
+high; system.safe_state makes every pin an input for as long as it is connected.
+SCL is driven, not released, so a target that stretches the clock is not
+waited for, and only one master may be on the bus.
+One board was tested on Windows: connect, pin levels, the internal loopback and
+all pins inputs. The buses, the UART and driven pins are tested on the simulator only.
+Not mapped: writing the EEPROM, SPI modes 1 and 3, hardware flow control.
+"""
+
+[identify]
+manufacturer = "FTDI"
+model        = "MODEL?"
+serial       = "SN?"
+
+[[match]]
+idn = { manufacturer = "FTDI", model = "FT4232H" }
+
+[[command]]
+id     = "status.channel"
+doc    = "The channel, its mode and clock, and for each pin the level, whether it is driven and what it is in this mode, as JSON. Changes nothing."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id     = "system.self_test"
+doc    = "Send 256 bytes through the serial engine's internal loopback and compare them. Tests the chip and the USB link, not the pins: they are inputs meanwhile and stay so. Channels A and B, outside any bus mode."
+safety = "actuate"
+get    = "TEST?"
+
+[[command]]
+id     = "pins.output"
+doc    = "Drive a pin high (true) or low (false) at 3.3 V. Check that nothing else drives the line. The first use makes the other pins inputs. Pins of the bus in use are refused; the others can be driven beside it, e.g. as a reset or a second chip select."
+safety = "actuate"
+args   = [
+  { name = "pin", type = "int", min = 0, max = 7 },
+  { name = "high", type = "bool" },
+]
+action = "PIN:OUT {pin} {high}"
+
+[[command]]
+id     = "pins.input"
+doc    = "Make a pin an input, so it no longer drives the line. Read the levels with status.channel."
+safety = "actuate"
+args   = [{ name = "pin", type = "int", min = 0, max = 7 }]
+action = "PIN:IN {pin}"
+
+[[command]]
+id     = "i2c.begin"
+doc    = "Switch to I2C: SCL on pin 0, SDA on pins 1 and 2 joined."
+safety = "actuate"
+args   = [{ name = "speed", type = "int", min = 10, max = 1000, doc = "Clock in kHz, usually 100 or 400." }]
+action = "I2C:BEGIN {speed}"
+
+[[command]]
+id     = "i2c.scan"
+doc    = "7-bit addresses 0x08 to 0x77 that acknowledge, as a JSON array of numbers. Sends each address byte alone, no data. Needs I2C mode."
+safety = "actuate"
+get    = "I2C:SCAN?"
+
+[[command]]
+id     = "i2c.read"
+doc    = "Read bytes starting at an 8-bit register: writes the register index, then reads after a repeated start. JSON with address, register, data and hex. Needs I2C mode."
+safety = "actuate"
+args   = [
+  { name = "address", type = "int", min = 8, max = 119, doc = "7-bit I2C address in decimal, e.g. 41 for 0x29." },
+  { name = "register", type = "int", min = 0, max = 255, doc = "First register index in decimal, e.g. 192 for 0xC0." },
+  { name = "count", type = "int", min = 1, max = 4096, doc = "Bytes to read." },
+]
+get    = "I2C:READ? {address} {register} {count}"
+
+[[command]]
+id     = "i2c.write"
+doc    = "Write any bytes to an I2C device: START, address, data, STOP; ends at the first byte that is not acknowledged. For most devices the first byte is a register index. Can change stored settings, including an EEPROM. Needs I2C mode."
+safety = "actuate"
+args   = [
+  { name = "address", type = "int", min = 8, max = 119, doc = "7-bit I2C address in decimal, e.g. 41 for 0x29." },
+  { name = "data", type = "bytes", min = 1, max = 1024, doc = "Bytes in hex without the address, e.g. \"00 0F\"." },
+]
+action = "I2C:WRITE {address} {data}"
+
+[[command]]
+id     = "i2c.transfer"
+doc    = "Write any bytes, then read after a repeated start, e.g. for devices with 16-bit register addresses. JSON with address, written, data and hex. Needs I2C mode."
+safety = "actuate"
+args   = [
+  { name = "address", type = "int", min = 8, max = 119, doc = "7-bit I2C address in decimal, e.g. 41 for 0x29." },
+  { name = "write", type = "bytes", min = 1, max = 1024, doc = "Bytes in hex without the address, e.g. \"01 0F\"." },
+  { name = "count", type = "int", min = 1, max = 4096, doc = "Bytes to read." },
+]
+get    = "I2C:TRANSFER? {address} {write} {count}"
+
+[[command]]
+id     = "i2c.receive"
+doc    = "Read bytes without writing a register index first. JSON with address, data and hex. Needs I2C mode."
+safety = "actuate"
+args   = [
+  { name = "address", type = "int", min = 8, max = 119, doc = "7-bit I2C address in decimal, e.g. 41 for 0x29." },
+  { name = "count", type = "int", min = 1, max = 4096, doc = "Bytes to read." },
+]
+get    = "I2C:RECEIVE? {address} {count}"
+
+[[command]]
+id     = "spi.begin"
+doc    = "Switch to SPI, most significant bit first: SCK on pin 0, MOSI 1, MISO 2, CS 3 (high until a transfer)."
+safety = "actuate"
+args   = [
+  { name = "speed", type = "int", min = 1, max = 30000, doc = "Clock in kHz; the next lower one the chip has is used." },
+  { name = "mode", type = "enum", values = ["0", "2"], doc = "0: clock idles low; 2: clock idles high. Data is sampled on the first edge in both." },
+]
+action = "SPI:BEGIN {speed} {mode}"
+
+[[command]]
+id     = "spi.transfer"
+doc    = "Full duplex in one selection: sends the bytes and returns as many that came in meanwhile, as JSON with data and hex. Needs SPI mode."
+safety = "actuate"
+args   = [{ name = "data", type = "bytes", min = 1, max = 4096, doc = "Bytes in hex." }]
+get    = "SPI:TRANSFER? {data}"
+
+[[command]]
+id     = "spi.read"
+doc    = "Write bytes, then read while sending zeros, in one selection, e.g. write 9F and read 3 for the id of a flash memory. JSON with the data read and its hex. Needs SPI mode."
+safety = "actuate"
+args   = [
+  { name = "write", type = "bytes", min = 1, max = 4096, doc = "Bytes in hex, e.g. \"9F\"." },
+  { name = "count", type = "int", min = 1, max = 4096, doc = "Bytes to read." },
+]
+get    = "SPI:READ? {write} {count}"
+
+[[command]]
+id     = "spi.write"
+doc    = "Write bytes in one selection and ignore what comes in. Can change the target, e.g. erase a flash memory. Needs SPI mode."
+safety = "actuate"
+args   = [{ name = "data", type = "bytes", min = 1, max = 4096, doc = "Bytes in hex." }]
+action = "SPI:WRITE {data}"
+
+[[command]]
+id     = "jtag.begin"
+doc    = "Switch to JTAG (TCK on pin 0, TDI 1, TDO 2, TMS 3), reset the chain's controllers and wait in Run-Test/Idle."
+safety = "actuate"
+args   = [{ name = "speed", type = "int", min = 1, max = 30000, doc = "TCK in kHz; the next lower one the chip has is used." }]
+action = "JTAG:BEGIN {speed}"
+
+[[command]]
+id     = "jtag.scan"
+doc    = "The devices of the chain, the one nearest to TDO first, as JSON: idcode with its manufacturer, part and version fields, or null for a device without one. Up to 16. Resets the chain. Empty when TDO stays high: nothing connected, or no power. Needs JTAG mode."
+safety = "actuate"
+get    = "JTAG:IDS?"
+
+[[command]]
+id     = "jtag.reset"
+doc    = "Take the chain through Test-Logic-Reset to Run-Test/Idle. Needs JTAG mode."
+safety = "actuate"
+action = "JTAG:RESET"
+
+[[command]]
+id     = "jtag.shift_ir"
+doc    = "Shift the instruction register of the whole chain and end in Run-Test/Idle. JSON with bits and the hex shifted out. Which instructions are harmless depends on the target. Needs JTAG mode."
+safety = "actuate"
+args   = [
+  { name = "bits", type = "int", min = 1, max = 32768 },
+  { name = "data", type = "bytes", min = 1, max = 4096, doc = "Hex, just enough bytes for the bits: first byte first, its lowest bit first." },
+]
+get    = "JTAG:IR? {bits} {data}"
+
+[[command]]
+id     = "jtag.shift_dr"
+doc    = "Shift the data register of the whole chain and end in Run-Test/Idle. JSON with bits and the hex shifted out. Needs JTAG mode."
+safety = "actuate"
+args   = [
+  { name = "bits", type = "int", min = 1, max = 32768 },
+  { name = "data", type = "bytes", min = 1, max = 4096, doc = "Hex, just enough bytes for the bits: first byte first, its lowest bit first." },
+]
+get    = "JTAG:DR? {bits} {data}"
+
+[[command]]
+id     = "jtag.idle"
+doc    = "Clock TCK in Run-Test/Idle, which some targets need to carry out an instruction. Needs JTAG mode."
+safety = "actuate"
+args   = [{ name = "clocks", type = "int", min = 1, max = 100000 }]
+action = "JTAG:IDLE {clocks}"
+
+[[command]]
+id     = "uart.begin"
+doc    = "Switch to the UART with these line settings, without flow control: TXD on pin 0, RXD 1. Discards what was received before."
+safety = "actuate"
+args   = [
+  { name = "baud", type = "int", min = 300, max = 12000000, doc = "Usually 115200." },
+  { name = "format", type = "enum", values = ["8N1", "8N2", "8E1", "8E2", "8O1", "8O2", "7N1", "7N2", "7E1", "7E2", "7O1", "7O2"], doc = "Data bits, parity, stop bits." },
+]
+action = "UART:BEGIN {baud} {format}"
+
+[[command]]
+id     = "uart.write"
+doc    = "Send bytes. For text, give its bytes in hex, with the line ending the target wants (0D, 0A or both). Needs uart.begin."
+safety = "actuate"
+args   = [{ name = "data", type = "bytes", min = 1, max = 4096, doc = "Bytes in hex." }]
+action = "UART:WRITE {data}"
+
+[[command]]
+id     = "uart.read"
+doc    = "What was received since uart.begin or the last read: returns when count bytes are there or the time is over, as JSON with count, hex and text. Needs uart.begin."
+safety = "actuate"
+args   = [
+  { name = "count", type = "int", min = 1, max = 4096, doc = "Most bytes to return." },
+  { name = "wait_ms", type = "int", min = 1, max = 3000, doc = "Longest wait in ms." },
+]
+get    = "UART:READ? {count} {wait_ms}"
+
+[[command]]
+id     = "system.safe_state"
+doc    = "Leave every mode and make all eight pins inputs."
+safety = "actuate"
+action = "SAFE"

@@ -660,6 +660,7 @@ dependencies = [
  "hwmcp-protocol",
  "hwmcp-transport",
  "prost",
+ "serde_json",
  "tokio",
 ]
 

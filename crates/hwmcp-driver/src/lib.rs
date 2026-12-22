@@ -90,6 +90,10 @@ const BUILTIN: &[(&str, &str)] = &[
         include_str!("../../../drivers/saleae/mso.toml"),
     ),
     (
+        "ftdi/ft4232h.toml",
+        include_str!("../../../drivers/ftdi/ft4232h.toml"),
+    ),
+    (
         "weact/power_monitor_mini.toml",
         include_str!("../../../drivers/weact/power_monitor_mini.toml"),
     ),
@@ -140,6 +144,8 @@ pub enum Protocol {
     Saleae,
     /// The binary protocol of the WeAct Studio Power Monitor Mini, through its text façade.
     Weact,
+    /// One channel of an FTDI FT4232H, through its text façade.
+    Ft4232h,
 }
 
 impl Protocol {
@@ -156,6 +162,7 @@ impl Protocol {
             Self::Fnb58 => "fnb58",
             Self::Saleae => "saleae",
             Self::Weact => "weact",
+            Self::Ft4232h => "ft4232h",
         }
     }
 }
@@ -826,7 +833,8 @@ impl Driver {
                 | Protocol::Dps150
                 | Protocol::Fnb58
                 | Protocol::Saleae
-                | Protocol::Weact,
+                | Protocol::Weact
+                | Protocol::Ft4232h,
             ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),

@@ -539,6 +539,22 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::Ft4232h { channel, serial } => {
+                let (channel, serial) = (*channel, serial.clone());
+                let port = tokio::task::spawn_blocking(move || {
+                    hwmcp_transport::ftdi::open(channel, serial.as_deref())
+                })
+                .await
+                .map_err(|e| Error::Transport(format!("FT4232H task failed: {e}")))??;
+                let (transport, found) = self.open_ft4232h(port, channel).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "ft4232h" => {
+                let (transport, found) = self.open_ft4232h(hwmcp_sim::ft4232h::connect('A'), 'A').await?;
+                known = Some(found);
+                transport
+            }
             Address::Weact { path } => {
                 let stream: BoxStream = Box::new(open_serial(path, hwmcp_transport::DEFAULT_USB_BAUD)?);
                 let (transport, found) = self.open_weact(stream).await?;
@@ -710,6 +726,21 @@ impl SessionManager {
         Err(Error::Driver("no matching DPS-150 descriptor".into()))
     }
 
+    async fn open_ft4232h(
+        &self,
+        port: Box<dyn hwmcp_transport::ftdi::FtdiPort>,
+        channel: char,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::ft4232h::Facade::new(port, channel, self.timeout);
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Ft4232h) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver("no matching FT4232H descriptor".into()))
+    }
+
     async fn open_weact(&self, stream: BoxStream) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
         let facade = hwmcp_protocol::weact::Facade::connect(stream, self.timeout).await?;
         let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
@@ -874,7 +905,12 @@ impl SessionManager {
         // Their façades have no raw form a policy could classify.
         if matches!(
             driver.protocol,
-            Protocol::Bpio2 | Protocol::Dps150 | Protocol::Fnb58 | Protocol::Saleae | Protocol::Weact
+            Protocol::Bpio2
+                | Protocol::Dps150
+                | Protocol::Fnb58
+                | Protocol::Saleae
+                | Protocol::Weact
+                | Protocol::Ft4232h
         ) {
             policy.raw = RawPolicy::Deny;
         }
@@ -1015,7 +1051,8 @@ impl SessionManager {
         // With its channel closed the task ends by itself once it is idle. One that is
         // stuck in an exchange is stopped, which closes the port or socket it holds.
         // A serial port is waited for: it cannot be opened again while it is held.
-        let holds_port = Address::parse(&info.address).is_ok_and(|a| a.port_path().is_some());
+        let holds_port = Address::parse(&info.address)
+            .is_ok_and(|a| a.port_path().is_some() || matches!(a, Address::Ft4232h { .. }));
         drop(requests);
         let closing = async move {
             if tokio::time::timeout(CLOSE_GRACE, &mut actor).await.is_err() {

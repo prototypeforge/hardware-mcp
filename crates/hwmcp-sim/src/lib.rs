@@ -16,6 +16,7 @@ pub mod bpio;
 mod dmm;
 pub mod dps150;
 pub mod fnb58;
+pub mod ft4232h;
 mod lan;
 mod png;
 pub mod psu;
@@ -46,6 +47,7 @@ pub const MODELS: &[&str] = &[
     "logicpro16",
     "logicmso",
     "weact",
+    "ft4232h",
 ];
 
 /// A simulated instrument: consumes one program message, may produce a
@@ -56,7 +58,8 @@ pub trait Instrument: Send {
 
 /// Create a simulated SCPI instrument by model name. The power supply
 /// (Modbus) and the network analyzer (serial shell) are not message based:
-/// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`], [`fnb58::connect`], [`saleae::connect`] and [`weact::connect`].
+/// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`],
+/// [`fnb58::connect`], [`saleae::connect`], [`weact::connect`] and [`ft4232h::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {
     match model {
         "dmm" => Ok(Box::new(SimDmm::default())),

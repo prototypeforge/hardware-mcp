@@ -15,6 +15,11 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **FTDI FT4232H** (`ftdi.ft4232h`, `ft4232h://A` to `ft4232h://D`, `sim://ft4232h`): each channel
+  as a device with I2C, SPI (modes 0 and 2), JTAG (chain scan, IR and DR shifts), UART and single
+  pins, and a self-test through the chip's internal loopback. I2C reports lines that are not high,
+  data pins that are not joined and the byte that was not acknowledged. Windows only, through the
+  `ftd2xx.dll` that FTDI's driver installs. Discovery lists the chip.
 - **WeAct Studio Power Monitor Mini V1** (`weact.power_monitor_mini`, `weact://COM15`,
   `sim://weact`): voltage, current and power and their peaks, the meter's charge and energy
   counters and their reset, uptime, the kind of input and the shunt; fed by a USB-PD source, its

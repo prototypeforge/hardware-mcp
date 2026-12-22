@@ -83,6 +83,8 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
                 .then(|| "is not in the FNB58 facade dialect".to_string()),
             Protocol::Saleae => (!hwmcp_protocol::saleae::allowed(&message))
                 .then(|| "is not in the Saleae facade dialect".to_string()),
+            Protocol::Ft4232h => (!hwmcp_protocol::ft4232h::allowed(&message))
+                .then(|| "is not in the FT4232H facade dialect".to_string()),
             Protocol::Weact => (!hwmcp_protocol::weact::allowed(&message))
                 .then(|| "is not in the WeAct Power Monitor facade dialect".to_string()),
             Protocol::NanovnaV2 => match hwmcp_protocol::nanovna2::Command::parse(&message) {

@@ -4,6 +4,7 @@
 pub mod bpio;
 pub mod dps150;
 pub mod fnb58;
+pub mod ft4232h;
 pub mod modbus;
 pub mod nanovna2;
 pub mod saleae;

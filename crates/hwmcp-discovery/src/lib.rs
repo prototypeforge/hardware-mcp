@@ -145,6 +145,13 @@ pub fn usb_address(
     serial: Option<&str>,
 ) -> Option<(String, &'static str)> {
     let serial = serial.filter(|s| !s.is_empty());
+    if (vendor, product) == (0x0403, 0x6011) {
+        let address = match serial.filter(|s| s.chars().all(|c| c.is_ascii_alphanumeric())) {
+            Some(serial) => format!("ft4232h://A?serial={serial}"),
+            None => "ft4232h://A".into(),
+        };
+        return Some((address, "FTDI FT4232H, channel A of A to D"));
+    }
     if let Some((_, _, scheme, what)) = KNOWN_USB.iter().find(|k| (k.0, k.1) == (vendor, product)) {
         // Logic 2 names devices itself; whether by the USB serial number is not documented.
         let serial = serial.filter(|_| *scheme != "saleae");
@@ -293,6 +300,10 @@ mod tests {
         let (address, note) = serial_address("COM13", "USB serial adapter 2e3c:5558");
         assert_eq!(address, "fnb58://");
         assert!(note.contains("HID"), "{note}");
+        let (address, _) = usb_address(0x0403, 0x6011, false, None).unwrap();
+        assert_eq!(address, "ft4232h://A");
+        let (address, _) = usb_address(0x0403, 0x6011, false, Some("FT4ABC12")).unwrap();
+        assert_eq!(address, "ft4232h://A?serial=FT4ABC12");
         let (address, what) = usb_address(0x2e3c, 0x5558, false, Some("0C9D66AD3C64")).unwrap();
         assert_eq!(
             (address.as_str(), what),
