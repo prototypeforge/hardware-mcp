@@ -1,6 +1,6 @@
 # 0001. Devices stay out of the core
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 
 ## The statement

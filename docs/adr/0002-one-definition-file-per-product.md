@@ -1,6 +1,6 @@
 # 0002. One definition file per hardware product
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 
 ## Context
