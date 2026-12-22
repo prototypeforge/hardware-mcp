@@ -90,6 +90,10 @@ const BUILTIN: &[(&str, &str)] = &[
         include_str!("../../../drivers/saleae/mso.toml"),
     ),
     (
+        "robotell/usb_can.toml",
+        include_str!("../../../drivers/robotell/usb_can.toml"),
+    ),
+    (
         "wch/ch9143.toml",
         include_str!("../../../drivers/wch/ch9143.toml"),
     ),
@@ -164,6 +168,8 @@ pub enum Protocol {
     CcDebugger,
     /// A WCH CH9143 bridge, through its text façade.
     Ch9143,
+    /// A Robotell USB-CAN adapter, through its text façade.
+    Robotell,
 }
 
 impl Protocol {
@@ -184,6 +190,7 @@ impl Protocol {
             Self::Rtlsdr => "rtlsdr",
             Self::CcDebugger => "cc_debugger",
             Self::Ch9143 => "ch9143",
+            Self::Robotell => "robotell",
         }
     }
 }
@@ -858,7 +865,8 @@ impl Driver {
                 | Protocol::Ft4232h
                 | Protocol::Rtlsdr
                 | Protocol::CcDebugger
-                | Protocol::Ch9143,
+                | Protocol::Ch9143
+                | Protocol::Robotell,
             ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
