@@ -6,6 +6,7 @@ pub mod dps150;
 pub mod fnb58;
 pub mod modbus;
 pub mod nanovna2;
+pub mod saleae;
 pub mod scpi;
 pub mod shell;
 pub mod ubertooth;

@@ -127,7 +127,14 @@ const KNOWN_USB: &[(u16, u16, &str, &str)] = &[
     (0x1d50, 0x6002, "ubertooth", "Ubertooth One"),
     (0x1d50, 0x6000, "ubertooth", "Ubertooth Zero"),
     (0x2e3c, 0x5558, "fnb58", "FNIRSI FNB58 USB tester"),
+    (0x21a9, 0x1001, "saleae", SALEAE),
+    (0x21a9, 0x1003, "saleae", SALEAE),
+    (0x21a9, 0x1004, "saleae", SALEAE),
+    (0x21a9, 0x1005, "saleae", SALEAE),
+    (0x21a9, 0x1006, "saleae", SALEAE),
+    (0x21a9, 0x1007, "saleae", SALEAE),
 ];
+const SALEAE: &str = "Saleae logic analyzer; needs Saleae's Logic 2 running with its automation server on";
 
 /// The address one USB device is reached at, and a description when its own is missing.
 /// `None`: not an instrument this program can talk to.
@@ -139,6 +146,8 @@ pub fn usb_address(
 ) -> Option<(String, &'static str)> {
     let serial = serial.filter(|s| !s.is_empty());
     if let Some((_, _, scheme, what)) = KNOWN_USB.iter().find(|k| (k.0, k.1) == (vendor, product)) {
+        // Logic 2 names devices itself; whether by the USB serial number is not documented.
+        let serial = serial.filter(|_| *scheme != "saleae");
         // Only letters and digits survive in such an address; anything else selects "the only one".
         let serial = serial.filter(|s| s.chars().all(|c| c.is_ascii_alphanumeric()));
         return Some((format!("{scheme}://{}", serial.unwrap_or("")), what));
@@ -288,6 +297,11 @@ mod tests {
         assert_eq!(
             (address.as_str(), what),
             ("fnb58://0C9D66AD3C64", "FNIRSI FNB58 USB tester")
+        );
+        let (address, what) = usb_address(0x21a9, 0x1006, false, Some("123")).unwrap();
+        assert!(
+            address == "saleae://" && what.contains("Logic 2"),
+            "{address} {what}"
         );
         let (address, _) = serial_address("COM8", "USB serial adapter 1209:7331");
         assert_eq!(address, "serial://COM8?baud=9600");
