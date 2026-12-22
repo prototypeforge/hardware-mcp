@@ -116,12 +116,18 @@ pub enum Address {
     /// An Ubertooth One on USB: `ubertooth://` for the only one plugged in, or
     /// `ubertooth://<usb-serial>` to pick one of several.
     Ubertooth { serial: Option<String> },
+    /// A Saleae logic analyzer, through the automation server of Saleae's Logic 2 software
+    /// on this computer: `saleae://` for the only one connected, or `saleae://<device-id>`.
+    /// `?port=` when the server does not listen on its usual port.
+    Saleae { id: Option<String>, port: u16 },
     /// A bridge program the operator configured: `plugin://name`.
     Plugin { name: String },
     /// Built-in simulated instrument: `sim://dmm`.
     Sim { model: String },
 }
 
+/// Where Logic 2 serves its automation API.
+pub const SALEAE_PORT: u16 = 10430;
 /// Default Modbus TCP port.
 pub const DEFAULT_MODBUS_PORT: u16 = 502;
 /// Default serial line speed for Modbus RTU and shell instruments, which are mostly USB serial devices.
@@ -144,6 +150,26 @@ impl Address {
                 Self::Fnb58 { serial }
             } else {
                 Self::Ubertooth { serial }
+            });
+        }
+        if scheme == "saleae" {
+            let (id, query) = rest.split_once('?').unwrap_or((rest, ""));
+            let id = id.trim_end_matches('/');
+            if !id.chars().all(|c| c.is_ascii_alphanumeric()) {
+                return Err(bad("a Saleae device id may only contain letters and digits"));
+            }
+            let port = match query.split_once('=') {
+                None if query.is_empty() => SALEAE_PORT,
+                Some(("port", port)) => port
+                    .parse()
+                    .ok()
+                    .filter(|p| *p != 0)
+                    .ok_or_else(|| bad("invalid port"))?,
+                _ => return Err(bad(&format!("unknown option {query:?}"))),
+            };
+            return Ok(Self::Saleae {
+                id: (!id.is_empty()).then(|| id.to_string()),
+                port,
             });
         }
         if rest.is_empty() {
@@ -285,7 +311,7 @@ impl Address {
                 model: rest.to_ascii_lowercase(),
             }),
             other => Err(bad(&format!(
-                "unsupported scheme {other:?} (supported: tcp, hislip, vxi11, usbtmc, serial, modbus, modbus-tcp, shell, plugin, sim)"
+                "unsupported scheme {other:?} (supported: tcp, hislip, vxi11, usbtmc, serial, modbus, modbus-tcp, shell, saleae, plugin, sim)"
             ))),
         }
     }
@@ -334,6 +360,13 @@ impl std::fmt::Display for Address {
             }
             Self::Ubertooth { serial } => write!(f, "ubertooth://{}", serial.as_deref().unwrap_or("")),
             Self::Fnb58 { serial } => write!(f, "fnb58://{}", serial.as_deref().unwrap_or("")),
+            Self::Saleae { id, port } => {
+                write!(f, "saleae://{}", id.as_deref().unwrap_or(""))?;
+                match *port {
+                    SALEAE_PORT => Ok(()),
+                    port => write!(f, "?port={port}"),
+                }
+            }
             Self::Plugin { name } => write!(f, "plugin://{name}"),
             Self::Sim { model } => write!(f, "sim://{model}"),
         }
@@ -374,6 +407,8 @@ impl Address {
             | Self::Hislip { host, .. }
             | Self::Vxi11 { host, .. }
             | Self::ModbusTcp { host, .. } => Some(host),
+            // The usual port is Logic 2's; any other could be anything that runs here.
+            Self::Saleae { port, .. } if *port != SALEAE_PORT => Some("127.0.0.1"),
             _ => None,
         }
     }
@@ -561,6 +596,27 @@ mod tests {
         assert!(Address::parse("ubertooth://a/b").is_err());
         assert_eq!(parse("fnb58://"), Address::Fnb58 { serial: None });
         assert_eq!(parse("fnb58://0C9D66AD3C64").to_string(), "fnb58://0C9D66AD3C64");
+        for (text, id, port) in [
+            ("saleae://", None, SALEAE_PORT),
+            ("saleae://F4241", Some("F4241"), SALEAE_PORT),
+            ("saleae://F4241?port=10500", Some("F4241"), 10500),
+            ("saleae://?port=10500", None, 10500),
+        ] {
+            let address = parse(text);
+            let id = id.map(String::from);
+            assert_eq!(address, Address::Saleae { id, port });
+            assert_eq!(address.to_string(), text);
+            // Another port than Logic 2's needs the operator's word.
+            assert_eq!(address.host().is_some(), port != SALEAE_PORT, "{text}");
+        }
+        for bad in [
+            "saleae://a-b",
+            "saleae://x?port=0",
+            "saleae://x?host=1.2.3.4",
+            "saleae://10.0.0.5",
+        ] {
+            assert!(Address::parse(bad).is_err(), "{bad}");
+        }
         assert!(Address::parse("fnb58://COM13").is_ok() && Address::parse("fnb58://a&b").is_err());
         assert_eq!(
             parse("nanovna2:///dev/ttyACM0"),

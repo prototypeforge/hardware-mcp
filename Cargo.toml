@@ -25,6 +25,10 @@ async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
 base64 = "0.22"
 clap = { version = "4", features = ["derive", "env"] }
+bytes = "1"
+h2 = "0.4"
+http = "1"
+prost = "0.14"
 futures-util = { version = "0.3", default-features = false }
 nusb = { version = "0.2", features = ["tokio"] }
 windows-sys = { version = "0.61", features = [
