@@ -37,6 +37,13 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
   counters and their reset, uptime, the kind of input and the shunt; fed by a USB-PD source, its
   steps and a request for one, read back until the meter shows it. Queries that older firmware
   does not answer are reported as instrument errors. Discovery suggests the address for 1a86:fe0c.
+- **Saleae logic analyzers** (`saleae://`): Logic 8, Logic Pro 8 and Logic Pro 16 (`saleae.logic`)
+  and Logic MSO (`saleae.mso`), through the automation server of Saleae's own software, which must
+  run on the same computer. Timed, triggered and manual captures of digital and analog channels;
+  edges, frequency, duty cycle and voltages; I2C, SPI and serial decoding. Frequency, duty cycle and
+  voltage are on the virtual bench. Saleae's API does not cover the original Logic, Logic 4 and
+  original Logic 16. Untested on hardware. Simulated as `sim://logic8`, `sim://logicpro8`,
+  `sim://logicpro16` and `sim://logicmso`.
 - **FNIRSI FNB58** USB tester (`fnirsi.fnb58`, `fnb58://`, `sim://fnb58`): VBUS voltage, current
   and power, D+ and D-, temperature, charge and energy counted from its 100 samples per second, and
   the last 10 s of samples as a trace, all but the trace on the virtual bench. It is read through
@@ -139,14 +146,19 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
   written instead of being substituted again.
 - **Bus Pirate 5:** `ranging.start` checks that the device at 0x29 is a VL53L0X before it writes
   anything to it, and writing a request to the port is under the same deadline as its reply.
+- **Bus Pirate 5:** with SDA or SCL low, for example because the target has no power, `i2c.scan`
+  listed every address, reads returned zeros and writes seemed to succeed. I2C commands now report
+  the voltages of both lines instead, and send nothing.
 
 ### Added
 
 - **Bus Pirate 5: general commands for any target**: supply from 0.8 to 5 V with
   a limit of 1 to 500 mA (`power.set`, `power.off`), single IO pins (`pins.output`, `pins.input`) and
   I2C transfers of any bytes with any device (`i2c.write`, `i2c.transfer`, `i2c.receive`), up to
-  512 bytes and 1000 kHz. Run on a REV10 board at 3.3 V and 400 kHz; other voltages, `power.off` and
-  long transfers on the simulator only.
+  512 bytes and 1000 kHz. Run on a REV10 board at 1.8 to 5 V without a load and at 400 kHz; long
+  transfers on the simulator only.
+- **Bus Pirate 5 on the virtual bench**: supply voltage and current, whether the supply is on, and
+  the voltage of each IO pin. The same values can be read one at a time with `measure` and `invoke`.
 - Driver descriptors: argument type `bytes`, given in hex.
 
 ### Changed
