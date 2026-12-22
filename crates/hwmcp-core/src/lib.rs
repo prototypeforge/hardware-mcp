@@ -113,6 +113,7 @@ pub enum DeviceClass {
     SignalGenerator,
     SpectrumAnalyzer,
     ElectronicLoad,
+    LogicAnalyzer,
     /// No class capabilities; raw access only.
     Generic,
 }
