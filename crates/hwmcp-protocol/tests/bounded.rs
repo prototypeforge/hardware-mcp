@@ -6,13 +6,13 @@ use hwmcp_core::Error;
 use hwmcp_protocol::modbus::{Framing, ModbusClient};
 use tokio::io::AsyncWriteExt;
 
-/// The far end of a line that sends a few bytes every 5 ms, whatever it is asked.
+/// The far end of a line that never stops sending, whatever it is asked.
 fn chatty_line() -> tokio::io::DuplexStream {
-    let (ours, mut theirs) = tokio::io::duplex(1 << 16);
+    let (ours, mut theirs) = tokio::io::duplex(1 << 10);
     tokio::spawn(async move {
-        while theirs.write_all(b"noise").await.is_ok() {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        // Without a pause: a sleep, however short, can last long enough on a busy computer
+        // to pass for a line gone quiet. The full pipe holds the writer back.
+        while theirs.write_all(b"noise").await.is_ok() {}
     });
     ours
 }
