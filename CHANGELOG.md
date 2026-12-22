@@ -15,6 +15,12 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **FNIRSI FNB58** USB tester (`fnirsi.fnb58`, `fnb58://`, `sim://fnb58`): VBUS voltage, current
+  and power, D+ and D-, temperature, charge and energy counted from its 100 samples per second, and
+  the last 10 s of samples as a trace, all but the trace on the virtual bench. It is read through
+  its HID interface on Windows and Linux, which needs no driver; discovery suggests the address.
+- **HID transport** (`hwmcp_transport::hid`): a USB HID device with fixed-size reports as a byte
+  stream, on Windows through the HID class driver and on Linux through `/dev/hidraw*`.
 - **FNIRSI DPS-150** power supply (`fnirsi.dps150`, `dps150://COM12`, `sim://dps150`): voltage and
   current setpoints, output on and off, CV/CC mode, over-voltage, over-current, over-power and
   low-input protection, the protection that tripped, input voltage, temperature and the output

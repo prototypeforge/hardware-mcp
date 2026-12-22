@@ -77,6 +77,10 @@ const BUILTIN: &[(&str, &str)] = &[
         "fnirsi/dps150.toml",
         include_str!("../../../drivers/fnirsi/dps150.toml"),
     ),
+    (
+        "fnirsi/fnb58.toml",
+        include_str!("../../../drivers/fnirsi/fnb58.toml"),
+    ),
 ];
 
 /// How much a driver can be trusted.
@@ -118,6 +122,8 @@ pub enum Protocol {
     Bpio2,
     /// The FNIRSI DPS-150 binary protocol, through its text façade.
     Dps150,
+    /// The HID reports of the FNIRSI FNB58 USB tester, through its read-only text façade.
+    Fnb58,
 }
 
 impl Protocol {
@@ -131,6 +137,7 @@ impl Protocol {
             Self::Ubertooth => "ubertooth",
             Self::Bpio2 => "bpio2",
             Self::Dps150 => "dps150",
+            Self::Fnb58 => "fnb58",
         }
     }
 }
@@ -798,7 +805,8 @@ impl Driver {
                 | Protocol::NanovnaV2
                 | Protocol::Ubertooth
                 | Protocol::Bpio2
-                | Protocol::Dps150,
+                | Protocol::Dps150
+                | Protocol::Fnb58,
             ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),

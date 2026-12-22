@@ -8,6 +8,7 @@ use hwmcp_core::{Error, Result};
 
 pub mod block;
 mod blocking;
+pub mod hid;
 pub mod hislip;
 mod stream;
 #[cfg(feature = "usb")]
@@ -107,6 +108,9 @@ pub enum Address {
     Dps150 { path: String },
     /// A NanoVNA V2 or LiteVNA (binary protocol) on a serial port: `nanovna2:///dev/ttyACM0`.
     NanovnaV2 { path: String, baud: u32 },
+    /// A FNIRSI FNB58 USB tester on its HID interface: `fnb58://` for the only one
+    /// plugged in, or `fnb58://<usb-serial>` to pick one of several.
+    Fnb58 { serial: Option<String> },
     /// An Ubertooth One on USB: `ubertooth://` for the only one plugged in, or
     /// `ubertooth://<usb-serial>` to pick one of several.
     Ubertooth { serial: Option<String> },
@@ -129,12 +133,15 @@ impl Address {
             .split_once("://")
             .ok_or_else(|| bad("expected scheme://, for example tcp://192.168.1.50:5025 or sim://dmm"))?;
         let rest = rest.trim_end_matches('/');
-        if scheme == "ubertooth" {
+        if scheme == "ubertooth" || scheme == "fnb58" {
             if !rest.chars().all(|c| c.is_ascii_alphanumeric()) {
                 return Err(bad("a USB serial number may only contain letters and digits"));
             }
-            return Ok(Self::Ubertooth {
-                serial: (!rest.is_empty()).then(|| rest.to_string()),
+            let serial = (!rest.is_empty()).then(|| rest.to_string());
+            return Ok(if scheme == "fnb58" {
+                Self::Fnb58 { serial }
+            } else {
+                Self::Ubertooth { serial }
             });
         }
         if rest.is_empty() {
@@ -319,6 +326,7 @@ impl std::fmt::Display for Address {
                 write!(f, "modbus-tcp://{}:{port}?unit={unit}", bracket(host))
             }
             Self::Ubertooth { serial } => write!(f, "ubertooth://{}", serial.as_deref().unwrap_or("")),
+            Self::Fnb58 { serial } => write!(f, "fnb58://{}", serial.as_deref().unwrap_or("")),
             Self::Plugin { name } => write!(f, "plugin://{name}"),
             Self::Sim { model } => write!(f, "sim://{model}"),
         }
@@ -532,6 +540,9 @@ mod tests {
         );
         assert_eq!(parse("ubertooth://0A1b").to_string(), "ubertooth://0A1b");
         assert!(Address::parse("ubertooth://a/b").is_err());
+        assert_eq!(parse("fnb58://"), Address::Fnb58 { serial: None });
+        assert_eq!(parse("fnb58://0C9D66AD3C64").to_string(), "fnb58://0C9D66AD3C64");
+        assert!(Address::parse("fnb58://COM13").is_ok() && Address::parse("fnb58://a&b").is_err());
         assert_eq!(
             parse("nanovna2:///dev/ttyACM0"),
             Address::NanovnaV2 {
