@@ -332,6 +332,16 @@ const KINDS: &[(DeviceClass, &[&str])] = &[
         &["spectrum analyzer", "spectrum analyser"],
     ),
     (DeviceClass::ElectronicLoad, &["electronic load", "load"]),
+    (
+        DeviceClass::LogicAnalyzer,
+        &[
+            "logic analyzer",
+            "logic analyser",
+            "logic",
+            "logic probe",
+            "saleae",
+        ],
+    ),
 ];
 
 fn kind_of(wanted: &str) -> Option<DeviceClass> {

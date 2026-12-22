@@ -24,6 +24,7 @@ mod png;
 pub mod psu;
 pub mod robotell;
 pub mod rtlsdr;
+pub mod saleae;
 mod scope;
 pub mod ubertooth;
 pub mod vna;
@@ -45,6 +46,10 @@ pub const MODELS: &[&str] = &[
     "bp5",
     "dps150",
     "fnb58",
+    "logic8",
+    "logicpro8",
+    "logicpro16",
+    "logicmso",
     "weact",
     "ft4232h",
     "rtlsdr",
@@ -62,7 +67,7 @@ pub trait Instrument: Send {
 /// Create a simulated SCPI instrument by model name. The power supply
 /// (Modbus) and the network analyzer (serial shell) are not message based:
 /// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`],
-/// [`fnb58::connect`], [`weact::connect`], [`ft4232h::connect`],
+/// [`fnb58::connect`], [`saleae::connect`], [`weact::connect`], [`ft4232h::connect`],
 /// [`rtlsdr::connect`], [`ccdebugger::connect`],
 /// [`ch9143::connect`] and [`robotell::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {

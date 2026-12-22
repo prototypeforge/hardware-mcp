@@ -183,10 +183,12 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `weact.power_monitor_mini` | WeAct Studio Power Monitor Mini V1 | contributor-tested on Windows x64, firmware V1.0.0.1, DC input | voltage, current, power and their peaks, charge and energy, uptime, input kind, shunt; USB-PD source steps and requests, on the simulator only |
 | `fnirsi.fnb58` | FNIRSI FNB58 USB tester | written and simulated; the hardware run is still to come | VBUS voltage, current, power, D+ and D-, temperature, charge and energy counted from the samples, the last 10 s of samples at 100/s |
 | `fnirsi.dps150` | FNIRSI DPS-150 USB-C power supply | contributor-tested on Windows x64 | setpoints, output, CV/CC mode, protection levels and trip state, input voltage, temperature, measurements; every setting is read back |
-| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 device, protocol, pins and power status; supply at 3.3 V, one IO pin, I2C scan and transfers up to 400 kHz, VL53L0X ranging. Other voltages on the simulator only |
+| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 device, protocol, pins and power status; supply from 1.8 to 5 V without a load, all IO pins, pull-ups, I2C scan and transfers up to 400 kHz, VL53L0X ranging |
 | `nanovna.v2` | NanoVNA V2 family and LiteVNA 62 / 64 (binary protocol) | **verified** on a LiteVNA | S11 / S21 sweeps, **uncalibrated**; sweep settings, battery voltage (LiteVNA), hand the screen back |
 | `nanovna.nanovna` | NanoVNA-H / -H4 (serial shell; not the V2 or LiteVNA) | **verified** on a NanoVNA | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
 | `greatscott.ubertooth_one` | Great Scott Gadgets Ubertooth One (USB) | untested on hardware | **receive only**: 2.4 GHz spectrum scan (1 MHz steps, **uncalibrated** levels), channel, modulation, squelch, high-gain mode, lights, firmware and board information. Nothing that transmits is mapped |
+| `saleae.logic` | Saleae Logic 8, Logic Pro 8, Logic Pro 16 | untested on hardware | timed, edge- and pulse-triggered and manual captures, digital and analog; edges, frequency, duty cycle, voltages; I2C, SPI and serial decoding. Needs Saleae's Logic 2 running |
+| `saleae.mso` | Saleae Logic MSO | untested on hardware | as above on its probes and scope channels, plus input ranges and level triggers. Needs Saleae's headless server |
 | `generic.scpi` | anything that answers `*IDN?` | n/a | identification and policy-gated `raw` only |
 | `sim.dmm`, `sim.scope`, `sim.psu`, `sim.vna`, `sim.vna2`, `sim.ubertooth` | built-in simulators | simulated | everything their descriptors declare |
 
@@ -409,6 +411,7 @@ you will [not need the address again](#name-your-devices):
 | `bpio2://COM7`, `bpio2:///dev/ttyACM1`, `sim://bp5` | [Bus Pirate 5](docs/DRIVERS.md#bus-pirate-5-bpio2), status, supply, pins, I2C and VL53L0X ranging on the binary USB port or a simulated endpoint |
 | `nanovna2:///dev/ttyACM0` | NanoVNA V2 family or LiteVNA, binary protocol on a serial port |
 | `ubertooth://` | An Ubertooth One on USB. `ubertooth://<usb-serial>` picks one of several |
+| `saleae://`, `saleae://<device-id>`, `sim://logicpro16` | A [Saleae logic analyzer](docs/DRIVERS.md#saleae-logic-analyzers), through its Logic 2 software running on the same computer, or a simulated one (`logic8`, `logicpro8`, `logicpro16`, `logicmso`) |
 | `plugin://oven` | A bridge program defined in the config file |
 | `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2`, `sim://ubertooth` | Built-in simulators: multimeter, oscilloscope, Modbus power supply, shell network analyzer, NanoVNA V2 protocol network analyzer, Ubertooth One |
 

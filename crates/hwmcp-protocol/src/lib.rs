@@ -11,6 +11,7 @@ pub mod modbus;
 pub mod nanovna2;
 pub mod robotell;
 pub mod rtlsdr;
+pub mod saleae;
 pub mod scpi;
 pub mod shell;
 pub mod ubertooth;

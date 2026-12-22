@@ -1,0 +1,414 @@
+# hardware-mcp session transcript v1
+# address: bpio2://COM1
+# driver: buspirate.5
+# identity: Dangerous Prototypes,Bus Pirate 5 REV10,,2deb6a4
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[67,64,64,61,72,67,69,69],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":40,"set_ma":50,"set_mv":3299},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[67,64,64,61,72,67,69,69],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":40,\"set_ma\":50,\"set_mv\":3299},\"protocol\":\"2.0\"}"}
+@ {"args":{},"command":"status.protocol","op":"invoke"}
+> PROTOCOL?
+< "2.0"
+= {"ok":"\"2.0\""}
+@ {"args":{},"command":"power.enable","op":"invoke"}
+> PSU:3V3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.power","op":"invoke"}
+> POWER?
+< {"enabled":true,"error":false,"measured_ma":2,"measured_mv":3383,"set_ma":50,"set_mv":3299}
+= {"ok":"{\"enabled\":true,\"error\":false,\"measured_ma\":2,\"measured_mv\":3383,\"set_ma\":50,\"set_mv\":3299}"}
+@ {"args":{},"command":"power.off","op":"invoke"}
+> PSU:OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.power","op":"invoke"}
+> POWER?
+< {"enabled":false,"error":false,"measured_ma":3,"measured_mv":40,"set_ma":50,"set_mv":3299}
+= {"ok":"{\"enabled\":false,\"error\":false,\"measured_ma\":3,\"measured_mv\":40,\"set_ma\":50,\"set_mv\":3299}"}
+@ {"args":{"current":0.02,"voltage":1.8},"command":"power.set","op":"invoke"}
+> PSU:SET 1.8 0.02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.power","op":"invoke"}
+> POWER?
+< {"enabled":true,"error":false,"measured_ma":3,"measured_mv":1853,"set_ma":20,"set_mv":1799}
+= {"ok":"{\"enabled\":true,\"error\":false,\"measured_ma\":3,\"measured_mv\":1853,\"set_ma\":20,\"set_mv\":1799}"}
+@ {"args":{"high":true,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[124,106,1856,59,69,72,70,69],"direction_mask":4,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":4}
+= {"ok":"{\"adc_mv\":[124,106,1856,59,69,72,70,69],\"direction_mask\":4,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":4}"}
+@ {"args":{"high":false,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[95,75,45,61,72,67,70,69],"direction_mask":4,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[95,75,45,61,72,67,70,69],\"direction_mask\":4,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"pin":2},"command":"pins.input","op":"invoke"}
+> PIN:IN 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"current":0.1,"voltage":5.0},"command":"power.set","op":"invoke"}
+> PSU:SET 5 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.power","op":"invoke"}
+> POWER?
+< {"enabled":true,"error":false,"measured_ma":2,"measured_mv":5124,"set_ma":100,"set_mv":5000}
+= {"ok":"{\"enabled\":true,\"error\":false,\"measured_ma\":2,\"measured_mv\":5124,\"set_ma\":100,\"set_mv\":5000}"}
+@ {"args":{"high":true,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[41,66,5109,58,78,69,72,67],"direction_mask":4,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":4}
+= {"ok":"{\"adc_mv\":[41,66,5109,58,78,69,72,67],\"direction_mask\":4,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":4}"}
+@ {"args":{"high":false,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[43,51,22,69,70,77,72,66],"direction_mask":4,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[43,51,22,69,70,77,72,66],\"direction_mask\":4,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"pin":2},"command":"pins.input","op":"invoke"}
+> PIN:IN 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"current":0.05,"voltage":3.3},"command":"power.set","op":"invoke"}
+> PSU:SET 3.3 0.05
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.power","op":"invoke"}
+> POWER?
+< {"enabled":true,"error":false,"measured_ma":2,"measured_mv":3391,"set_ma":50,"set_mv":3299}
+= {"ok":"{\"enabled\":true,\"error\":false,\"measured_ma\":2,\"measured_mv\":3391,\"set_ma\":50,\"set_mv\":3299}"}
+@ {"args":{"high":true,"pin":0},"command":"pins.output","op":"invoke"}
+> PIN:OUT 0 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[3390,40,66,61,66,64,64,72],"direction_mask":1,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":1}
+= {"ok":"{\"adc_mv\":[3390,40,66,61,66,64,64,72],\"direction_mask\":1,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":1}"}
+@ {"args":{"high":false,"pin":0},"command":"pins.output","op":"invoke"}
+> PIN:OUT 0 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[41,85,58,70,72,70,77,67],"direction_mask":1,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[41,85,58,70,72,70,77,67],\"direction_mask\":1,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"pin":0},"command":"pins.input","op":"invoke"}
+> PIN:IN 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"high":true,"pin":1},"command":"pins.output","op":"invoke"}
+> PIN:OUT 1 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[67,3391,72,59,64,75,78,61],"direction_mask":2,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":2}
+= {"ok":"{\"adc_mv\":[67,3391,72,59,64,75,78,61],\"direction_mask\":2,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":2}"}
+@ {"args":{"high":false,"pin":1},"command":"pins.output","op":"invoke"}
+> PIN:OUT 1 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[43,41,69,54,67,69,66,80],"direction_mask":2,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[43,41,69,54,67,69,66,80],\"direction_mask\":2,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"pin":1},"command":"pins.input","op":"invoke"}
+> PIN:IN 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"high":true,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[67,61,3391,61,77,78,70,64],"direction_mask":4,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":4}
+= {"ok":"{\"adc_mv\":[67,61,3391,61,77,78,70,64],\"direction_mask\":4,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":4}"}
+@ {"args":{"high":false,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[109,99,43,70,69,69,83,80],"direction_mask":4,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[109,99,43,70,69,69,83,80],\"direction_mask\":4,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"pin":2},"command":"pins.input","op":"invoke"}
+> PIN:IN 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"high":true,"pin":3},"command":"pins.output","op":"invoke"}
+> PIN:OUT 3 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[75,61,56,3398,69,64,67,70],"direction_mask":8,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":8}
+= {"ok":"{\"adc_mv\":[75,61,56,3398,69,64,67,70],\"direction_mask\":8,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":8}"}
+@ {"args":{"high":false,"pin":3},"command":"pins.output","op":"invoke"}
+> PIN:OUT 3 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[61,54,58,41,78,66,67,64],"direction_mask":8,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[61,54,58,41,78,66,67,64],\"direction_mask\":8,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"pin":3},"command":"pins.input","op":"invoke"}
+> PIN:IN 3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"high":true,"pin":4},"command":"pins.output","op":"invoke"}
+> PIN:OUT 4 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[70,56,69,66,3390,67,67,69],"direction_mask":16,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":16}
+= {"ok":"{\"adc_mv\":[70,56,69,66,3390,67,67,69],\"direction_mask\":16,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":16}"}
+@ {"args":{"high":false,"pin":4},"command":"pins.output","op":"invoke"}
+> PIN:OUT 4 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[99,99,69,67,43,70,72,78],"direction_mask":16,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[99,99,69,67,43,70,72,78],\"direction_mask\":16,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"pin":4},"command":"pins.input","op":"invoke"}
+> PIN:IN 4
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"high":true,"pin":5},"command":"pins.output","op":"invoke"}
+> PIN:OUT 5 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[78,80,56,59,67,3387,66,66],"direction_mask":32,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":32}
+= {"ok":"{\"adc_mv\":[78,80,56,59,67,3387,66,66],\"direction_mask\":32,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":32}"}
+@ {"args":{"high":false,"pin":5},"command":"pins.output","op":"invoke"}
+> PIN:OUT 5 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[61,66,62,54,69,41,67,77],"direction_mask":32,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[61,66,62,54,69,41,67,77],\"direction_mask\":32,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"pin":5},"command":"pins.input","op":"invoke"}
+> PIN:IN 5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"high":true,"pin":6},"command":"pins.output","op":"invoke"}
+> PIN:OUT 6 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[51,58,72,61,67,61,3387,72],"direction_mask":64,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":64}
+= {"ok":"{\"adc_mv\":[51,58,72,61,67,61,3387,72],\"direction_mask\":64,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":64}"}
+@ {"args":{"high":false,"pin":6},"command":"pins.output","op":"invoke"}
+> PIN:OUT 6 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[103,93,59,72,74,77,41,75],"direction_mask":64,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[103,93,59,72,74,77,41,75],\"direction_mask\":64,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"pin":6},"command":"pins.input","op":"invoke"}
+> PIN:IN 6
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"high":true,"pin":7},"command":"pins.output","op":"invoke"}
+> PIN:OUT 7 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[61,64,58,58,67,70,66,3388],"direction_mask":128,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":128}
+= {"ok":"{\"adc_mv\":[61,64,58,58,67,70,66,3388],\"direction_mask\":128,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":128}"}
+@ {"args":{"high":false,"pin":7},"command":"pins.output","op":"invoke"}
+> PIN:OUT 7 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[41,58,58,58,67,66,80,41],"direction_mask":128,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[41,58,58,58,67,66,80,41],\"direction_mask\":128,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"pin":7},"command":"pins.input","op":"invoke"}
+> PIN:IN 7
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[162,98,62,59,64,82,69,70],"direction_mask":0,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[162,98,62,59,64,82,69,70],\"direction_mask\":0,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"state":true},"command":"pullups.set","op":"invoke"}
+> PULLUP ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[3356,3351,3351,3366,3358,3349,3346,3369],"direction_mask":0,"labels":["ON","","","","","","","","","GND"],"pullups":true,"value_mask":255}
+= {"ok":"{\"adc_mv\":[3356,3351,3351,3366,3358,3349,3346,3369],\"direction_mask\":0,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":true,\"value_mask\":255}"}
+@ {"args":{"state":false},"command":"pullups.set","op":"invoke"}
+> PULLUP OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[40,40,70,58,64,78,69,67],"direction_mask":0,"labels":["ON","","","","","","","","","GND"],"pullups":false,"value_mask":0}
+= {"ok":"{\"adc_mv\":[40,40,70,58,64,78,69,67],\"direction_mask\":0,\"labels\":[\"ON\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0}"}
+@ {"args":{"state":true},"command":"pullups.set","op":"invoke"}
+> PULLUP ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"speed":100},"command":"i2c.begin","op":"invoke"}
+> I2C:BEGIN 100
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"i2c.scan","op":"invoke"}
+> I2C:SCAN?
+< []
+= {"ok":"[]"}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[3348,3358,3361,3364,3346,3346,3366,3354],"direction_mask":0,"labels":["ON","SDA","SCL","","","","","","","GND"],"pullups":true,"value_mask":255}
+= {"ok":"{\"adc_mv\":[3348,3358,3361,3364,3346,3346,3366,3354],\"direction_mask\":0,\"labels\":[\"ON\",\"SDA\",\"SCL\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":true,\"value_mask\":255}"}
+@ {"args":{"speed":400},"command":"i2c.begin","op":"invoke"}
+> I2C:BEGIN 400
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"i2c.scan","op":"invoke"}
+> I2C:SCAN?
+< []
+= {"ok":"[]"}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[3356,3348,3351,3364,3356,3351,3345,3370],"direction_mask":0,"labels":["ON","SDA","SCL","","","","","","","GND"],"pullups":true,"value_mask":255}
+= {"ok":"{\"adc_mv\":[3356,3348,3351,3364,3356,3351,3345,3370],\"direction_mask\":0,\"labels\":[\"ON\",\"SDA\",\"SCL\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":true,\"value_mask\":255}"}
+@ {"args":{"speed":1000},"command":"i2c.begin","op":"invoke"}
+> I2C:BEGIN 1000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"i2c.scan","op":"invoke"}
+> I2C:SCAN?
+< []
+= {"ok":"[]"}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[3353,3359,3348,3353,3367,3353,3358,3348],"direction_mask":0,"labels":["ON","SDA","SCL","","","","","","","GND"],"pullups":true,"value_mask":255}
+= {"ok":"{\"adc_mv\":[3353,3359,3348,3353,3367,3353,3358,3348],\"direction_mask\":0,\"labels\":[\"ON\",\"SDA\",\"SCL\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":true,\"value_mask\":255}"}
+@ {"args":{"address":48,"data":"00 01"},"command":"i2c.write","op":"invoke"}
+> I2C:WRITE 48 0001
+> SYSTem:ERRor?
+< -240,"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed; some bytes may have been written"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -240 \"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed; some bytes may have been written\""}
+@ {"args":{"address":48,"data":"A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5"},"command":"i2c.write","op":"invoke"}
+> I2C:WRITE 48 A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5
+> SYSTem:ERRor?
+< -240,"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed; some bytes may have been written"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -240 \"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed; some bytes may have been written\""}
+@ {"args":{"address":48,"count":512,"register":0},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 48 0 512
+<! timeout 5000
+> SYSTem:ERRor?
+< -240,"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -240 \"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed\""}
+@ {"args":{"address":48,"count":4,"write":"00 00"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 48 0000 4
+<! timeout 5000
+> SYSTem:ERRor?
+< -240,"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed; some bytes may have been written"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -240 \"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed; some bytes may have been written\""}
+@ {"args":{"address":48,"count":4},"command":"i2c.receive","op":"invoke"}
+> I2C:RECEIVE? 48 4
+<! timeout 5000
+> SYSTem:ERRor?
+< -240,"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -240 \"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed\""}
+@ {"args":{},"command":"ranging.start","op":"invoke"}
+> TOF:START
+> SYSTem:ERRor?
+< -240,"Hardware error; VL53L0X at 0x29: read of 0xC0: Protocol request failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -240 \"Hardware error; VL53L0X at 0x29: read of 0xC0: Protocol request failed\""}
+@ {"args":{"high":true,"pin":0},"command":"pins.output","op":"invoke"}
+> PIN:OUT 0 ON
+> SYSTem:ERRor?
+< -221,"Settings conflict; IO0 belongs to the current mode, I2C"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; IO0 belongs to the current mode, I2C\""}
+@ {"args":{},"command":"i2c.scan","op":"invoke"}
+> I2C:SCAN?
+< []
+= {"ok":"[]"}
+@ {"args":{"high":true,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
