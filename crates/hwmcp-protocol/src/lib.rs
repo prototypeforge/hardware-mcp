@@ -3,6 +3,7 @@
 
 pub mod bpio;
 pub mod ccdebugger;
+pub mod ch9143;
 pub mod dps150;
 pub mod fnb58;
 pub mod ft4232h;

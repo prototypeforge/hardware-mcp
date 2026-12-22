@@ -292,6 +292,8 @@ async fn simulators_implement_everything_their_drivers_declare() {
             assert_eq!(driver.id, "saleae.mso");
         } else if model.starts_with("logic") {
             assert_eq!(driver.id, "saleae.logic");
+        } else if *model == "ch9143" {
+            assert_eq!(driver.id, "wch.ch9143");
         } else if *model == "ccdebugger" {
             assert_eq!(driver.id, "ti.cc_debugger");
         } else if *model == "rtlsdr" {

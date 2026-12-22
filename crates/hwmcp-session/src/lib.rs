@@ -539,6 +539,17 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::Ch9143 { path, baud } => {
+                let (transport, found) = self.open_ch9143(Box::new(open_serial(path, *baud)?)).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "ch9143" => {
+                let chip = hwmcp_sim::ch9143::connect(hwmcp_sim::ch9143::Switch::AsNeeded);
+                let (transport, found) = self.open_ch9143(chip).await?;
+                known = Some(found);
+                transport
+            }
             Address::CcDebugger { serial } => {
                 let id = hwmcp_protocol::ccdebugger::usb_id(serial.clone());
                 let usb = hwmcp_transport::usb::open_vendor(&id, "CC Debugger").await?;
@@ -748,6 +759,17 @@ impl SessionManager {
             }
         }
         Err(Error::Driver("no matching DPS-150 descriptor".into()))
+    }
+
+    async fn open_ch9143(&self, stream: BoxStream) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::ch9143::Facade::new(stream);
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Ch9143) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver("no matching CH9143 descriptor".into()))
     }
 
     async fn open_ccdebugger(
@@ -965,6 +987,7 @@ impl SessionManager {
                 | Protocol::Ft4232h
                 | Protocol::Rtlsdr
                 | Protocol::CcDebugger
+                | Protocol::Ch9143
         ) {
             policy.raw = RawPolicy::Deny;
         }

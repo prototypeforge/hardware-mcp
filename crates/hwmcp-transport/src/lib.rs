@@ -107,6 +107,9 @@ pub enum Address {
     Bpio2 { path: String },
     /// FNIRSI DPS-150 power supply on its USB serial port: `dps150://COM12`.
     Dps150 { path: String },
+    /// A WCH CH9143 USB, UART and BLE bridge on its USB serial port:
+    /// `ch9143://COM21?baud=115200`.
+    Ch9143 { path: String, baud: u32 },
     /// WeAct Studio Power Monitor Mini V1 on its USB serial port: `weact://COM15`.
     Weact { path: String },
     /// A NanoVNA V2 or LiteVNA (binary protocol) on a serial port: `nanovna2:///dev/ttyACM0`.
@@ -307,6 +310,10 @@ impl Address {
                 path: device_path(rest)
                     .map_err(|_| bad("expected a serial port such as COM12 or /dev/ttyACM0"))?,
             }),
+            "ch9143" => {
+                let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
+                Ok(Self::Ch9143 { path, baud })
+            }
             "weact" => Ok(Self::Weact {
                 path: device_path(rest)
                     .map_err(|_| bad("expected a serial port such as COM15 or /dev/ttyACM0"))?,
@@ -381,6 +388,7 @@ impl std::fmt::Display for Address {
             Self::Bpio2 { path } => write!(f, "bpio2://{path}"),
             Self::Dps150 { path } => write!(f, "dps150://{path}"),
             Self::Weact { path } => write!(f, "weact://{path}"),
+            Self::Ch9143 { path, baud } => write!(f, "ch9143://{path}?baud={baud}"),
             Self::NanovnaV2 { path, baud } => write!(f, "nanovna2://{path}?baud={baud}"),
             Self::Modbus { path, baud, unit } => write!(f, "modbus://{path}?baud={baud}&unit={unit}"),
             Self::ModbusTcp { host, port, unit } => {
@@ -456,7 +464,8 @@ impl Address {
             | Self::NanovnaV2 { path, .. }
             | Self::Bpio2 { path }
             | Self::Dps150 { path }
-            | Self::Weact { path } => Some(path),
+            | Self::Weact { path }
+            | Self::Ch9143 { path, .. } => Some(path),
             _ => None,
         }
     }
@@ -475,6 +484,19 @@ pub fn usb_serial_ports() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ch9143_addresses() {
+        assert_eq!(
+            parse_ok("ch9143://COM21").to_string(),
+            "ch9143://COM21?baud=115200"
+        );
+        let slow = parse_ok("ch9143:///dev/ttyACM0?baud=9600");
+        assert_eq!(
+            (slow.port_path(), slow.to_string().as_str()),
+            (Some("/dev/ttyACM0"), "ch9143:///dev/ttyACM0?baud=9600")
+        );
+    }
 
     #[test]
     fn vendor_usb_addresses() {
