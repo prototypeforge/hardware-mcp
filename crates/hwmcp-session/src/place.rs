@@ -51,7 +51,8 @@ impl Place {
             | Address::Bpio2 { path }
             | Address::Dps150 { path }
             | Address::Weact { path }
-            | Address::Ch9143 { path, .. } => Self::Port(port_name(path)),
+            | Address::Ch9143 { path, .. }
+            | Address::Robotell { path, .. } => Self::Port(port_name(path)),
             other => Self::Other(other.to_string()),
         }
     }

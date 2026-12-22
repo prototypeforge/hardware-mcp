@@ -539,6 +539,16 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::Robotell { path, baud } => {
+                let (transport, found) = self.open_robotell(Box::new(open_serial(path, *baud)?)).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "robotell" => {
+                let (transport, found) = self.open_robotell(hwmcp_sim::robotell::connect()).await?;
+                known = Some(found);
+                transport
+            }
             Address::Ch9143 { path, baud } => {
                 let (transport, found) = self.open_ch9143(Box::new(open_serial(path, *baud)?)).await?;
                 known = Some(found);
@@ -736,6 +746,20 @@ impl SessionManager {
             }
         }
         Err(Error::Driver("no matching DPS-150 descriptor".into()))
+    }
+
+    async fn open_robotell(
+        &self,
+        stream: BoxStream,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::robotell::Facade::connect(stream).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Robotell) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver("no matching Robotell USB-CAN descriptor".into()))
     }
 
     async fn open_ch9143(&self, stream: BoxStream) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
@@ -948,6 +972,7 @@ impl SessionManager {
                 | Protocol::Rtlsdr
                 | Protocol::CcDebugger
                 | Protocol::Ch9143
+                | Protocol::Robotell
         ) {
             policy.raw = RawPolicy::Deny;
         }
@@ -1077,10 +1102,10 @@ impl SessionManager {
                 })
         } else if matches!(
             driver.protocol,
-            Protocol::Dps150 | Protocol::Rtlsdr | Protocol::CcDebugger
+            Protocol::Dps150 | Protocol::Rtlsdr | Protocol::CcDebugger | Protocol::Robotell
         ) {
             // A DPS-150 gets its front panel back, with its output as it is; an RTL-SDR stick is switched off,
-            // and a chip on a CC Debugger runs again.
+            // a chip on a CC Debugger runs again, and the USB-CAN adapter lets go of its port.
             let (reply, done) = oneshot::channel();
             if requests.send(Request::ShutDown { reply }).await.is_ok() {
                 let _ = tokio::time::timeout(CLOSE_GRACE, done).await;

@@ -15,6 +15,10 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **Robotell USB-CAN** adapter (`robotell.usb_can`, `robotell://COM20`, `sim://robotell`): sends
+  data and remote frames, keeps received ones with their time until they are read, and sets the
+  bit rate, the filters, retransmission and recovery. Settings live in the adapter's flash, so
+  one that is so already is not written again.
 - **WCH CH9143** bridge between USB, a UART and Bluetooth Low Energy (`wch.ch9143`,
   `ch9143://COM21`, `sim://ch9143`), as on the WeAct Studio board: sends and receives data; with
   the AT switch on, reads the addresses and settings and changes power, connection interval and

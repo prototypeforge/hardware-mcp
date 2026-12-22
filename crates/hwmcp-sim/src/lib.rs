@@ -22,6 +22,7 @@ pub mod ft4232h;
 mod lan;
 mod png;
 pub mod psu;
+pub mod robotell;
 pub mod rtlsdr;
 mod scope;
 pub mod ubertooth;
@@ -49,6 +50,7 @@ pub const MODELS: &[&str] = &[
     "rtlsdr",
     "ccdebugger",
     "ch9143",
+    "robotell",
 ];
 
 /// A simulated instrument: consumes one program message, may produce a
@@ -61,7 +63,8 @@ pub trait Instrument: Send {
 /// (Modbus) and the network analyzer (serial shell) are not message based:
 /// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`],
 /// [`fnb58::connect`], [`weact::connect`], [`ft4232h::connect`],
-/// [`rtlsdr::connect`], [`ccdebugger::connect`] and [`ch9143::connect`].
+/// [`rtlsdr::connect`], [`ccdebugger::connect`],
+/// [`ch9143::connect`] and [`robotell::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {
     match model {
         "dmm" => Ok(Box::new(SimDmm::default())),
