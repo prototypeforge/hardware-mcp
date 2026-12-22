@@ -81,6 +81,14 @@ const BUILTIN: &[(&str, &str)] = &[
         "fnirsi/fnb58.toml",
         include_str!("../../../drivers/fnirsi/fnb58.toml"),
     ),
+    (
+        "saleae/logic.toml",
+        include_str!("../../../drivers/saleae/logic.toml"),
+    ),
+    (
+        "saleae/mso.toml",
+        include_str!("../../../drivers/saleae/mso.toml"),
+    ),
 ];
 
 /// How much a driver can be trusted.
@@ -124,6 +132,8 @@ pub enum Protocol {
     Dps150,
     /// The HID reports of the FNIRSI FNB58 USB tester, through its read-only text façade.
     Fnb58,
+    /// Saleae logic analyzers through Logic 2's automation server, as a text façade.
+    Saleae,
 }
 
 impl Protocol {
@@ -138,6 +148,7 @@ impl Protocol {
             Self::Bpio2 => "bpio2",
             Self::Dps150 => "dps150",
             Self::Fnb58 => "fnb58",
+            Self::Saleae => "saleae",
         }
     }
 }
@@ -806,7 +817,8 @@ impl Driver {
                 | Protocol::Ubertooth
                 | Protocol::Bpio2
                 | Protocol::Dps150
-                | Protocol::Fnb58,
+                | Protocol::Fnb58
+                | Protocol::Saleae,
             ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),

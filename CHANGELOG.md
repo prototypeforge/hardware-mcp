@@ -15,6 +15,13 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **Saleae logic analyzers** (`saleae://`): Logic 8, Logic Pro 8 and Logic Pro 16 (`saleae.logic`)
+  and Logic MSO (`saleae.mso`), through the automation server of Saleae's own software, which must
+  run on the same computer. Timed, triggered and manual captures of digital and analog channels;
+  edges, frequency, duty cycle and voltages; I2C, SPI and serial decoding. Frequency, duty cycle and
+  voltage are on the virtual bench. Saleae's API does not cover the original Logic, Logic 4 and
+  original Logic 16. Untested on hardware. Simulated as `sim://logic8`, `sim://logicpro8`,
+  `sim://logicpro16` and `sim://logicmso`.
 - **FNIRSI FNB58** USB tester (`fnirsi.fnb58`, `fnb58://`, `sim://fnb58`): VBUS voltage, current
   and power, D+ and D-, temperature, charge and energy counted from its 100 samples per second, and
   the last 10 s of samples as a trace, all but the trace on the virtual bench. It is read through

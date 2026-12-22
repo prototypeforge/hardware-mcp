@@ -1,0 +1,296 @@
+# Saleae Logic 8, Logic Pro 8 and Logic Pro 16, through the Logic 2 automation API.
+[driver]
+id       = "saleae.logic"
+name     = "Saleae Logic 8 / Logic Pro 8 / Logic Pro 16"
+class    = ["logic_analyzer"]
+protocol = "saleae"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["Saleae,Logic 8,5A1EAE,2.4.51", "Saleae,Logic Pro 8,5A1EAE,2.4.51", "Saleae,Logic Pro 16,5A1EAE,2.4.51"]
+notes = """
+The analyzer is reached through Saleae's own software on this computer, which
+must be running: the Logic 2 app with the automation
+server switched on in its preferences, or the server of logic2-automation.
+Then connect with saleae://, or saleae://<device id> when several are connected.
+How to work: choose channels and rates, capture (timed, on a trigger, or
+start/stop), then read the capture: edges.*, wave.* and decode.*. One capture is
+kept at a time. Captures show up in Logic 2 while they are kept and are closed
+when replaced or on disconnect, without being saved.
+Measurements (frequency, duty cycle, voltage) make a short capture of one
+channel of their own and leave the kept one alone; they are refused while a
+capture runs.
+The Logic 8 and Logic Pro 8 have channels 0 to 7, the Logic Pro 16 0 to 15.
+The original Logic, Logic 4 and original Logic 16 are not covered: Saleae's API
+does not support them.
+"""
+
+[identify]
+manufacturer = "Saleae"
+model        = "MODEL?"
+serial       = "SN?"
+firmware     = "VERS?"
+
+[[match]]
+idn = { manufacturer = "Saleae", model = "Logic (Pro )?(8|16)" }
+
+[[capability.measure]]
+quantity  = "frequency"
+dashboard = "Frequency"
+unit      = "Hz"
+query     = "MEAS:FREQ?"
+doc       = "Frequency on the watched digital channel (measure.channel), from whole periods in a fresh short capture. An error if the signal does not move."
+
+[[capability.measure]]
+quantity  = "duty_cycle"
+dashboard = "Duty cycle"
+unit      = "%"
+query     = "MEAS:DUTY?"
+doc       = "Share of the time the watched digital channel is high, over whole periods of a fresh short capture."
+
+[[capability.measure]]
+quantity  = "voltage_dc"
+dashboard = "Voltage"
+unit      = "V"
+query     = "MEAS:VOLT?"
+doc       = "Mean voltage on the watched analog channel over a fresh short capture."
+
+[[command]]
+id     = "status.all"
+doc    = "Model, software version, which channels and rates are set, and what the current capture holds, as JSON."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id     = "system.devices"
+doc    = "All Saleae analyzers connected to this computer, as JSON. To use another one, connect to saleae://<its id>."
+safety = "read"
+get    = "DEVICES?"
+
+[[command]]
+id     = "channels.digital"
+doc    = "Digital channels the next capture records. Numbered from 0, as printed on the device. Fewer channels allow higher rates."
+safety = "configure"
+args   = [
+  { name = "channels", type = "string", doc = "A list like 0-3,6 or none" },
+]
+set    = "DIG {channels}"
+get    = "DIG?"
+
+[[command]]
+id     = "channels.analog"
+doc    = "Channels the next capture records as voltages; the same input can be recorded both ways. Numbered from 0."
+safety = "configure"
+args   = [
+  { name = "channels", type = "string", doc = "A list like 0,1 or none" },
+]
+set    = "ANA {channels}"
+get    = "ANA?"
+
+[[command]]
+id     = "rate.digital"
+doc    = "Digital samples per second for captures. Which rates work depends on the model and the channels chosen; a capture with a wrong one fails and says so."
+safety = "configure"
+args   = [
+  { name = "rate", type = "quantity", unit = "Hz", min = "1Hz", max = "500MHz", doc = "Samples per second" },
+]
+set    = "RATE:DIG {rate}"
+get    = "RATE:DIG?"
+
+[[command]]
+id     = "rate.analog"
+doc    = "Analog samples per second for captures. Only certain rates work, depending on the model and channels."
+safety = "configure"
+args   = [
+  { name = "rate", type = "quantity", unit = "Hz", min = "1Hz", max = "2GHz", doc = "Samples per second" },
+]
+set    = "RATE:ANA {rate}"
+get    = "RATE:ANA?"
+
+[[command]]
+id     = "threshold"
+doc    = "Logic threshold of the digital inputs: 1.2, 1.8 or 3.3 V, for the logic family measured. Logic Pro 8 and Logic Pro 16 only; the Logic 8 has a fixed one."
+safety = "configure"
+args   = [
+  { name = "volts", type = "quantity", unit = "V", min = "1.2V", max = "3.3V", doc = "1.2, 1.8 or 3.3" },
+]
+set    = "THR {volts}"
+get    = "THR?"
+
+[[command]]
+id     = "glitch.filter"
+doc    = "Ignore pulses shorter than this on one digital channel in the next captures; 0 switches the filter off."
+safety = "configure"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 15, doc = "Digital channel" },
+  { name = "width", type = "quantity", unit = "s", min = "0s", max = "1ms", doc = "Shortest pulse kept" },
+]
+set    = "GLIT {channel},{width}"
+
+[[command]]
+id     = "capture.buffer"
+doc    = "Megabytes of memory a capture may use; 0 leaves it to Logic 2. A full buffer ends a timed capture and drops the oldest data of a manual one."
+safety = "configure"
+args   = [
+  { name = "megabytes", type = "int", min = 0, max = 65536, doc = "Megabytes" },
+]
+set    = "BUF {megabytes}"
+get    = "BUF?"
+
+[[command]]
+id     = "capture.timed"
+doc    = "Record the chosen channels for a time, and wait for it. It replaces the capture before it."
+safety = "configure"
+args   = [
+  { name = "seconds", type = "quantity", unit = "s", min = "1us", max = "60s", doc = "How long" },
+]
+get    = "CAP:TIME? {seconds}"
+
+[[command]]
+id     = "capture.on_edge"
+doc    = "Record around an edge on a digital channel, and wait for it. Gives up with an error if it does not come. It replaces the capture before it."
+safety = "configure"
+args   = [
+  { name = "edge", type = "enum", values = ["RISING", "FALLING"], doc = "Which edge" },
+  { name = "channel", type = "int", min = 0, max = 15, doc = "Digital channel to watch; it must be recorded" },
+  { name = "before", type = "quantity", unit = "s", min = "0s", max = "60s", doc = "Time kept from before the trigger" },
+  { name = "after", type = "quantity", unit = "s", min = "1us", max = "60s", doc = "Time recorded after it" },
+  { name = "wait", type = "quantity", unit = "s", min = "1ms", max = "60s", doc = "How long to wait for the trigger" },
+]
+get    = "CAP:EDGE? {edge},{channel},{before},{after},{wait}"
+
+[[command]]
+id     = "capture.on_pulse"
+doc    = "Record around a pulse of a certain length on a digital channel, and wait for it: to catch glitches or timeouts. It replaces the capture before it."
+safety = "configure"
+args   = [
+  { name = "level", type = "enum", values = ["HIGH", "LOW"], doc = "Level during the pulse" },
+  { name = "channel", type = "int", min = 0, max = 15, doc = "Digital channel to watch; it must be recorded" },
+  { name = "min", type = "quantity", unit = "s", min = "0s", max = "60s", doc = "Shortest pulse that counts" },
+  { name = "max", type = "quantity", unit = "s", min = "2us", max = "60s", doc = "Longest pulse that counts" },
+  { name = "before", type = "quantity", unit = "s", min = "0s", max = "60s", doc = "Time kept from before the trigger" },
+  { name = "after", type = "quantity", unit = "s", min = "1us", max = "60s", doc = "Time recorded after it" },
+  { name = "wait", type = "quantity", unit = "s", min = "1ms", max = "60s", doc = "How long to wait for the trigger" },
+]
+get    = "CAP:PULS? {level},{channel},{min},{max},{before},{after},{wait}"
+
+[[command]]
+id     = "capture.start"
+doc    = "Start recording the chosen channels until capture.stop, for anything longer than a minute or while something else is operated. It replaces the capture before it."
+safety = "configure"
+action = "CAP:START"
+
+[[command]]
+id     = "capture.stop"
+doc    = "End the recording started with capture.start; its data can then be read."
+safety = "configure"
+get    = "CAP:STOP?"
+
+[[command]]
+id     = "edges.stats"
+doc    = "What a digital channel did in the capture, as JSON: edges, frequency, duty cycle, shortest pulses. Start here before listing edges."
+safety = "read"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 15, doc = "Digital channel" },
+]
+get    = "EDGE:STAT? {channel}"
+
+[[command]]
+id     = "edges.list"
+doc    = "When a digital channel changed in the capture: pairs of time in seconds and the level from then on (0 or 1), as JSON."
+safety = "read"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 15, doc = "Digital channel" },
+  { name = "from", type = "int", min = 0, max = 2000000000, doc = "First item to return, from 0; page with it" },
+  { name = "count", type = "int", min = 1, max = 2000, doc = "How many to return" },
+]
+get    = "EDGE:LIST? {channel},{from},{count}"
+
+[[command]]
+id     = "wave.stats"
+doc    = "Mean, RMS, minimum and maximum voltage of an analog channel in the capture, as JSON."
+safety = "read"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 15, doc = "Analog channel" },
+]
+get    = "WAVE:STAT? {channel}"
+
+[[command]]
+id     = "wave.data"
+doc    = "Voltages of an analog channel between two times of the capture, as JSON pairs of seconds and volts. When there are more samples than points, every nth is given: short peaks can be missed, wave.stats has the true minimum and maximum."
+safety = "read"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 15, doc = "Analog channel" },
+  { name = "start", type = "quantity", unit = "s", min = "-3600s", max = "36000s", doc = "From this time" },
+  { name = "stop", type = "quantity", unit = "s", min = "-3600s", max = "36000s", doc = "To this time" },
+  { name = "points", type = "int", min = 1, max = 2000, doc = "At most this many" },
+]
+get    = "WAVE:DATA? {channel},{start},{stop},{points}"
+
+[[command]]
+id     = "decode.i2c"
+doc    = "Decode I2C from the capture: addresses, data bytes and acknowledges as a table, in JSON with columns, rows and total_rows. Numbers are hexadecimal."
+safety = "read"
+args   = [
+  { name = "sda", type = "int", min = 0, max = 15, doc = "Data line" },
+  { name = "scl", type = "int", min = 0, max = 15, doc = "Clock line" },
+  { name = "from", type = "int", min = 0, max = 2000000000, doc = "First item to return, from 0; page with it" },
+  { name = "count", type = "int", min = 1, max = 2000, doc = "How many to return" },
+]
+get    = "DEC:I2C? {sda},{scl},{from},{count}"
+
+[[command]]
+id     = "decode.spi"
+doc    = "Decode SPI from the capture as a table, in JSON. Most significant bit first, enable active low."
+safety = "read"
+args   = [
+  { name = "clock", type = "int", min = 0, max = 15, doc = "Clock line" },
+  { name = "mosi", type = "int", min = -1, max = 15, doc = "Controller to device; -1 if not connected" },
+  { name = "miso", type = "int", min = -1, max = 15, doc = "Device to controller; -1 if not connected" },
+  { name = "enable", type = "int", min = -1, max = 15, doc = "Chip select; -1 if not connected" },
+  { name = "mode", type = "int", min = 0, max = 3, doc = "SPI mode: 2 x CPOL + CPHA" },
+  { name = "bits", type = "int", min = 1, max = 64, doc = "Bits per transfer, usually 8" },
+  { name = "from", type = "int", min = 0, max = 2000000000, doc = "First item to return, from 0; page with it" },
+  { name = "count", type = "int", min = 1, max = 2000, doc = "How many to return" },
+]
+get    = "DEC:SPI? {clock},{mosi},{miso},{enable},{mode},{bits},{from},{count}"
+
+[[command]]
+id     = "decode.serial"
+doc    = "Decode asynchronous serial (UART) from the capture as a table, in JSON. One stop bit, least significant bit first."
+safety = "read"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 15, doc = "The line" },
+  { name = "baud", type = "int", min = 1, max = 100000000, doc = "Bits per second" },
+  { name = "bits", type = "int", min = 1, max = 64, doc = "Data bits, usually 8" },
+  { name = "parity", type = "enum", values = ["NONE", "EVEN", "ODD"], doc = "Parity" },
+  { name = "inverted", type = "bool", doc = "The line idles low, as with RS-232 levels" },
+  { name = "from", type = "int", min = 0, max = 2000000000, doc = "First item to return, from 0; page with it" },
+  { name = "count", type = "int", min = 1, max = 2000, doc = "How many to return" },
+]
+get    = "DEC:SER? {channel},{baud},{bits},{parity},{inverted},{from},{count}"
+
+[[command]]
+id     = "measure.channel"
+doc    = "The channel the measurements look at: a digital channel for frequency and duty cycle, the same input as analog for voltage."
+safety = "configure"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 15, doc = "Channel, from 0" },
+]
+set    = "WATCH {channel}"
+get    = "WATCH?"
+
+[[command]]
+id     = "measure.window"
+doc    = "How long each measurement captures. Longer for slow signals: a frequency needs at least one full period."
+safety = "configure"
+args   = [
+  { name = "seconds", type = "quantity", unit = "s", min = "1ms", max = "5s", doc = "Window" },
+]
+set    = "WIND {seconds}"
+get    = "WIND?"
+
+[[command]]
+id     = "capture.discard"
+doc    = "End and close the current capture and free its memory."
+safety = "configure"
+action = "CAP:DISC"
