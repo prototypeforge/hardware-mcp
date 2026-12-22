@@ -1,0 +1,154 @@
+# WeAct Studio Power Monitor Mini V1 (INA226, 36 V / 10 A), over the binary protocol on its USB serial port.
+[driver]
+id       = "weact.power_monitor_mini"
+name     = "WeAct Studio Power Monitor Mini V1"
+class    = ["multimeter"]
+protocol = "weact"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["WeAct Studio,Power Monitor Mini V1,0123456789AB,V1.0.2.0_0A0B0C0D"]
+notes = """
+Connect explicitly: weact://COM15 or weact:///dev/ttyACM0. Its USB id 1a86:fe0c
+is one of WCH's microcontrollers, so discovery only suggests it.
+It sits between a source and a load and measures what flows, refreshed every
+50 ms (100 ms before firmware V1.0.2.0). Charge and energy are the meter's own
+counters, in whole mAh and mWh; counter.reset clears them with the peaks.
+Fed by a USB-PD source it lists the source's steps and can ask for one
+(pd.request): that changes the voltage the load gets. A request is refused
+unless the input is PD, and is read back until the meter shows it.
+Firmware V1.0.0.1 answers none of the PD queries; they report that.
+Not mapped: reboot, update mode, factory reset, the shunt and current
+calibration, the INA226 configuration and the display panel type.
+"""
+
+[identify]
+manufacturer = "WeAct Studio"
+model        = "MODEL?"
+serial       = "SN?"
+firmware     = "FW?"
+
+[[match]]
+idn = { manufacturer = "WeAct Studio", model = "Power Monitor Mini V1" }
+
+[[capability.measure]]
+quantity  = "voltage_dc"
+dashboard = "Voltage"
+unit      = "V"
+query     = "MEAS:VOLT?"
+doc       = "Bus voltage."
+
+[[capability.measure]]
+quantity  = "current_dc"
+dashboard = "Current"
+unit      = "A"
+query     = "MEAS:CURR?"
+doc       = "Current from the source to the load, 0.1 mA resolution; negative when it flows back."
+
+[[capability.measure]]
+quantity  = "power"
+dashboard = "Power"
+unit      = "W"
+query     = "MEAS:POW?"
+doc       = "Power delivered to the load."
+
+[[capability.measure]]
+quantity  = "peak_voltage"
+dashboard = "Peak voltage"
+unit      = "V"
+query     = "PEAK:VOLT?"
+doc       = "Highest voltage since counter.reset."
+
+[[capability.measure]]
+quantity  = "peak_current"
+dashboard = "Peak current"
+unit      = "A"
+query     = "PEAK:CURR?"
+doc       = "Highest current since counter.reset."
+
+[[capability.measure]]
+quantity  = "peak_power"
+dashboard = "Peak power"
+unit      = "W"
+query     = "PEAK:POW?"
+doc       = "Highest power since counter.reset."
+
+[[capability.measure]]
+quantity  = "charge"
+dashboard = "Charge"
+unit      = "Ah"
+query     = "MEAS:CHAR?"
+doc       = "Charge the meter counted since counter.reset or it started, in whole mAh."
+
+[[capability.measure]]
+quantity  = "energy"
+dashboard = "Energy"
+unit      = "Wh"
+query     = "MEAS:ENER?"
+doc       = "Energy the meter counted since counter.reset or it started, in whole mWh."
+
+[[command]]
+id     = "status.all"
+doc    = "Live and peak readings, charge, energy, uptime and the kind of input, as JSON."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id        = "input.kind"
+dashboard = "Input"
+doc       = "What feeds the meter: PD, QC, DC, or STARTING while it finds out."
+safety    = "read"
+get       = "INPUT?"
+returns   = { type = "enum", values = ["PD", "QC", "DC", "STARTING"] }
+
+[[command]]
+id      = "system.uptime"
+doc     = "Seconds since the meter started."
+safety  = "read"
+get     = "UPTIME?"
+returns = { type = "int" }
+
+[[command]]
+id      = "system.shunt"
+doc     = "The shunt resistance the meter calculates the current with."
+safety  = "read"
+get     = "SHUNT?"
+returns = { type = "quantity", unit = "Ω" }
+
+[[command]]
+id     = "counter.reset"
+doc    = "Clear the peaks and the charge and energy counters; read back until they show zero."
+safety = "configure"
+action = "ACC:RES"
+
+[[command]]
+id     = "pd.sources"
+doc    = "The steps the USB-PD source offers, as JSON: fixed (volts, amps), pps (min_volts, max_volts, amps) and avs (min_volts, max_volts, watts), each numbered from 1. Needs firmware with the PD queries."
+safety = "read"
+get    = "PD:PDOS?"
+
+[[command]]
+id     = "pd.step"
+doc    = "The PD step in use, as JSON: step, volts, amps."
+safety = "read"
+get    = "PD:STEP?"
+
+[[command]]
+id     = "pd.request"
+doc    = "Ask the USB-PD source for one of its fixed steps (see pd.sources). Changes the voltage the load gets: check what it is rated for. Refused unless the input is PD; read back until the meter shows the step. Not kept after a power cycle."
+safety = "actuate"
+args   = [
+  { name = "step", type = "int", min = 1, max = 13, doc = "The step's number in pd.sources." },
+  { name = "voltage", type = "quantity", unit = "V", min = "3.3V", max = "48V", doc = "The step's voltage." },
+]
+action = "PD:REQ {step} {voltage}"
+
+[[command]]
+id     = "pd.request_programmable"
+doc    = "Ask a PPS or AVS step of the source for a voltage within its range, with a current limit. Changes the voltage the load gets: check what it is rated for. Refused unless the input is PD; read back until the meter shows the step."
+safety = "actuate"
+args   = [
+  { name = "step", type = "int", min = 1, max = 13, doc = "The step's number in pd.sources." },
+  { name = "voltage", type = "quantity", unit = "V", min = "3.3V", max = "48V" },
+  { name = "current", type = "quantity", unit = "A", min = "0.05A", max = "10A" },
+]
+action = "PD:REQ {step} {voltage} {current}"

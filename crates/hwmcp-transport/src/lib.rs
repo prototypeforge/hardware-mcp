@@ -106,6 +106,8 @@ pub enum Address {
     Bpio2 { path: String },
     /// FNIRSI DPS-150 power supply on its USB serial port: `dps150://COM12`.
     Dps150 { path: String },
+    /// WeAct Studio Power Monitor Mini V1 on its USB serial port: `weact://COM15`.
+    Weact { path: String },
     /// A NanoVNA V2 or LiteVNA (binary protocol) on a serial port: `nanovna2:///dev/ttyACM0`.
     NanovnaV2 { path: String, baud: u32 },
     /// A FNIRSI FNB58 USB tester on its HID interface: `fnb58://` for the only one
@@ -277,6 +279,10 @@ impl Address {
                 path: device_path(rest)
                     .map_err(|_| bad("expected a serial port such as COM12 or /dev/ttyACM0"))?,
             }),
+            "weact" => Ok(Self::Weact {
+                path: device_path(rest)
+                    .map_err(|_| bad("expected a serial port such as COM15 or /dev/ttyACM0"))?,
+            }),
             "nanovna2" => {
                 let (path, baud, _) = with_options(DEFAULT_USB_BAUD, false)?;
                 Ok(Self::NanovnaV2 { path, baud })
@@ -346,6 +352,7 @@ impl std::fmt::Display for Address {
             Self::Shell { path, baud } => write!(f, "shell://{path}?baud={baud}"),
             Self::Bpio2 { path } => write!(f, "bpio2://{path}"),
             Self::Dps150 { path } => write!(f, "dps150://{path}"),
+            Self::Weact { path } => write!(f, "weact://{path}"),
             Self::NanovnaV2 { path, baud } => write!(f, "nanovna2://{path}?baud={baud}"),
             Self::Modbus { path, baud, unit } => write!(f, "modbus://{path}?baud={baud}&unit={unit}"),
             Self::ModbusTcp { host, port, unit } => {
@@ -414,7 +421,8 @@ impl Address {
             | Self::Shell { path, .. }
             | Self::NanovnaV2 { path, .. }
             | Self::Bpio2 { path }
-            | Self::Dps150 { path } => Some(path),
+            | Self::Dps150 { path }
+            | Self::Weact { path } => Some(path),
             _ => None,
         }
     }
@@ -433,6 +441,17 @@ pub fn usb_serial_ports() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn weact_addresses() {
+        assert_eq!(parse_ok("weact://COM15").to_string(), "weact://COM15");
+        assert_eq!(parse_ok("weact:///dev/ttyACM0").port_path(), Some("/dev/ttyACM0"));
+        assert!(Address::parse("weact://COM15?baud=9600").is_err());
+    }
+
+    fn parse_ok(text: &str) -> Address {
+        Address::parse(text).unwrap()
+    }
 
     #[test]
     fn dps150_addresses() {

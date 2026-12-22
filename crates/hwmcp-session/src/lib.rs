@@ -539,6 +539,17 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::Weact { path } => {
+                let stream: BoxStream = Box::new(open_serial(path, hwmcp_transport::DEFAULT_USB_BAUD)?);
+                let (transport, found) = self.open_weact(stream).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "weact" => {
+                let (transport, found) = self.open_weact(hwmcp_sim::weact::connect()).await?;
+                known = Some(found);
+                transport
+            }
             Address::Sim { model } if model == "fnb58" => {
                 let (transport, found) = self
                     .open_fnb58(hwmcp_sim::fnb58::connect(), Some(hwmcp_sim::fnb58::SERIAL.into()))
@@ -699,6 +710,17 @@ impl SessionManager {
         Err(Error::Driver("no matching DPS-150 descriptor".into()))
     }
 
+    async fn open_weact(&self, stream: BoxStream) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::weact::Facade::connect(stream, self.timeout).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Weact) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver("no matching WeAct Power Monitor descriptor".into()))
+    }
+
     async fn open_fnb58(
         &self,
         stream: BoxStream,
@@ -852,7 +874,7 @@ impl SessionManager {
         // Their façades have no raw form a policy could classify.
         if matches!(
             driver.protocol,
-            Protocol::Bpio2 | Protocol::Dps150 | Protocol::Fnb58 | Protocol::Saleae
+            Protocol::Bpio2 | Protocol::Dps150 | Protocol::Fnb58 | Protocol::Saleae | Protocol::Weact
         ) {
             policy.raw = RawPolicy::Deny;
         }
@@ -992,12 +1014,20 @@ impl SessionManager {
         };
         // With its channel closed the task ends by itself once it is idle. One that is
         // stuck in an exchange is stopped, which closes the port or socket it holds.
+        // A serial port is waited for: it cannot be opened again while it is held.
+        let holds_port = Address::parse(&info.address).is_ok_and(|a| a.port_path().is_some());
         drop(requests);
-        tokio::spawn(async move {
+        let closing = async move {
             if tokio::time::timeout(CLOSE_GRACE, &mut actor).await.is_err() {
                 actor.abort();
+                let _ = actor.await;
             }
-        });
+        };
+        if holds_port {
+            closing.await;
+        } else {
+            tokio::spawn(closing);
+        }
         left_safe
     }
 

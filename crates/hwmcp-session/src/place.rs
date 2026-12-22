@@ -49,7 +49,8 @@ impl Place {
             | Address::Shell { path, .. }
             | Address::NanovnaV2 { path, .. }
             | Address::Bpio2 { path }
-            | Address::Dps150 { path } => Self::Port(port_name(path)),
+            | Address::Dps150 { path }
+            | Address::Weact { path } => Self::Port(port_name(path)),
             other => Self::Other(other.to_string()),
         }
     }

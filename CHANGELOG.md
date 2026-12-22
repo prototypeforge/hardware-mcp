@@ -15,6 +15,11 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **WeAct Studio Power Monitor Mini V1** (`weact.power_monitor_mini`, `weact://COM15`,
+  `sim://weact`): voltage, current and power and their peaks, the meter's charge and energy
+  counters and their reset, uptime, the kind of input and the shunt; fed by a USB-PD source, its
+  steps and a request for one, read back until the meter shows it. Queries that older firmware
+  does not answer are reported as instrument errors. Discovery suggests the address for 1a86:fe0c.
 - **Saleae logic analyzers** (`saleae://`): Logic 8, Logic Pro 8 and Logic Pro 16 (`saleae.logic`)
   and Logic MSO (`saleae.mso`), through the automation server of Saleae's own software, which must
   run on the same computer. Timed, triggered and manual captures of digital and analog channels;
@@ -74,6 +79,8 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Fixed
 
+- `disconnect` waits until a device's serial port is closed, so it can be connected again at
+  once; before, the port could still be held for a moment and opening it failed on Windows.
 - **A reply that arrived after its timeout was returned as the answer to the next query**, and every
   answer after it was shifted by one, on raw TCP, serial, the NanoVNA shell and the NanoVNA V2 /
   LiteVNA adapter. After a failed read the stream is now brought back in step before anything else is

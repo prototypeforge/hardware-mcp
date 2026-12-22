@@ -89,6 +89,10 @@ const BUILTIN: &[(&str, &str)] = &[
         "saleae/mso.toml",
         include_str!("../../../drivers/saleae/mso.toml"),
     ),
+    (
+        "weact/power_monitor_mini.toml",
+        include_str!("../../../drivers/weact/power_monitor_mini.toml"),
+    ),
 ];
 
 /// How much a driver can be trusted.
@@ -134,6 +138,8 @@ pub enum Protocol {
     Fnb58,
     /// Saleae logic analyzers through Logic 2's automation server, as a text façade.
     Saleae,
+    /// The binary protocol of the WeAct Studio Power Monitor Mini, through its text façade.
+    Weact,
 }
 
 impl Protocol {
@@ -149,6 +155,7 @@ impl Protocol {
             Self::Dps150 => "dps150",
             Self::Fnb58 => "fnb58",
             Self::Saleae => "saleae",
+            Self::Weact => "weact",
         }
     }
 }
@@ -818,7 +825,8 @@ impl Driver {
                 | Protocol::Bpio2
                 | Protocol::Dps150
                 | Protocol::Fnb58
-                | Protocol::Saleae,
+                | Protocol::Saleae
+                | Protocol::Weact,
             ) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
