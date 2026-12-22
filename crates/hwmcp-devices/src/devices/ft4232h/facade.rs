@@ -41,9 +41,9 @@ use std::collections::VecDeque;
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
+use super::ftdi::{BitMode, FtdiPort, Line, Parity};
 use async_trait::async_trait;
 use hwmcp_core::{Error, Result};
-use hwmcp_transport::ftdi::{BitMode, FtdiPort, Line, Parity};
 use hwmcp_transport::Transport;
 use serde_json::{json, Value};
 
