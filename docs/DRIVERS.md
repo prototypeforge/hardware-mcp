@@ -355,9 +355,17 @@ refused before anything is sent.
 | `ranging.stop` | Stops continuous ranging |
 | `system.safe_state` | HiZ mode, every pin an input, supply off, pull-ups off |
 
-`power.off`, `pullups.set`, voltages other than 3.3 V, limits other than 50 mA, pins
-other than IO2, I2C above 400 kHz and transfers over 12 bytes have run on the
-simulator only.
+Every command has run on hardware, but not every value: a load on the supply, and
+transfers of more than 12 bytes that a device answers, have run on the simulator only.
+
+| Value to read | Returns | On the virtual bench |
+| --- | --- | --- |
+| `measure` `voltage_dc`, `current_dc` | Voltage at VOUT and the current drawn from it | Supply voltage, Supply current |
+| `power.enabled` | Whether the supply is on | Supply on |
+| `pins.io0_voltage` to `pins.io7_voltage` | Voltage on one IO pin | IO0 voltage to IO7 voltage |
+
+These are plain status reads: they put nothing on the bus and work without
+`--allow-actuate`.
 
 **Check the target's rating before `power.set`.** The supply also sets the logic
 level of the IO pins. An operator can narrow the range with a policy limit on
@@ -374,7 +382,10 @@ In I2C mode IO0 and IO1 belong to the bus and the pin commands refuse them.
 `i2c.begin` is refused while either is an output.
 
 SDA is IO0 and SCL is IO1, fixed by the firmware. Scans and transfers check
-that the board is in I2C mode first. Firmware `2deb6a4` reports a NACK, a timeout and a
+that the board is in I2C mode first, and that SDA and SCL are high. A line that
+stays low, for example because the target is unpowered or unplugged, looks like an
+acknowledgement from every address and like zeros in every read; the command is
+refused with the voltages of both lines instead, before any bus traffic. Firmware `2deb6a4` reports a NACK, a timeout and a
 bus fault with the same error and returns without a STOP, so the adapter sends a
 STOP after every failed transfer. A read of a missing device is reported as an
 instrument error and the link stays open. A malformed reply, or one with the
@@ -409,7 +420,8 @@ invoke system.safe_state
 
 A contributor ran these commands on 2026-12-21 on the same REV10 board, firmware
 `2deb6a4`, Windows x64, over stdio, with a CJVL53L0XV2 module powered from VOUT.
-The module has its own pull-ups, so `pullups.set` was not used on hardware.
+The module has its own pull-ups. The last rows are from the same board with nothing
+connected.
 
 | Physical test | Result | Evidence |
 | --- | --- | --- |
@@ -423,6 +435,11 @@ The module has its own pull-ups, so `pullups.set` was not used on hardware.
 | `i2c.write`, 4 data bytes | Read back as written, then restored; a write to an absent address was refused and the bus kept working | same session |
 | Ranging at 400 kHz | 5 of 5 samples valid | same session |
 | `pins.output` on IO2, unconnected | High 3391 to 3393 mV, low 43 mV by the board's own ADC; 67 mV as an input | same session |
+| `power.set` 1.8 V, 5 V and 3.3 V, no load | Reported 1853, 5124 and 3391 mV | [Bare board session](../drivers/buspirate/sessions/bp5-rev10-2deb6a4-bare-board.session) |
+| `power.off` | Supply off, VOUT at 40 mV half a second later | same session |
+| `pins.output` on IO0 to IO7, one at a time | High 3387 to 3398 mV, low 41 to 43 mV | same session |
+| `pullups.set` | On: every pin 3346 to 3369 mV. Off: 40 to 78 mV | same session |
+| I2C with nothing connected, pull-ups on | No address found at 100, 400 and 1000 kHz; writes of 2 and 511 bytes and reads were refused | same session |
 | Disconnect with the supply on | HiZ, supply off, 49 mV on reconnecting | read in a separate session |
 | Server exit with the supply on | HiZ, supply off, 41 mV on reconnecting | read in a separate session |
 
@@ -563,6 +580,57 @@ of the missing PD queries; the transcript is
 [`power-monitor-mini-v1.0.0.1-dc.session`](../drivers/weact/sessions/power-monitor-mini-v1.0.0.1-dc.session),
 with COM1 and a made-up serial number. The PD steps and requests are tested on
 `sim://weact` only, which offers 5 to 20 V at 3 A and draws 0.5 A.
+
+### Saleae logic analyzers
+
+| Model | Supported | Through |
+| --- | --- | --- |
+| Logic 8, Logic Pro 8, Logic Pro 16 | yes (`saleae.logic`) | the Logic 2 app or the headless server |
+| Logic MSO | yes (`saleae.mso`) | the headless server only |
+| the original Logic, Logic 4, the original Logic 16 | no | Saleae's API marks them as not supported |
+
+Saleae publishes no USB protocol, but its software has an
+[automation API](https://docs.saleae.com/): a gRPC server on
+`127.0.0.1:10430`. The adapter is a client of it, so Saleae's software must run
+on the same computer, as the same user:
+
+- **Logic 2 app**: switch on the automation server in its preferences.
+- **Headless server**: part of Saleae's Python package `logic2-automation`.
+
+Then connect to `saleae://`, or `saleae://<device-id>` when several analyzers are
+connected. `?port=10500` selects another port; since anything could listen there,
+that needs `--allow-connect 127.0.0.1`. hardware-mcp contains none of Saleae's
+software and does not start it. Its licence allows use with Saleae's own devices only.
+
+1. **Choose channels and rates**: `channels.digital` (`"0-3,6"`), `channels.analog`,
+   `rate.digital`, `rate.analog`, `threshold`. Channels count from 0, as printed
+   on the device. Which rates work depends on model and channels; Logic 2 checks
+   them when the capture starts, and its explanation is passed on.
+2. **Capture**: `capture.timed`, `capture.on_edge`, `capture.on_pulse`,
+   `capture.on_level` (MSO), or `capture.start` and `capture.stop`. One command
+   waits up to 60 s. One capture is kept; it is closed, unsaved, when the next one
+   is made and on disconnect.
+3. **Read it**: `edges.stats`, `edges.list`, `wave.stats`, `wave.data`,
+   `decode.i2c`, `decode.spi`, `decode.serial`. At most 2000 items per answer;
+   `from` pages through the rest.
+
+The measurements `frequency`, `duty_cycle` and `voltage_dc` are for the virtual
+bench: each makes a short capture (`measure.window`, 100 ms) of one channel
+(`measure.channel`) and closes it, leaving the kept capture alone.
+
+Logic 2 hands data over as files. They go into a directory in the system's
+temporary folder that only this user can enter, and are deleted once read. A
+channel may have up to 10 million transitions or 20 million samples.
+
+On the Logic MSO, digital channel `4 × port + n` is input `n` of the probe on
+instrument port `port`. Not mapped: saving `.sal` files, high-level analyzers
+(Saleae extensions), linked trigger channels, analog pulse triggers, and digital
+signals derived from scope channels.
+
+The messages follow `saleae.proto` 1.4.0 and the files Saleae's descriptions of
+binary format versions 0 and 1. `sim://logic8`, `sim://logicpro8`,
+`sim://logicpro16` and `sim://logicmso` simulate the server: 1 to 8 kHz on
+digital channels 0 to 7, and a 50 Hz sine around 1.65 V on the analog ones.
 
 ### FNIRSI FNB58
 
