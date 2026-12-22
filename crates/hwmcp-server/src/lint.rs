@@ -87,6 +87,8 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
                 .then(|| "is not in the Robotell USB-CAN facade dialect".to_string()),
             Protocol::Ch9143 => (!hwmcp_protocol::ch9143::allowed(&message))
                 .then(|| "is not in the CH9143 facade dialect".to_string()),
+            Protocol::Fx2Logic => (!hwmcp_protocol::fx2logic::allowed(&message))
+                .then(|| "is not in the FX2 logic analyzer facade dialect".to_string()),
             Protocol::CcDebugger => (!hwmcp_protocol::ccdebugger::allowed(&message))
                 .then(|| "is not in the CC Debugger facade dialect".to_string()),
             Protocol::Rtlsdr => (!hwmcp_protocol::rtlsdr::allowed(&message))

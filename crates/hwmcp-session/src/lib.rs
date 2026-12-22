@@ -560,6 +560,18 @@ impl SessionManager {
                 known = Some(found);
                 transport
             }
+            Address::Fx2Logic { serial } => {
+                let id = hwmcp_protocol::fx2logic::usb_id(serial.clone());
+                let usb = hwmcp_transport::usb::open_vendor(&id, "FX2LP logic analyzer").await?;
+                let (transport, found) = self.open_fx2logic(Box::new(usb)).await?;
+                known = Some(found);
+                transport
+            }
+            Address::Sim { model } if model == "fx2logic" => {
+                let (transport, found) = self.open_fx2logic(hwmcp_sim::fx2logic::connect()).await?;
+                known = Some(found);
+                transport
+            }
             Address::CcDebugger { serial } => {
                 let id = hwmcp_protocol::ccdebugger::usb_id(serial.clone());
                 let usb = hwmcp_transport::usb::open_vendor(&id, "CC Debugger").await?;
@@ -796,6 +808,22 @@ impl SessionManager {
         Err(Error::Driver("no matching CH9143 descriptor".into()))
     }
 
+    async fn open_fx2logic(
+        &self,
+        usb: Box<dyn VendorUsb>,
+    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
+        let facade = hwmcp_protocol::fx2logic::Facade::connect(usb).await?;
+        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Fx2Logic) {
+            if let Some(identity) = identify_as(&mut client, &driver).await? {
+                return Ok((client.into_transport(), (driver, identity)));
+            }
+        }
+        Err(Error::Driver(
+            "no matching FX2LP logic analyzer descriptor".into(),
+        ))
+    }
+
     async fn open_ccdebugger(
         &self,
         usb: Box<dyn VendorUsb>,
@@ -1010,6 +1038,7 @@ impl SessionManager {
                 | Protocol::Weact
                 | Protocol::Ft4232h
                 | Protocol::Rtlsdr
+                | Protocol::Fx2Logic
                 | Protocol::CcDebugger
                 | Protocol::Ch9143
                 | Protocol::Robotell

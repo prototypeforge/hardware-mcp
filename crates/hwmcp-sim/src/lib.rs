@@ -19,6 +19,7 @@ mod dmm;
 pub mod dps150;
 pub mod fnb58;
 pub mod ft4232h;
+pub mod fx2logic;
 mod lan;
 mod png;
 pub mod psu;
@@ -53,6 +54,7 @@ pub const MODELS: &[&str] = &[
     "weact",
     "ft4232h",
     "rtlsdr",
+    "fx2logic",
     "ccdebugger",
     "ch9143",
     "robotell",
@@ -68,7 +70,7 @@ pub trait Instrument: Send {
 /// (Modbus) and the network analyzer (serial shell) are not message based:
 /// see [`psu::connect`], [`vna::connect`], [`vna2::connect`], [`ubertooth::connect`], [`bpio::connect`], [`dps150::connect`],
 /// [`fnb58::connect`], [`saleae::connect`], [`weact::connect`], [`ft4232h::connect`],
-/// [`rtlsdr::connect`], [`ccdebugger::connect`],
+/// [`rtlsdr::connect`], [`ccdebugger::connect`], [`fx2logic::connect`],
 /// [`ch9143::connect`] and [`robotell::connect`].
 pub fn create(model: &str) -> Result<Box<dyn Instrument>> {
     match model {

@@ -296,6 +296,8 @@ async fn simulators_implement_everything_their_drivers_declare() {
             assert_eq!(driver.id, "robotell.usb_can");
         } else if *model == "ch9143" {
             assert_eq!(driver.id, "wch.ch9143");
+        } else if *model == "fx2logic" {
+            assert_eq!(driver.id, "cypress.fx2_logic8");
         } else if *model == "ccdebugger" {
             assert_eq!(driver.id, "ti.cc_debugger");
         } else if *model == "rtlsdr" {
@@ -312,6 +314,27 @@ async fn simulators_implement_everything_their_drivers_declare() {
             if *model == "bp5" && args.contains_key("address") {
                 // The simulated bus has one device; the lowest address is empty.
                 args.insert("address".into(), json!(hwmcp_sim::bpio::SENSOR));
+            }
+            if *model == "fx2logic" {
+                // Its arguments are valid one by one, but not against each other.
+                let mut put = |name: &str, value| {
+                    if args.contains_key(name) {
+                        args.insert(name.into(), value);
+                    }
+                };
+                put("rate", json!(1_000_000));
+                put("seconds", json!(0.02));
+                put("before", json!(0));
+                put("after", json!(0.01));
+                put("wait", json!(0.1));
+                put("min", json!(0));
+                put("max", json!(0.001));
+                put("clock", json!(4));
+                put("scl", json!(3));
+                put("mosi", json!(5));
+                put("miso", json!(6));
+                put("enable", json!(7));
+                put("baud", json!(115_200));
             }
             if model.starts_with("logic") {
                 // Its samples are valid one by one, but not against each other.

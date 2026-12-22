@@ -98,6 +98,10 @@ const BUILTIN: &[(&str, &str)] = &[
         include_str!("../../../drivers/wch/ch9143.toml"),
     ),
     (
+        "cypress/fx2_logic8.toml",
+        include_str!("../../../drivers/cypress/fx2_logic8.toml"),
+    ),
+    (
         "ti/cc_debugger.toml",
         include_str!("../../../drivers/ti/cc_debugger.toml"),
     ),
@@ -164,6 +168,8 @@ pub enum Protocol {
     Ft4232h,
     /// An RTL2832U stick as a receiver, through its text façade.
     Rtlsdr,
+    /// A logic analyzer with a Cypress FX2LP, through its text façade.
+    Fx2Logic,
     /// A TI CC Debugger, through its text façade.
     CcDebugger,
     /// A WCH CH9143 bridge, through its text façade.
@@ -188,6 +194,7 @@ impl Protocol {
             Self::Weact => "weact",
             Self::Ft4232h => "ft4232h",
             Self::Rtlsdr => "rtlsdr",
+            Self::Fx2Logic => "fx2_logic",
             Self::CcDebugger => "cc_debugger",
             Self::Ch9143 => "ch9143",
             Self::Robotell => "robotell",
@@ -864,6 +871,7 @@ impl Driver {
                 | Protocol::Weact
                 | Protocol::Ft4232h
                 | Protocol::Rtlsdr
+                | Protocol::Fx2Logic
                 | Protocol::CcDebugger
                 | Protocol::Ch9143
                 | Protocol::Robotell,
