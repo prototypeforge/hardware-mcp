@@ -1,0 +1,145 @@
+# Robotell USB-CAN adapter: classic CAN frames over a USB serial port.
+[driver]
+id       = "robotell.usb_can"
+name     = "Robotell USB-CAN adapter"
+class    = ["generic"]
+protocol = "robotell"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["Robotell,USB-CAN,53494D000000000000000001,"]
+notes = """
+Connect with robotell://COM20 or robotell:///dev/ttyUSB0. For the adapters named
+Robotell and those that work with its programs EmbededDebug and EmbededConfig;
+not for SLCAN adapters. Connecting reads the serial number and sends nothing to
+the bus.
+The adapter is an active member of the bus from power-up: it acknowledges other
+members' frames and has no listen-only mode. At a wrong bit rate it disturbs a
+bus in use, so find out the rate before joining one, and connect the adapter
+after can.set_bitrate.
+It does not report whether a frame it sent was acknowledged, nor bus errors. No
+answer can mean a wrong rate, missing termination (120 ohm at both ends of the
+bus) or nobody there.
+Settings are kept in the adapter's flash, also without power. One that is so
+already is not written again.
+Received frames are kept from connecting on, the last 10000, with the time they
+reached this computer. The serial port carries about 500 full frames a second;
+use filters on a busier bus.
+One adapter was tested on Windows: connect, settings and filters. Sending and
+receiving frames is tested on the simulator only.
+CAN FD is not supported by the adapter. Not mapped: the speed of its serial
+port, restoring its factory settings.
+"""
+
+[identify]
+manufacturer = "Robotell"
+model        = "MODEL?"
+serial       = "SN?"
+
+[[match]]
+idn = { manufacturer = "Robotell", model = "USB-CAN" }
+
+[[command]]
+id     = "status.adapter"
+doc    = "Bit rate, retransmission, recovery, and how many frames were received, wait to be read, were dropped or arrived damaged, as JSON."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id     = "can.set_bitrate"
+doc    = "Speed of the bus in bit/s. All members of a bus must have the same: a wrong one disturbs a bus in use. Kept by the adapter; read back."
+safety = "actuate"
+args   = [{ name = "bitrate", type = "enum", values = ["500000", "250000", "125000", "1000000", "800000", "100000", "50000", "20000", "10000"], doc = "Cars mostly have 500000, machines and trucks often 250000." }]
+action = "BITRATE {bitrate}"
+
+[[command]]
+id     = "can.set_retransmit"
+doc    = "Whether the adapter keeps sending a frame until somebody acknowledges it. Kept by the adapter."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+action = "RETRANSMIT {state}"
+
+[[command]]
+id     = "can.set_recovery"
+doc    = "Whether the adapter returns to the bus by itself after too many errors took it off. Kept by the adapter."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+action = "RECOVERY {state}"
+
+[[command]]
+id     = "can.send"
+doc    = "Send a data frame. It can make whatever is on the bus act, such as a car or a machine: know what the identifier does. The adapter does not tell whether it was acknowledged."
+safety = "actuate"
+args   = [
+  { name = "format", type = "enum", values = ["STD", "EXT"], doc = "11 or 29 bit identifier." },
+  { name = "id", type = "int", min = 0, max = 536870911, doc = "Identifier in decimal, e.g. 2015 for 0x7DF; up to 2047 for STD." },
+  { name = "data", type = "bytes", min = 1, max = 8, doc = "Bytes in hex." },
+]
+action = "SEND {format} {id} {data}"
+
+[[command]]
+id     = "can.send_empty"
+doc    = "Send a data frame without data. The same warnings as for can.send."
+safety = "actuate"
+args   = [
+  { name = "format", type = "enum", values = ["STD", "EXT"], doc = "11 or 29 bit identifier." },
+  { name = "id", type = "int", min = 0, max = 536870911, doc = "Identifier in decimal; up to 2047 for STD." },
+]
+action = "SEND {format} {id}"
+
+[[command]]
+id     = "can.send_remote"
+doc    = "Send a remote frame, which asks another member for the data frame with this identifier."
+safety = "actuate"
+args   = [
+  { name = "format", type = "enum", values = ["STD", "EXT"], doc = "11 or 29 bit identifier." },
+  { name = "id", type = "int", min = 0, max = 536870911, doc = "Identifier in decimal; up to 2047 for STD." },
+  { name = "length", type = "int", min = 0, max = 8, doc = "Bytes asked for." },
+]
+action = "SEND:REMOTE {format} {id} {length}"
+
+[[command]]
+id     = "can.receive"
+doc    = "The oldest frames not read yet: returns when count are there or the time is over. JSON with frames (seconds since connecting, format, id, id_hex, length, data in hex or remote), how many still wait, and how many were dropped."
+safety = "read"
+args   = [
+  { name = "count", type = "int", min = 1, max = 1000, doc = "Most frames to return." },
+  { name = "wait_ms", type = "int", min = 1, max = 3000, doc = "Longest wait in ms." },
+]
+get    = "RECEIVE? {count} {wait_ms}"
+
+[[command]]
+id     = "can.clear"
+doc    = "Forget the frames received so far."
+safety = "read"
+action = "CLEAR"
+
+[[command]]
+id     = "filter.list"
+doc    = "The adapter's fourteen filters, as JSON. A frame is received if it passes any that is on."
+safety = "read"
+get    = "FILTER?"
+
+[[command]]
+id     = "filter.set"
+doc    = "Let frames through whose identifier equals id in every bit that is 1 in mask. Everything passes filters 0 and 1 from the factory: set those, or turn them off, to receive less. Kept by the adapter."
+safety = "configure"
+args   = [
+  { name = "filter", type = "int", min = 0, max = 13 },
+  { name = "format", type = "enum", values = ["STD", "EXT"], doc = "11 or 29 bit identifiers." },
+  { name = "id", type = "int", min = 0, max = 536870911, doc = "In decimal; up to 2047 for STD." },
+  { name = "mask", type = "int", min = 0, max = 536870911, doc = "In decimal; 2047 for one STD identifier, 536870911 for one EXT, 0 for all." },
+]
+action = "FILTER {filter} {format} {id} {mask}"
+
+[[command]]
+id     = "filter.off"
+doc    = "Turn one filter off. With all of them off nothing is received."
+safety = "configure"
+args   = [{ name = "filter", type = "int", min = 0, max = 13 }]
+action = "FILTER {filter} OFF"
+
+[[command]]
+id     = "filter.all"
+doc    = "Let everything through, with filters 0 and 1 as from the factory."
+safety = "configure"
+action = "FILTER:ALL"

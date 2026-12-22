@@ -8,6 +8,7 @@ use hwmcp_core::{Error, Result};
 
 pub mod block;
 mod blocking;
+pub mod ftdi;
 pub mod hid;
 pub mod hislip;
 mod stream;

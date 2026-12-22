@@ -4,11 +4,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use hwmcp_core::Result;
-use hwmcp_transport::{
-    open_serial, serial_with_baud, DeviceAddress, DevicePlace, Transport, DEFAULT_USB_BAUD,
-};
+use hwmcp_transport::{open_serial, serial_with_baud, DeviceAddress, Transport, DEFAULT_USB_BAUD};
 
-use crate::{Adapter, Checked, Target};
+use crate::{parse, Adapter, Checked, Suggestion, Target};
 
 pub mod facade;
 pub mod sim;
@@ -35,11 +33,7 @@ impl Adapter for NanovnaV2 {
     }
 
     fn parse(&self, rest: &str) -> Checked<Target> {
-        let (path, baud) = serial_with_baud(rest, DEFAULT_USB_BAUD)?;
-        Ok(Target {
-            rest: format!("{path}?baud={baud}"),
-            place: DevicePlace::Serial(path),
-        })
+        parse::serial_port_with_baud(rest, DEFAULT_USB_BAUD)
     }
 
     fn check(&self, message: &str) -> Checked<()> {
@@ -51,6 +45,15 @@ impl Adapter for NanovnaV2 {
 
     fn raw(&self) -> bool {
         true
+    }
+
+    fn serial_port(&self, vendor: u16, product: u16, port: &str) -> Option<Suggestion> {
+        ((vendor, product) == (0x04b4, 0x0008)).then(|| Suggestion {
+            address: format!("nanovna2://{port}"),
+            note: "probably a NanoVNA V2 or LiteVNA: 04b4:0008 is Cypress's generic USB serial id, \
+                   so another device may answer here"
+                .into(),
+        })
     }
 
     async fn open(&self, address: &DeviceAddress, timeout: Duration) -> Result<Box<dyn Transport>> {

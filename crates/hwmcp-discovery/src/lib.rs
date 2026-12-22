@@ -134,10 +134,8 @@ pub fn usb_address(
         let ids = |d: &&hwmcp_devices::UsbDevice| (d.vendor, d.product) == (vendor, product);
         if let Some(device) = adapter.usb().iter().find(ids) {
             // Only letters and digits survive in such an address; anything else selects "the only one".
-            let serial = serial
-                .filter(|s| device.by_serial && s.chars().all(|c| c.is_ascii_alphanumeric()))
-                .unwrap_or("");
-            return Some((format!("{}://{serial}", adapter.scheme()), device.what));
+            let serial = serial.filter(|s| device.by_serial && s.chars().all(|c| c.is_ascii_alphanumeric()));
+            return Some((adapter.usb_address(serial), device.what));
         }
     }
     test_and_measurement.then(|| {

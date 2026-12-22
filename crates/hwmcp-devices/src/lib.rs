@@ -63,6 +63,11 @@ pub trait Adapter: Send + Sync {
         &[]
     }
 
+    /// The address of one of its [`usb`](Self::usb) devices, given a serial number that can pick it.
+    fn usb_address(&self, serial: Option<&str>) -> String {
+        format!("{}://{}", self.scheme(), serial.unwrap_or(""))
+    }
+
     /// What to suggest for a USB serial port with this vendor and product id.
     fn serial_port(&self, _vendor: u16, _product: u16, _port: &str) -> Option<Suggestion> {
         None
@@ -114,7 +119,7 @@ pub struct UsbDevice {
     pub product: u16,
     /// What it is, for a device that does not say so itself.
     pub what: &'static str,
-    /// Whether its USB serial number can follow `scheme://` to pick it among several.
+    /// Whether its USB serial number can be in the address, to pick it among several.
     pub by_serial: bool,
 }
 
@@ -208,6 +213,16 @@ pub mod parse {
         let path = hwmcp_transport::device_path(rest)?;
         Ok(Target {
             rest: path.clone(),
+            place: DevicePlace::Serial(path),
+        })
+    }
+
+    /// A serial port with an optional `?baud=`. The canonical spelling always has it;
+    /// read it back with [`hwmcp_transport::serial_with_baud`].
+    pub fn serial_port_with_baud(rest: &str, default: u32) -> Checked<Target> {
+        let (path, baud) = hwmcp_transport::serial_with_baud(rest, default)?;
+        Ok(Target {
+            rest: format!("{path}?baud={baud}"),
             place: DevicePlace::Serial(path),
         })
     }

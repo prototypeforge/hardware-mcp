@@ -15,6 +15,37 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Added
 
+- **8-channel, 24 MHz USB logic analyzers with a Cypress FX2LP** (`cypress.fx2_logic8`,
+  `fx2logic://`, `sim://fx2logic`), the inexpensive ones with USB ID 0925:3881: timed, edge- and
+  pulse-triggered captures from 50 kHz to 24 MHz; edges, frequency and duty cycle; I2C, SPI and
+  serial decoding. The program the chip needs is part of hardware-mcp and goes into its RAM on
+  connecting. Discovery lists the analyzer. Tested on the simulator only.
+- **Robotell USB-CAN** adapter (`robotell.usb_can`, `robotell://COM20`, `sim://robotell`): sends
+  data and remote frames, keeps received ones with their time until they are read, and sets the
+  bit rate, the filters, retransmission and recovery. Settings live in the adapter's flash, so
+  one that is so already is not written again.
+- **WCH CH9143** bridge between USB, a UART and Bluetooth Low Energy (`wch.ch9143`,
+  `ch9143://COM21`, `sim://ch9143`), as on the WeAct Studio board: sends and receives data; with
+  the AT switch on, reads the addresses and settings and changes power, connection interval and
+  UART settings. Discovery suggests the address for 1a86:55d6.
+- **TI CC Debugger** (`ti.cc_debugger`, `ccdebugger://`, `sim://ccdebugger`): puts TI's 8051 radio
+  chips in debug mode, halts and steps them and reads and writes their memory; reads, erases and
+  writes the flash of the CC253x and CC254x. Flash is only written where it is erased, and read
+  back. Tested on the simulator only.
+- **RTL-SDR receivers** (`realtek.rtlsdr_r820t`, `rtlsdr://`, `sim://rtlsdr`): DVB-T sticks with an
+  RTL2832U and an R820T or R820T2 tuner. Spectrum scans from 24 to 1766 MHz in steps of 10 kHz,
+  100 kHz or 1 MHz, signal level, frequency, gain, sample rate, crystal correction and short I/Q
+  captures. Levels are relative to full scale, not calibrated. Tested on the simulator only.
+- **FTDI FT4232H** (`ftdi.ft4232h`, `ft4232h://A` to `ft4232h://D`, `sim://ft4232h`): each channel
+  as a device with I2C, SPI (modes 0 and 2), JTAG (chain scan, IR and DR shifts), UART and single
+  pins, and a self-test through the chip's internal loopback. I2C reports lines that are not high,
+  data pins that are not joined and the byte that was not acknowledged. Windows only, through the
+  `ftd2xx.dll` that FTDI's driver installs. Discovery lists the chip.
+- **WeAct Studio Power Monitor Mini V1** (`weact.power_monitor_mini`, `weact://COM15`,
+  `sim://weact`): voltage, current and power and their peaks, the meter's charge and energy
+  counters and their reset, uptime, the kind of input and the shunt; fed by a USB-PD source, its
+  steps and a request for one, read back until the meter shows it. Queries that older firmware
+  does not answer are reported as instrument errors. Discovery suggests the address for 1a86:fe0c.
 - **Saleae logic analyzers** (`saleae://`): Logic 8, Logic Pro 8 and Logic Pro 16 (`saleae.logic`)
   and Logic MSO (`saleae.mso`), through the automation server of Saleae's own software, which must
   run on the same computer. Timed, triggered and manual captures of digital and analog channels;
@@ -74,6 +105,8 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Fixed
 
+- `disconnect` waits until a device's serial port is closed, so it can be connected again at
+  once; before, the port could still be held for a moment and opening it failed on Windows.
 - **A reply that arrived after its timeout was returned as the answer to the next query**, and every
   answer after it was shifted by one, on raw TCP, serial, the NanoVNA shell and the NanoVNA V2 /
   LiteVNA adapter. After a failed read the stream is now brought back in step before anything else is
@@ -139,6 +172,8 @@ Fixes from a code review of 0.1.0-alpha.4; the plan and its progress are in
 
 ### Changed
 
+- Discovery suggests `nanovna2://` for a serial port with USB id 04b4:0008 (NanoVNA V2, LiteVNA)
+  instead of a plain serial address with a guessed baud rate.
 - **Disconnecting a Bus Pirate 5 returns it to its safe state**, supply off, if the session changed
   the board. So does a server that exits normally. If the board cannot be reached, `disconnect` says
   that the supply may still be on.

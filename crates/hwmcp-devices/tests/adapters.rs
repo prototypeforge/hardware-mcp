@@ -73,8 +73,10 @@ fn addresses_the_adapters_offer_are_ones_they_accept() {
             if let Some(suggestion) = adapter.serial_port(device.vendor, device.product, "COM7") {
                 parse_address(&suggestion.address).unwrap();
             }
-            let own = at(&parse_address(&format!("{}://", adapter.scheme())).unwrap()).unwrap();
-            assert_eq!(own.scheme(), adapter.scheme());
+            for serial in [None, device.by_serial.then_some("ABC123")] {
+                let own = at(&parse_address(&adapter.usb_address(serial)).unwrap()).unwrap();
+                assert_eq!(own.scheme(), adapter.scheme());
+            }
         }
         // The canonical spelling is a fixed point.
         for rest in ["", "COM7", "/dev/ttyACM0", "ABC123"] {

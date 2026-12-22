@@ -21,8 +21,8 @@ use hwmcp_protocol::scpi::{self, ScpiClient};
 use hwmcp_protocol::shell::{ShellFacade, ShellSettings};
 use hwmcp_sim::SimTransport;
 use hwmcp_transport::{
-    open_serial, open_tcp, Address, BoxStream, HislipTransport, SerialTransport, TcpTransport, Transport,
-    Vxi11Transport,
+    open_serial, open_tcp, Address, BoxStream, DeviceAddress, DevicePlace, HislipTransport, SerialTransport,
+    TcpTransport, Transport, Vxi11Transport,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -853,12 +853,23 @@ impl SessionManager {
         };
         // With its channel closed the task ends by itself once it is idle. One that is
         // stuck in an exchange is stopped, which closes the port or socket it holds.
+        // A serial port or USB device is waited for: it cannot be opened again while it is held.
+        let holds_device = parse_address(&info.address).is_ok_and(|a| {
+            let here = |d: &DeviceAddress| !matches!(d.place, DevicePlace::Host(_));
+            a.port_path().is_some() || matches!(&a, Address::Device(d) if here(d))
+        });
         drop(requests);
-        tokio::spawn(async move {
+        let closing = async move {
             if tokio::time::timeout(CLOSE_GRACE, &mut actor).await.is_err() {
                 actor.abort();
+                let _ = actor.await;
             }
-        });
+        };
+        if holds_device {
+            closing.await;
+        } else {
+            tokio::spawn(closing);
+        }
         left_safe
     }
 

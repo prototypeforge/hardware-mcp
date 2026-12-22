@@ -1,0 +1,91 @@
+# WCH CH9143: a bridge between USB, a UART and Bluetooth Low Energy.
+[driver]
+id       = "wch.ch9143"
+name     = "WCH CH9143 USB / UART / BLE bridge (WeAct Studio CH9143 board)"
+class    = ["generic"]
+protocol = "ch9143"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["WCH,CH9143,,"]
+notes = """
+Connect with ch9143://COM21 or ch9143:///dev/ttyACM0, and ?baud=9600 for a UART
+that is not at 115200. Nothing identifies the chip: connecting sends nothing, as
+it would come out of the UART.
+What is sent goes out of the UART and over Bluetooth, and what comes in from
+either is received. On the WeAct board the UART is at 3.3 V.
+With the AT switch on (switch A of the WeAct board) the chip takes commands
+instead: at.info and the at.set_ commands. Run at.test after moving the switch.
+Whether the chip takes AT commands from USB, or only from its UART, is not in
+its datasheet and not tried yet.
+The other end of the Bluetooth link is a phone or computer, which finds the
+chip as CH9143BLE2U with service FFF0, or another WCH bridge.
+One board was tried on Windows with the switch off: connect, an empty read and
+at.test. Data transfer and AT commands are tested on the simulator only.
+Not mapped: changing the chip's Bluetooth address and calibration, and its modem
+lines.
+"""
+
+[identify]
+manufacturer = "WCH"
+model        = "MODEL?"
+
+[[match]]
+idn = { manufacturer = "WCH", model = "CH9143" }
+
+[[command]]
+id     = "data.write"
+doc    = "Send bytes out of the UART and over Bluetooth. For text, give its bytes in hex, with the line ending the other side wants (0D, 0A or both). Refused after at.test found the AT switch on."
+safety = "actuate"
+args   = [{ name = "data", type = "bytes", min = 1, max = 4096, doc = "Bytes in hex." }]
+action = "DATA:WRITE {data}"
+
+[[command]]
+id     = "data.read"
+doc    = "What came in from the UART or over Bluetooth since the last read: returns when count bytes are there or the time is over, as JSON with count, hex and text."
+safety = "read"
+args   = [
+  { name = "count", type = "int", min = 1, max = 4096, doc = "Most bytes to return." },
+  { name = "wait_ms", type = "int", min = 1, max = 3000, doc = "Longest wait in ms." },
+]
+get    = "DATA:READ? {count} {wait_ms}"
+
+[[command]]
+id      = "at.test"
+doc     = "Whether the chip takes AT commands: on or off. Discards received data. With the switch off the test, the text AT..., goes out of the UART and over Bluetooth."
+safety  = "actuate"
+get     = "AT:TEST?"
+returns = { type = "enum", values = ["ON", "OFF"] }
+
+[[command]]
+id     = "at.info"
+doc    = "The chip's Bluetooth address and the one it is connected to, connection interval in steps of 1.25 ms, transmit power, UART settings and calibration, as JSON. Needs at.test to give on."
+safety = "read"
+get    = "AT:INFO?"
+
+[[command]]
+id     = "at.set_power"
+doc    = "Bluetooth transmit power in dBm. Kept by the chip, in effect after its next power-up. Needs at.test to give on."
+safety = "configure"
+args   = [{ name = "dbm", type = "enum", values = ["0", "1", "2", "3", "-3", "-8", "-14", "-20"] }]
+action = "AT:POWER {dbm}"
+
+[[command]]
+id     = "at.set_interval"
+doc    = "Range of the Bluetooth connection interval in steps of 1.25 ms; shorter is faster and takes more power. Kept by the chip. Needs at.test to give on."
+safety = "configure"
+args   = [
+  { name = "shortest", type = "int", min = 6, max = 3200 },
+  { name = "longest", type = "int", min = 6, max = 3200, doc = "Not below the shortest." },
+]
+action = "AT:INTERVAL {shortest} {longest}"
+
+[[command]]
+id     = "at.set_uart"
+doc    = "UART settings, kept by the chip and in effect at once. Needs at.test to give on."
+safety = "configure"
+args   = [
+  { name = "baud", type = "enum", values = ["115200", "9600", "19200", "38400", "57600", "1000000"] },
+  { name = "format", type = "enum", values = ["8N1", "8N2", "8O1", "8O2", "8E1", "8E2"], doc = "Data bits, parity, stop bits." },
+  { name = "timeout_ms", type = "int", min = 1, max = 1000, doc = "Silence after which received data is passed on; 50 from the factory." },
+]
+action = "AT:UART {baud} {format} {timeout_ms}"
