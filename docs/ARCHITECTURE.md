@@ -189,8 +189,9 @@ the spirit of the IVI instrument classes:
 | `spectrum_analyzer` | center/span, RBW/VBW, markers, trace capture |
 | `electronic_load` | mode (CC/CV/CR/CP), level, input state |
 | `logic_analyzer` | channels, sample rate, trigger, edges, protocol decoding (as device commands so far; no portable tool) |
+| `label_printer` | labels with text and QR codes drawn to the tape, preview, status |
 
-The portable tools (`measure`, `capture`, `sweep`, `spectrum`, `screenshot`) are implemented once per class against these
+The portable tools (`measure`, `capture`, `sweep`, `spectrum`, `screenshot`, `print_label`) are implemented once per class against these
 capabilities. A device may belong to several classes (a scope with a built-in generator).
 
 ### Descriptor versus code

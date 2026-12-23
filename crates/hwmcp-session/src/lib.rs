@@ -15,7 +15,8 @@ use async_trait::async_trait;
 
 use hwmcp_core::{DeviceClass, Error, Identity, Reading, Result, Spectrum, Sweep, Waveform};
 use hwmcp_devices::{parse_address, OnDisconnect};
-use hwmcp_driver::{Driver, Operation, Plan, Protocol, Registry, Status};
+use hwmcp_driver::{Driver, LeadingEdge, Operation, Plan, Protocol, Registry, Status};
+pub use hwmcp_label::{Bitmap, Label};
 use hwmcp_protocol::modbus::{Framing, ModbusClient, ModbusFacade};
 use hwmcp_protocol::scpi::{self, ScpiClient};
 use hwmcp_protocol::shell::{ShellFacade, ShellSettings};
@@ -91,7 +92,21 @@ pub struct DeviceInfo {
     pub can_sweep: bool,
     /// Whether `spectrum` works on this device (spectrum analyzers, scanning receivers).
     pub can_scan_spectrum: bool,
+    /// Whether `print_label` works on this device (label printers).
+    pub can_print_labels: bool,
     pub policy: PolicySummary,
+}
+
+/// A label as a printer will print it, or has printed it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnLabel {
+    /// The label the way it is read.
+    pub image: Bitmap,
+    /// Its length along the tape and its width across, in millimetres.
+    pub length_mm: u32,
+    pub width_mm: u32,
+    /// How many were printed; 0 for a preview.
+    pub copies: u32,
 }
 
 /// One reading for the virtual bench; see [`SessionManager::watch`].
@@ -736,6 +751,7 @@ impl SessionManager {
             can_screenshot: driver.screenshot.is_some(),
             can_sweep: driver.sweep.is_some(),
             can_scan_spectrum: driver.spectrum.is_some(),
+            can_print_labels: driver.print.is_some(),
             policy: PolicySummary {
                 raw: policy.raw,
                 actuate: policy.actuate,
@@ -1284,6 +1300,77 @@ impl SessionManager {
         self.observe(alias, "spectrum", request, summary, work).await
     }
 
+    /// Draw a label the way the device would print it. Nothing is sent to the device.
+    pub async fn draw_label(&self, alias: &str, label: &Label, length_mm: Option<u32>) -> Result<DrawnLabel> {
+        let driver = self.driver(alias).await?;
+        draw_label(print_capability(&driver)?, label, length_mm)
+    }
+
+    /// Print a label, `copies` times. Printing is classed `actuate`: under a policy that
+    /// asks, `confirmer` is shown what the label says before anything is sent.
+    pub async fn print_label(
+        &self,
+        alias: &str,
+        label: &Label,
+        length_mm: Option<u32>,
+        copies: Option<u32>,
+        confirmer: Option<&dyn Confirmer>,
+    ) -> Result<DrawnLabel> {
+        let work = async {
+            let held = self.session(alias).await?;
+            let capability = print_capability(&held.driver)?;
+            let copies = capability.copies(copies)?;
+            let mut drawn = draw_label(capability, label, length_mm)?;
+            let leading = match capability.leading {
+                LeadingEdge::Left => hwmcp_label::Leading::Left,
+                LeadingEdge::Right => hwmcp_label::Leading::Right,
+            };
+            let rows: String = drawn
+                .image
+                .head_rows(leading)
+                .iter()
+                .map(|b| format!("{b:02X}"))
+                .collect();
+            let mut args = Map::new();
+            args.insert(capability.argument.clone(), json!(rows));
+            let plan = held.driver.plan(&capability.command, &args)?;
+            let decision = match held.policy.check(&plan) {
+                Ok(Decision::Confirm(_)) => Decision::Confirm(print_question(label, &drawn, copies)),
+                Err(Error::PolicyDenied(_)) if held.policy.actuate == ActuatePolicy::Deny => {
+                    return Err(Error::PolicyDenied(
+                        "printing uses up labels and is disabled by the operator's policy; the operator \
+                         can start the server with --allow-actuate=confirm to be asked before each \
+                         print, or with --allow-actuate to allow printing. A preview needs neither"
+                            .into(),
+                    ));
+                }
+                other => other?,
+            };
+            settle_decision(decision, confirmer, &held.info).await?;
+            for done in 0..copies {
+                let (plan, args) = (plan.clone(), args.clone());
+                let sent = self
+                    .request_on(&held, |reply| Request::Invoke { plan, args, reply })
+                    .await;
+                match sent {
+                    Ok(_) => drawn.copies = done + 1,
+                    Err(e) if done == 0 => return Err(e),
+                    Err(e) => {
+                        return Err(Error::Transport(format!(
+                            "{done} of {copies} copies were printed, then: {e}"
+                        )))
+                    }
+                }
+            }
+            Ok(drawn)
+        };
+        let request = json!({
+            "text": label.text, "qr": label.qr, "length_mm": length_mm, "copies": copies,
+        });
+        let summary = |d: &DrawnLabel| format!("printed {} of {} x {} mm", d.copies, d.length_mm, d.width_mm);
+        self.observe(alias, "print_label", request, summary, work).await
+    }
+
     /// Grab the instrument's display as an image file (usually PNG or BMP).
     pub async fn screenshot(&self, alias: &str) -> Result<Vec<u8>> {
         let work = async {
@@ -1576,6 +1663,48 @@ fn is_shell(address: &Address) -> bool {
         Address::Sim { model } => model == "vna",
         _ => false,
     }
+}
+
+fn print_capability(driver: &Driver) -> Result<&hwmcp_driver::PrintCapability> {
+    driver.print.as_ref().ok_or_else(|| {
+        Error::Unsupported(format!(
+            "driver {:?} cannot print labels; that is for label printers",
+            driver.id
+        ))
+    })
+}
+
+fn draw_label(
+    capability: &hwmcp_driver::PrintCapability,
+    label: &Label,
+    length_mm: Option<u32>,
+) -> Result<DrawnLabel> {
+    let (length, height) = capability.dots(length_mm)?;
+    Ok(DrawnLabel {
+        image: hwmcp_label::render(label, length, height)?,
+        length_mm: length_mm.unwrap_or(capability.default_length_mm),
+        width_mm: capability.head_dots / capability.dots_per_mm,
+        copies: 0,
+    })
+}
+
+/// What the user is asked before a label is printed. The text is what was asked
+/// for, quoted, so that nothing in it reads as part of the question.
+fn print_question(label: &Label, drawn: &DrawnLabel, copies: u32) -> String {
+    let mut question = format!(
+        "This prints {copies} label{} of {} x {} mm",
+        if copies == 1 { "" } else { "s" },
+        drawn.length_mm,
+        drawn.width_mm
+    );
+    if !label.text.trim().is_empty() {
+        question.push_str(&format!(" with the text {:?}", label.text.trim()));
+    }
+    if let Some(code) = label.qr.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+        question.push_str(&format!(" and a QR code for {code:?}"));
+    }
+    question.push('.');
+    question
 }
 
 fn spectrum_capability(driver: &Driver) -> Result<&hwmcp_driver::SpectrumCapability> {

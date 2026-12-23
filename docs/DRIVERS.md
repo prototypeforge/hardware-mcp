@@ -348,6 +348,41 @@ calibrated     = false      # levels are indications, not measured power
 The `spectrum` tool saves the bins as CSV and summarizes them. The first trace is the one peaks are
 searched in. With `calibrated = false` every result carries a caution for the model.
 
+### Label printers
+
+A label printer declares how large its labels are and which command prints one. The command is an
+ordinary one: an action with one `bytes` argument, classed `actuate`, that takes the label as rows of
+dots across the print head, eight dots a byte, most significant bit first, 1 for black:
+
+```toml
+[driver]
+class = ["label_printer"]
+
+[capability.print]
+command           = "label.print_rows"
+head_dots         = 96         # dots across the head
+dots_per_mm       = 8
+leading           = "right"    # the edge of the label, as it is read, that leaves first; default "left"
+default_length_mm = 30
+min_length_mm     = 10
+max_length_mm     = 100
+max_copies        = 10         # default 1
+
+[[command]]
+id     = "label.print_rows"
+doc    = "Print an image given as rows of dots. Uses up one label."
+safety = "actuate"
+args   = [{ name = "rows", type = "bytes", min = 12, max = 9600 }]
+action = "PRINT {rows}"
+```
+
+The `print_label` tool draws text and QR codes to that size and runs the command, once per copy. With
+`leading = "left"` the first row is the left edge of the label and the first dot of a row is its
+bottom; with `"right"` the first row is the right edge and the first dot is the top. The command
+should return only when the label is out, and fail if the printer says it is not: the tool reports
+every copy as printed on that word. `max` of the argument must hold the longest label.
+Mark the printer's state and battery with `dashboard`.
+
 ### When none of this fits: a bridge plugin
 
 If the instrument needs a vendor library, a binary protocol or anything with real logic, write a small

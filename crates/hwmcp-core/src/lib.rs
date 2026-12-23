@@ -114,6 +114,8 @@ pub enum DeviceClass {
     SpectrumAnalyzer,
     ElectronicLoad,
     LogicAnalyzer,
+    /// Prints labels: the `print_label` tool.
+    LabelPrinter,
     /// No class capabilities; raw access only.
     Generic,
 }

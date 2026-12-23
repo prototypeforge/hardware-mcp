@@ -1,0 +1,13 @@
+[package]
+name = "hwmcp-label"
+description = "Draws labels as 1-bit images for label printers, for hardware-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+hwmcp-core.workspace = true
+fontdue.workspace = true
+qrcode.workspace = true

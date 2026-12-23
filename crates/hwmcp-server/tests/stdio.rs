@@ -153,6 +153,7 @@ fn lists_the_tool_surface() {
             "forget",
             "invoke",
             "measure",
+            "print_label",
             "raw",
             "remember",
             "restore",

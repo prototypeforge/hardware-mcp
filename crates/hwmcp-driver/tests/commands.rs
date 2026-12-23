@@ -718,3 +718,123 @@ fn the_dashboard_key_is_checked_when_a_driver_loads() {
         "longer than 40",
     );
 }
+
+/// A label printer whose print capability and print command are given.
+fn printer(capability: &str, command: &str) -> hwmcp_core::Result<Driver> {
+    let source = format!(
+        r#"
+        [driver]
+        id = "test.printer"
+        name = "Printer"
+        class = ["label_printer"]
+        protocol = "scpi"
+        status = "untested"
+        idn_examples = ["ACME,LP1,1,1"]
+        [[match]]
+        idn = {{ manufacturer = "ACME", model = "LP1" }}
+        [capability.print]
+        {capability}
+        [[command]]
+        id = "label.print_rows"
+        doc = "Print rows of dots."
+        {command}
+        "#
+    );
+    Driver::from_toml(&source, "test")
+}
+
+const PRINT: &str = r#"command = "label.print_rows"
+        head_dots = 96
+        dots_per_mm = 8
+        default_length_mm = 30
+        min_length_mm = 10
+        max_length_mm = 100"#;
+const ROWS: &str = r#"safety = "actuate"
+        args = [{ name = "rows", type = "bytes", min = 12, max = 9600 }]
+        action = "PRINT {rows}""#;
+
+#[test]
+fn a_print_capability_names_the_command_that_takes_the_rows() {
+    let plain = printer(PRINT, ROWS).unwrap();
+    let print = plain.print.as_ref().unwrap();
+    assert_eq!(
+        (print.command.as_str(), print.argument.as_str()),
+        ("label.print_rows", "rows")
+    );
+    assert_eq!(
+        (print.leading, print.max_copies),
+        (hwmcp_driver::LeadingEdge::Left, 1)
+    );
+    // The label in dots: along the tape, then across the head.
+    assert_eq!(print.dots(None).unwrap(), (240, 96));
+    assert_eq!(print.dots(Some(100)).unwrap(), (800, 96));
+    for length in [0, 9, 101] {
+        let why = print.dots(Some(length)).unwrap_err().to_string();
+        assert!(why.contains("10 to 100 mm"), "{why}");
+    }
+    assert_eq!(print.copies(None).unwrap(), 1);
+    assert!(print.copies(Some(0)).is_err() && print.copies(Some(2)).is_err());
+    let several = printer(&format!("{PRINT}\nmax_copies = 5\nleading = \"right\""), ROWS).unwrap();
+    let print = several.print.as_ref().unwrap();
+    assert_eq!(print.leading, hwmcp_driver::LeadingEdge::Right);
+    assert_eq!(print.copies(Some(5)).unwrap(), 5);
+    assert!(print
+        .copies(Some(6))
+        .unwrap_err()
+        .to_string()
+        .contains("1 to 5 copies"));
+    assert_eq!(
+        several.describe()["capabilities"]["print_label"],
+        json!({ "tape_width_mm": 12.0, "default_length_mm": 30, "min_length_mm": 10, "max_length_mm": 100, "max_copies": 5 })
+    );
+    assert_eq!(
+        driver("sim.dmm").describe()["capabilities"]["print_label"],
+        Value::Null
+    );
+}
+
+#[test]
+fn a_print_capability_that_cannot_work_is_caught_at_load_time() {
+    let why = |capability: &str, command: &str| printer(capability, command).unwrap_err().to_string();
+    let swap = |from: &str, to: &str| PRINT.replace(from, to);
+    assert!(why(&swap("label.print_rows", "label.other"), ROWS).contains("there is no command"));
+    // The command must be an action with the rows as its one argument, and classed actuate.
+    for command in [
+        r#"safety = "actuate"
+        action = "PRINT""#,
+        r#"safety = "actuate"
+        args = [{ name = "rows", type = "string" }]
+        action = "PRINT {rows}""#,
+        r#"safety = "actuate"
+        args = [{ name = "rows", type = "bytes" }, { name = "n", type = "int" }]
+        action = "PRINT {rows} {n}""#,
+        r#"safety = "actuate"
+        args = [{ name = "rows", type = "bytes" }]
+        set = "PRINT {rows}""#,
+    ] {
+        assert!(
+            why(PRINT, command).contains("one argument of type \"bytes\""),
+            "{command}"
+        );
+    }
+    for class in ["read", "configure"] {
+        let lax = ROWS.replace("actuate", class);
+        assert!(
+            why(PRINT, &lax).contains("must be classed \"actuate\""),
+            "{class}"
+        );
+    }
+    for (from, to) in [
+        ("head_dots = 96", "head_dots = 8"),
+        ("dots_per_mm = 8", "dots_per_mm = 0"),
+        ("min_length_mm = 10", "min_length_mm = 40"),
+        ("max_length_mm = 100", "max_length_mm = 20"),
+        ("default_length_mm = 30", "default_length_mm = 30\nmax_copies = 0"),
+    ] {
+        assert!(why(&swap(from, to), ROWS).contains("inconsistent"), "{to}");
+    }
+    // The longest label has to fit into the argument.
+    let short = ROWS.replace("max = 9600", "max = 9599");
+    assert!(why(PRINT, &short).contains("more than the command's argument takes"));
+    assert!(why(&format!("{PRINT}\nspeed = 3"), ROWS).contains("unknown field"));
+}
