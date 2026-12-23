@@ -1,6 +1,6 @@
 # 0004. Printing labels: one tool, one capability, and the drawing in the core
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-23
 
 ## Context
