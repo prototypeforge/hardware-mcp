@@ -173,6 +173,8 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 |---|---|---|---|
 | `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 device, protocol, pins and power status; supply from 1.8 to 5 V without a load, all IO pins, pull-ups, I2C scan and transfers up to 400 kHz, VL53L0X ranging |
 | `cypress.fx2_logic8` | 8-channel, 24 MHz USB logic analyzers with a Cypress FX2LP | simulator only | timed, edge- and pulse-triggered captures; edges, frequency, duty cycle; I2C, SPI and serial decoding |
+| `dymo.labelmanager` | DYMO LabelManager 280 and LabelManager PnP (USB), 12 mm D1 tape | untested on hardware | text and QR labels through `print_label`, status, tape colours, feed |
+| `fichero.d11s` | Fichero D11s Bluetooth label printer (AiYin D11s), 12 mm tape | untested on hardware | text and QR labels through `print_label`, status, battery, density, kind of labels, shutdown time, feed |
 | `fnirsi.dps150` | FNIRSI DPS-150 USB-C power supply | contributor-tested on Windows x64 | setpoints, output, CV/CC mode, protection levels and trip state, input voltage, temperature, measurements; every setting is read back |
 | `fnirsi.fnb58` | FNIRSI FNB58 USB tester | written and simulated; the hardware run is still to come | VBUS voltage, current, power, D+ and D-, temperature, charge and energy counted from the samples, the last 10 s of samples at 100/s |
 | `ftdi.ft4232h` | FTDI FT4232H, one channel at a time (Windows only) | contributor-tested on Windows x64: connect, pin levels, internal loopback, all pins inputs; the buses on the simulator only | I2C, SPI modes 0 and 2, JTAG, UART and single pins |
