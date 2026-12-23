@@ -184,6 +184,7 @@ function renderDevices() {
     if (d.can_screenshot) chips.append(el("span", "chip", "screenshots"));
     if (d.can_sweep) chips.append(el("span", "chip", "sweeps"));
     if (d.can_scan_spectrum) chips.append(el("span", "chip", "spectrum"));
+    if (d.can_print_labels) chips.append(el("span", "chip", "prints labels"));
     if (d.driver_status === "untested") chips.append(el("span", "chip warn", "driver not verified on hardware"));
     card.append(chips);
     const latest = readings.get(d.alias);
@@ -213,6 +214,7 @@ function describe(event) {
     case "capture": req = `ch${r.channel}`; break;
     case "sweep": req = `${r.start_hz} – ${r.stop_hz} Hz`; break;
     case "spectrum": req = `${r.start_hz} – ${r.stop_hz} Hz` + (r.passes ? `, ${r.passes} passes` : ""); break;
+    case "print_label": req = [r.text, r.qr ? `QR ${r.qr}` : ""].filter(Boolean).join(" · "); break;
     default: req = "";
   }
   const cls = event.ok ? "" : event.denied ? "denied" : "error";

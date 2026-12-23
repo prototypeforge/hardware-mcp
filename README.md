@@ -109,6 +109,7 @@ scale, so the surface is layered:
 | `sweep` | Run a frequency sweep on a network analyzer. Saves a Touchstone file, returns per-parameter extremes and the best match |
 | `spectrum` | Scan a band with a spectrum analyzer or scanning receiver. Saves every bin as CSV, returns the level range, a noise floor estimate and the strongest peaks |
 | `screenshot` | Grab the instrument display as an image |
+| `print_label` | Print a label with text, a QR code or both on a label printer, drawn to fit the tape. With `preview` it only returns the image |
 | `snapshot` / `restore` | Save every setting the driver can read and write, and write them back later |
 | `raw` | Escape hatch, policy-gated |
 
@@ -582,8 +583,8 @@ Who is let in:
 | Transports | TCP socket, HiSLIP, VXI-11, USBTMC, USB vendor requests (Ubertooth), serial port, simulator. Text messages and IEEE 488.2 binary blocks on all of them. Bridge plugins for everything else |
 | Discovery | mDNS for the LXI service types, USB test and measurement devices, Ubertooth on USB, USB serial adapters |
 | Protocol | SCPI: identification, queries, block data, error queue handling. Modbus RTU and TCP (holding and input registers). Serial shells |
-| Drivers | Descriptor format with identity matching (by `*IDN?` or by declared queries), channels, typed commands, measure / waveform / sweep / spectrum / screenshot capabilities |
-| Tools | `discover`, `connect`, `disconnect`, `devices`, `remember`, `forget`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `spectrum`, `screenshot`, `snapshot`, `restore`, `raw` |
+| Drivers | Descriptor format with identity matching (by `*IDN?` or by declared queries), channels, typed commands, measure / waveform / sweep / spectrum / screenshot / print capabilities |
+| Tools | `discover`, `connect`, `disconnect`, `devices`, `remember`, `forget`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `spectrum`, `screenshot`, `print_label`, `snapshot`, `restore`, `raw` |
 | Driver tools | `driver lint`, `driver coverage` |
 | Daemon | MCP over streamable HTTP for several clients sharing one bench; event stream; read-only live view; host, origin and token checks |
 | Resources | Saved captures, sweeps, spectrum scans, screenshots and snapshots, and the device list |

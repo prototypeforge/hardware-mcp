@@ -39,6 +39,8 @@ esac
 rm -rf "$stage" "dist/$archive" "dist/$archive.sha256"
 mkdir -p "$stage"
 cp "target/$target/release/hardware-mcp$exe" README.md LICENSE "$stage/"
+# The label font is built into the program; its license travels with it.
+cp crates/hwmcp-label/fonts/LICENSE-DejaVu.txt "$stage/"
 if [[ "$archive" == *.zip ]]; then
   # Git Bash has no zip; 7-Zip is on GitHub's Windows runners and most Windows machines.
   if command -v 7z >/dev/null; then (cd dist && 7z a -tzip -bso0 -bsp0 "$archive" "$name")
