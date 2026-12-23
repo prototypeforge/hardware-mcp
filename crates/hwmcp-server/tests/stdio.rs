@@ -1709,3 +1709,45 @@ fn asks_before_printing_a_label_and_says_what_it_prints() {
     assert_ne!(result["isError"], true, "{result}");
     assert_eq!(client.asked.len(), 2);
 }
+
+#[test]
+fn a_label_is_drawn_to_the_printer_it_is_for() {
+    use base64::Engine;
+    let data = DataDir::new("labels-two");
+    let mut client = Client::start(&[
+        "serve",
+        "--sim",
+        "lm280,d11s",
+        "--allow-actuate",
+        "--data-dir",
+        data.arg(),
+    ]);
+    // Two printers: "label printer" alone does not say which.
+    let unclear = client.call(
+        "print_label",
+        json!({ "device": "label printer", "text": "x", "preview": true }),
+    );
+    assert_eq!(unclear["isError"], true);
+    let listed = client.call("devices", json!({}));
+    let devices = listed["structuredContent"]["devices"].as_array().unwrap();
+    let name_of = |driver: &str| {
+        let device = devices.iter().find(|d| d["driver"] == driver).unwrap();
+        device["alias"].as_str().unwrap().to_string()
+    };
+    for (driver, size) in [
+        ("dymo.labelmanager", (210 * 4 + 16, 64 * 4 + 16)),
+        ("fichero.d11s", (240 * 4 + 16, 96 * 4 + 16)),
+    ] {
+        let result = client.call(
+            "print_label",
+            json!({ "device": name_of(driver), "text": "HDMI 2" }),
+        );
+        assert_ne!(result["isError"], true, "{result}");
+        let summary: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(summary["printed"], 1, "{driver}");
+        let image = base64::engine::general_purpose::STANDARD
+            .decode(result["content"][1]["data"].as_str().unwrap())
+            .unwrap();
+        assert_eq!(png_size(&image), size, "{driver}");
+    }
+}

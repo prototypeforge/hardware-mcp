@@ -1,0 +1,80 @@
+# DYMO LabelManager 280 and LabelManager PnP tape printers (D1 tape), on USB.
+[driver]
+id       = "dymo.labelmanager"
+name     = "DYMO LabelManager 280 / PnP label printer"
+class    = ["label_printer"]
+protocol = "dymo"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["DYMO,LabelManager 280,,", "DYMO,LabelManager PnP,,"]
+notes = """
+Connect with dymo:// ; discovery finds it by its USB id (0922:1006 for the 280,
+0922:1002 for the PnP). If it shows up as a USB drive instead (0922:1005 or
+0922:1001), it is in its storage mode: on Linux, usb_modeswitch turns that into
+the printer. On Windows the printer interface needs the WinUSB driver (Zadig),
+which takes it away from DYMO's own software; this was not tried.
+Prints with 12 mm D1 tape: 64 dots across, about 9 mm, at 180 dots an inch.
+Narrower tape is not supported yet: the print would run over its edges.
+The `print_label` tool draws the text. After every label the tape is advanced by
+16 mm, because the head sits 8 mm before the cutter: a label is its print with
+8 mm of bare tape on either side. Cut it with the printer's own button.
+Label lengths are counted at 7 dots a millimetre; the head has 7.09, so a label
+comes out about 1 % shorter than asked.
+Before a label, between every 64 rows and after it the printer is asked for its
+status; without a cassette, with a jammed cutter or an error it is sent nothing
+more, and the print fails saying so. The printer cannot tell which tape is in
+it: print.tape says what the colours are, which sets the heat.
+Written from published descriptions of the D1 tape protocol; not yet run on a
+printer through hardware-mcp. The LabelManager PnP is included because it is
+described as the same protocol and head.
+"""
+
+[identify]
+manufacturer = "DYMO"
+model        = "MODEL?"
+
+[[match]]
+idn = { manufacturer = "DYMO", model = "LabelManager 280" }
+
+[[match]]
+idn = { manufacturer = "DYMO", model = "LabelManager PnP" }
+
+[capability.print]
+command           = "label.print_rows"
+head_dots         = 64
+dots_per_mm       = 7
+leading           = "left"
+default_length_mm = 30
+min_length_mm     = 10
+max_length_mm     = 150
+max_copies        = 5
+
+[[command]]
+id        = "status.state"
+dashboard = "Printer state"
+doc       = "Whether the printer can print: `ready`, or what is in the way, in words: no cassette, cutter jammed, error. The printer does not report how much tape is left."
+safety    = "read"
+get       = "STATUS?"
+
+[[command]]
+id     = "print.tape"
+doc    = "The colours of the tape that is loaded, text on background. The printer cannot tell; it sets how hot it prints. Sent with every print; black on white (or clear) until set."
+safety = "configure"
+args   = [{ name = "kind", type = "enum", values = ["BLACK_ON_WHITE", "BLACK_ON_BLUE", "BLACK_ON_RED", "BLACK_ON_SILVER", "BLACK_ON_YELLOW", "BLACK_ON_GOLD", "BLACK_ON_GREEN", "BLACK_ON_FLUORESCENT_GREEN", "BLACK_ON_FLUORESCENT_RED", "WHITE_ON_CLEAR", "WHITE_ON_BLACK", "BLUE_ON_WHITE", "RED_ON_WHITE"] }]
+set    = "TAPE {kind}"
+get    = "TAPE?"
+returns = { type = "enum", values = ["BLACK_ON_WHITE", "BLACK_ON_BLUE", "BLACK_ON_RED", "BLACK_ON_SILVER", "BLACK_ON_YELLOW", "BLACK_ON_GOLD", "BLACK_ON_GREEN", "BLACK_ON_FLUORESCENT_GREEN", "BLACK_ON_FLUORESCENT_RED", "WHITE_ON_CLEAR", "WHITE_ON_BLACK", "BLUE_ON_WHITE", "RED_ON_WHITE"] }
+
+[[command]]
+id     = "label.feed"
+doc    = "Advance the tape without printing, in rows of 0.14 mm: 57 rows are the 8 mm between head and cutter. Uses up tape."
+safety = "actuate"
+args   = [{ name = "rows", type = "int", min = 1, max = 200 }]
+action = "FEED {rows}"
+
+[[command]]
+id     = "label.print_rows"
+doc    = "Print an image given as rows of dots: 8 bytes a row, most significant bit first, 1 is black, the first row leaves the printer first. The tape is advanced past the cutter afterwards. Uses up tape. To print text or a QR code use the print_label tool, which draws them and calls this."
+safety = "actuate"
+args   = [{ name = "rows", type = "bytes", min = 8, max = 8400 }]
+action = "PRINT {rows}"
