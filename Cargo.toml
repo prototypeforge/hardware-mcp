@@ -21,7 +21,7 @@ hwmcp-discovery = { path = "crates/hwmcp-discovery" }
 hwmcp-label = { path = "crates/hwmcp-label" }
 
 bpio2 = { git = "https://github.com/DangerousPrototypes/BusPirate-BPIO2-flatbuffer-interface", rev = "eb898441a4ed2dd5019e511f2a374ff555f30309" }
-flatbuffers = "25.2.10"
+flatbuffers = "26.12.11"
 cobs = "0.4"
 async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
