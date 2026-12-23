@@ -10,6 +10,32 @@ run against a simulated device.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.6] - 2026-12-23
+
+Label printing, and the first two label printers. Neither has run on a real printer yet. Printing uses
+up labels, so it is off until the server is started with `--allow-actuate=confirm` or
+`--allow-actuate`; a preview needs neither.
+
+### Added
+
+- **DYMO LabelManager 280 and PnP** label printers (`dymo.labelmanager`) on USB: labels with text and
+  QR codes on 12 mm D1 tape, printer status, tape colours and feed. Written from published
+  descriptions of the D1 tape protocol; not yet run on a printer. `sim://lm280` simulates it.
+- **Fichero D11s** Bluetooth label printer (`fichero.d11s`), over the serial port of its Bluetooth
+  pairing: labels with text and QR codes on 12 mm tape, status, battery, density, kind of labels,
+  shutdown time and feed. Written from a published description of the protocol; not yet run on a
+  printer. `sim://d11s` simulates it.
+- **Label printing**: a `print_label` tool that draws lines of text and an optional QR code to the
+  printer's tape and prints them, or with `preview` only returns the image. Printing follows the
+  `actuate` policy and, where the policy asks, the user is shown what the label says. Drivers declare
+  it with `[capability.print]` and the new class `label_printer`
+  ([ADR 0004](docs/adr/0004-printing-labels.md)).
+
+### Changed
+
+- The access to FTDI's D2XX library moved from the core to the FT4232H's own folder, following
+  ADR 0001. Nothing changes for users.
+
 ## [0.1.0-alpha.5] - 2026-12-22
 
 Eleven new drivers, a virtual bench in the daemon, and the fixes from a code review of
@@ -283,7 +309,8 @@ First release, for Linux x86-64, Raspberry Pi (64-bit and 32-bit) and macOS (App
 - Safety policy with per-device rules, operator limits and confirmations.
 - Session record and replay, driver lint and coverage tools, and simulated instruments.
 
-[Unreleased]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.5...HEAD
+[Unreleased]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.6...HEAD
+[0.1.0-alpha.6]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.5...v0.1.0-alpha.6
 [0.1.0-alpha.5]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
 [0.1.0-alpha.4]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/prototypeforge/hardware-mcp/compare/v0.1.0-alpha.2...v0.1.0-alpha.3
