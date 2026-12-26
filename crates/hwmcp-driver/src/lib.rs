@@ -602,9 +602,10 @@ struct RawWaveform {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Decoder {
-    /// Rigol DS/MSO series, BYTE format. Preamble fields: format, type, points,
-    /// count, xincrement, xorigin, xreference, yincrement, yorigin, yreference.
-    /// value = (byte - yorigin - yreference) * yincrement.
+    /// Rigol DS/MSO/DHO series. Preamble fields: format, type, points, count,
+    /// xincrement, xorigin, xreference, yincrement, yorigin, yreference. Format 0
+    /// (BYTE) has one byte per sample, format 1 (WORD) two, the low one first.
+    /// value = (sample - yorigin - yreference) * yincrement.
     Rigol,
 }
 
@@ -630,7 +631,7 @@ impl WaveformCapture {
                     .split(',')
                     .map(|f| f.trim().parse().unwrap_or(f64::NAN))
                     .collect();
-                let &[_, _, _, _, x_increment, x_origin, _, y_increment, y_origin, y_reference] =
+                let &[format, _, _, _, x_increment, x_origin, _, y_increment, y_origin, y_reference] =
                     fields.as_slice()
                 else {
                     return Err(Error::Protocol(format!(
@@ -645,18 +646,29 @@ impl WaveformCapture {
                         "non-numeric waveform preamble {preamble:?}"
                     )));
                 }
-                // Each sample becomes eight bytes here and more as text in the saved file.
-                if data.len() > MAX_WAVEFORM_SAMPLES {
-                    return Err(Error::Unsupported(format!(
-                        "the record has {} samples and this server handles up to {MAX_WAVEFORM_SAMPLES}; \
-                         lower the instrument's memory depth, or read the screen data instead of the \
-                         whole memory",
+                let width = if format == 1.0 { 2 } else { 1 };
+                if !data.len().is_multiple_of(width) {
+                    return Err(Error::Protocol(format!(
+                        "{} bytes are not a whole number of two-byte samples",
                         data.len()
                     )));
                 }
+                let count = data.len() / width;
+                // Each sample becomes eight bytes here and more as text in the saved file.
+                if count > MAX_WAVEFORM_SAMPLES {
+                    return Err(Error::Unsupported(format!(
+                        "the record has {count} samples and this server handles up to {MAX_WAVEFORM_SAMPLES}; \
+                         lower the instrument's memory depth, or read the screen data instead of the \
+                         whole memory"
+                    )));
+                }
                 let samples = data
-                    .iter()
-                    .map(|&b| (f64::from(b) - y_origin - y_reference) * y_increment)
+                    .chunks_exact(width)
+                    .map(|sample| match *sample {
+                        [low, high] => f64::from(u16::from_le_bytes([low, high])),
+                        _ => f64::from(sample[0]),
+                    })
+                    .map(|raw| (raw - y_origin - y_reference) * y_increment)
                     .collect();
                 Ok(Waveform {
                     unit: self.unit.clone(),

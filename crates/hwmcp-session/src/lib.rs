@@ -1936,6 +1936,11 @@ async fn measure(client: &mut ScpiClient, query: &str, quantity: &str, unit: &st
 }
 
 async fn invoke(client: &mut ScpiClient, plan: &Plan, settle: bool) -> Result<Option<String>> {
+    if plan.block {
+        let block = client.query_block(&plan.message, client.timeout()).await;
+        let block = explain_timeout(client, block).await?;
+        return Ok(Some(block_text(&block)));
+    }
     if plan.operation == Operation::Get {
         let response = client.query(&plan.message).await;
         return explain_timeout(client, response).await.map(Some);
@@ -1947,6 +1952,23 @@ async fn invoke(client: &mut ScpiClient, plan: &Plan, settle: bool) -> Result<Op
     }
     check_errors(client).await?;
     Ok(None)
+}
+
+/// The most of a block that is handed on as text, in bytes. It goes to a model.
+const BLOCK_TEXT_BYTES: usize = 64 * 1024;
+
+/// A block as text, with a note at the end when it is too long to hand on whole.
+fn block_text(block: &[u8]) -> String {
+    let kept = &block[..block.len().min(BLOCK_TEXT_BYTES)];
+    let mut text = hwmcp_core::device_text(&String::from_utf8_lossy(kept));
+    if kept.len() < block.len() {
+        text.push_str(&format!(
+            "\n[cut here: the first {} of {} bytes]",
+            kept.len(),
+            block.len()
+        ));
+    }
+    text
 }
 
 async fn capture(
@@ -2041,6 +2063,17 @@ async fn check_errors(client: &mut ScpiClient) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_block_is_cut_and_says_so() {
+        assert_eq!(block_text(b"RS232\nTime,TX,\n"), "RS232\nTime,TX,\n");
+        let text = block_text(&vec![b'x'; BLOCK_TEXT_BYTES + 5]);
+        assert!(
+            text.ends_with("the first 65536 of 65541 bytes]"),
+            "{}",
+            &text[65530..]
+        );
+    }
 
     #[test]
     fn aliases() {

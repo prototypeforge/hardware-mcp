@@ -101,7 +101,7 @@ measurements and marks none of them.
 
 Use the same quantity names as the other drivers of the class (`voltage_dc`, `resistance`, `frequency`,
 `voltage_pp`, ...), so a model's request works across instruments. `rigol` is the only waveform decoder
-so far; another data format needs a small addition in `crates/hwmcp-driver`.
+so far (one or two bytes per sample, as the preamble says); another data format needs a small addition in `crates/hwmcp-driver`.
 
 ## 3. Commands
 
@@ -129,12 +129,14 @@ settle_ms = 2000                          # how long the instrument is busy afte
 - **Forms.** `set` writes, `get` reads back, `action` runs something. `set` must take the arguments of
   `get` plus at least one more; which arguments a call supplies selects the form. `action` stands alone.
 - **Argument types.** `quantity` (with `unit`, optional `min` / `max`, accepts `0.2` or `"200mV"`), `int`,
-  `bool` (sent as `ON` / `OFF`), `enum` (with `values`), `string`, `channel`,
+  `bool` (sent as `ON` / `OFF`), `enum` (with `values`), `string` (sent in double
+  quotes), `text` (sent without them, for instruments that take the quotes as part of a name), `channel`,
   `bytes` (given in hex, `"0A FF"`, sent as `0AFF`; `min` / `max` bound how many).
 - **Enum values** are written in SCPI notation: `"POSitive"` is offered to the model as `positive`, sent
   as `POS`, and both `POS` and `POSITIVE` are recognised in replies.
 - **Reading back.** A value reads back with the type it is written with. For a query-only command, or a
   reply of a different type, add `returns = { type = "enum", values = [...] }`.
+  Text of several lines in a definite-length block (`#9000000026...`) needs `returns = { type = "block" }`.
 - **Ranges** are enforced before anything is sent. Declare the instrument's real limits.
 - **Documentation** is what the model searches and reads. Say what the setting does and name its unit.
 

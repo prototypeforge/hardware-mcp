@@ -32,6 +32,11 @@ impl ScpiClient {
         }
     }
 
+    /// How long an ordinary reply may take.
+    pub fn timeout(&self) -> Duration {
+        self.timeout
+    }
+
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self

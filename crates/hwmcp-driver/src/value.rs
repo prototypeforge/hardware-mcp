@@ -14,7 +14,12 @@ pub enum Kind {
     Bool,
     /// One of a fixed set of keywords.
     Enum,
+    /// Text sent in double quotes.
     String,
+    /// Text sent as it is, for instruments that take the quotes as part of it.
+    Text,
+    /// Text of several lines that arrives as a definite-length block. Only for replies.
+    Block,
     /// Raw bytes, written in hex (`"0A FF"`). `min` / `max` bound how many.
     Bytes,
     /// An instrument channel number, 1-based.
@@ -217,7 +222,7 @@ impl TypeSpec {
             Kind::Int => json!(self.min.or(self.max).unwrap_or(1.0) as i64),
             Kind::Bool => json!(true),
             Kind::Enum => json!(self.keywords.first().map(|k| k.name.clone()).unwrap_or_default()),
-            Kind::String => json!("TEST"),
+            Kind::String | Kind::Text | Kind::Block => json!("TEST"),
             Kind::Bytes => json!("00".repeat(self.min.unwrap_or(1.0).max(1.0) as usize)),
             Kind::Channel => json!(1),
         }
@@ -275,6 +280,25 @@ impl TypeSpec {
                 }
                 Ok(format!("\"{text}\""))
             }
+            Kind::Text => {
+                let text = value.as_str().ok_or_else(|| wrong("a string"))?;
+                // Without quotes around it, a comma would start another argument and a
+                // semicolon another command.
+                if text.is_empty()
+                    || text.trim() != text
+                    || text
+                        .chars()
+                        .any(|c| matches!(c, '"' | '\'' | ',' | ';') || c.is_control())
+                    || !text.is_ascii()
+                {
+                    return Err(wrong(
+                        "plain ASCII text without quotes, commas, semicolons, control characters \
+                         or spaces around it",
+                    ));
+                }
+                Ok(text.to_string())
+            }
+            Kind::Block => Err(wrong("left out: a block is only a reply")),
             Kind::Bytes => {
                 let text = value.as_str().ok_or_else(|| wrong("a string of hex bytes"))?;
                 let hex: String = text.chars().filter(|c| *c != ' ').collect();
@@ -335,8 +359,8 @@ impl TypeSpec {
                 Some(keyword) => json!(keyword.name),
                 None => json!(text),
             },
-            Kind::String => json!(text.trim_matches('"')),
-            Kind::Bytes => json!(text),
+            Kind::String | Kind::Text => json!(text.trim_matches('"')),
+            Kind::Bytes | Kind::Block => json!(text),
             Kind::Channel => channels
                 .and_then(|c| (1..=c.count).find(|&n| Keyword::new(&c.render(n)).matches(text)))
                 .map_or(json!(text), |n| json!(n)),
@@ -496,6 +520,18 @@ mod tests {
         for bad in ["a\"b", "a\nOUTP ON", "a\rb", "tab\there", "naïve"] {
             assert!(text.render("label", &json!(bad), None).is_err(), "{bad:?}");
         }
+
+        let bare = spec(Kind::Text);
+        assert_eq!(
+            bare.render("path", &json!("C:/a b.png"), None).unwrap(),
+            "C:/a b.png"
+        );
+        for bad in [
+            "", " a", "a ", "a,b", "a;*RST", "a\n*RST", "a\"b", "it's", "naïve",
+        ] {
+            assert!(bare.render("path", &json!(bad), None).is_err(), "{bad:?}");
+        }
+        assert!(bare.render("path", &json!(1), None).is_err());
     }
 
     #[test]
