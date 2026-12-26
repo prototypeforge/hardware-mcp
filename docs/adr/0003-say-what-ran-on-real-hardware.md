@@ -1,6 +1,6 @@
 # 0003. Say what ran on real hardware in one way
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 
 ## Context
@@ -64,8 +64,8 @@ special-cased.
 - A client can tell a driver that has met its device from one that has not.
 - All pages of `docs/devices/` change once, in the pull request that implements this. Five definitions
   become `partly_verified`: `buspirate.5`, `ftdi.ft4232h`, `robotell.usb_can`, `wch.ch9143` and
-  `weact.power_monitor_mini`. Whether the NanoVNA and LiteVNA stay `verified` is for whoever ran them to
-  say; their pages have no details yet.
+  `weact.power_monitor_mini`. The NanoVNA and LiteVNA stay `verified`: the maintainer ran every command
+  on both.
 - A version from before this change refuses a definition with the new value, given with `--drivers`.
 - A page can still claim too much. A session is better evidence than a sentence, but it is not required.
 

@@ -24,4 +24,4 @@ reference wave, and hands the screen back to the device. Declare `calibrated = f
 
 | Date | Product and firmware | System | Worked | Not tested | Evidence |
 |---|---|---|---|---|---|
-| 2026-12-20 or before | a LiteVNA, firmware not noted | not noted | run by the maintainer | not noted | none kept |
+| 2026-12-20 or before | a LiteVNA, firmware not noted | not noted | every command, run by the maintainer | not noted | none kept |

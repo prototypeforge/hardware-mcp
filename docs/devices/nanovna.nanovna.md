@@ -10,4 +10,4 @@ A text shell. Connect with `shell:///dev/ttyACM0`. Not for the V2 or LiteVNA: th
 
 | Date | Product and firmware | System | Worked | Not tested | Evidence |
 |---|---|---|---|---|---|
-| 2026-12-20 or before | a NanoVNA, firmware not noted | not noted | run by the maintainer | not noted | none kept |
+| 2026-12-20 or before | a NanoVNA, firmware not noted | not noted | every command, run by the maintainer | not noted | none kept |
