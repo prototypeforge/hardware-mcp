@@ -70,7 +70,9 @@ fn every_driver_for_real_hardware_has_its_page() {
             .unwrap_or_else(|| panic!("{}: no row for the support table", page.display()));
         let status = format!("**{}**", driver.status.name().replace('_', " "));
         assert!(
-            row.split(" | ").nth(2).is_some_and(|cell| cell.starts_with(&status)),
+            row.split(" | ")
+                .nth(2)
+                .is_some_and(|cell| cell.starts_with(&status)),
             "{}: the status in the row must begin with {status}, as the descriptor says",
             driver.id
         );
