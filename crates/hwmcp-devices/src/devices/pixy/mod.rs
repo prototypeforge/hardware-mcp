@@ -11,9 +11,16 @@ use crate::{parse, Adapter, Checked, OnDisconnect, Target, UsbDevice};
 pub mod camera;
 pub mod facade;
 pub mod hardware;
+#[cfg(target_os = "linux")]
+mod linux;
 pub mod sim;
 #[cfg(windows)]
 mod windows;
+
+#[cfg(target_os = "linux")]
+use linux::LinuxCamera as RealCamera;
+#[cfg(windows)]
+use windows::WindowsCamera as RealCamera;
 
 pub const VENDOR: u16 = 0x328F;
 pub const PRODUCT: u16 = 0x00C0;
@@ -59,20 +66,20 @@ impl Adapter for Pixy {
         }]
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     async fn open(&self, address: &DeviceAddress, _timeout: Duration) -> Result<Box<dyn Transport>> {
         let serial = crate::given(&address.rest).map(String::from);
         let open = move || {
-            let camera = windows::WindowsCamera::open(serial.as_deref())?;
+            let camera = RealCamera::open(serial.as_deref())?;
             Ok(Box::new(camera) as Box<dyn hardware::Hardware>)
         };
         Ok(Box::new(facade::Facade::connect(open, camera::REAL).await?))
     }
 
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     async fn open(&self, _address: &DeviceAddress, _timeout: Duration) -> Result<Box<dyn Transport>> {
         Err(hwmcp_core::Error::Unsupported(
-            "the EMEET PIXY is supported on Windows only so far; sim://pixy works everywhere".into(),
+            "the EMEET PIXY is supported on Windows and Linux only; sim://pixy works everywhere".into(),
         ))
     }
 
