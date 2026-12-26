@@ -1,6 +1,6 @@
 # 0005. Cameras take pictures through `screenshot`
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-26
 
 ## Context

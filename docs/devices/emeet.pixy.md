@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `emeet.pixy` | EMEET PIXY webcam (USB 328f:00c0), Windows only | pictures, motion and settings tested on one camera; tracking only switched on and off | pictures up to 3840x2160 through `screenshot`; pan, tilt, zoom, presets, tracking, privacy mode, focus, exposure, white balance, picture settings, orientation, gestures, microphone mode |
+| `emeet.pixy` | EMEET PIXY webcam (USB 328f:00c0), Windows only | **partly verified** on one camera (Windows 11): pictures, motion and settings; tracking only switched on and off | pictures up to 3840x2160 through `screenshot`; pan, tilt, zoom, presets, tracking, privacy mode, focus, exposure, white balance, picture settings, orientation, gestures, microphone mode |
 
 `pixy://` opens the only PIXY plugged in and `pixy://<usb-serial>` one of several; discovery lists each. On
 Windows nothing has to be installed: pictures and the standard controls go through Media Foundation, the
@@ -14,8 +14,8 @@ explanation, and `sim://pixy` works everywhere.
 `screenshot` takes a picture. With the video off it switches it on, waits 2.5 s until exposure and focus have
 settled, and switches it off again: about 3 s in all. With `video.enabled` on, a picture is there within a
 second or so. `aim.pan`, `aim.tilt` and `aim.home` return when the camera has arrived, and the next picture
-waits a further second for the focus. Without zoom the picture is about 60 degrees wide, measured from two
-pictures 20 degrees apart. Positive is to the left (as seen in the picture) and up.
+waits a further second for the focus. Without zoom the picture is about 62 degrees wide, measured by matching
+39 pictures taken all around. Positive is to the left (as seen in the picture) and up.
 
 Only one program can have the video. If that is another one, a picture fails saying so; aiming and settings
 still work.
@@ -59,11 +59,10 @@ camera fails a test that sends anything it does not know.
 - The PIXY 2K (328f:0118), described as speaking the same protocol. Not tried, and not recognized.
 - Sound, and moving pictures.
 
-## Tested
+## Tested on hardware
 
-On one PIXY, firmware 20.04, Windows 11, through the MCP server: pictures at 1920x1080 with the video off and on;
-pan from -10 to 60 degrees at 5, 60 and 240 degrees a second, tilt from -52 to 0; zoom; saving, reading, going to
-and erasing a preset; the privacy mode, its refusals and its end; a second program asking for the camera; the
-video going off on disconnect; and every setting written, read back and put back. In the pictures, pan, tilt,
-zoom and mirroring were seen to work. Tracking was switched on and off with nobody in the picture. What the
-microphone modes, gestures, framing and most picture settings change was not looked at.
+| Date | Product and firmware | System | Worked | Not tested | Evidence |
+|---|---|---|---|---|---|
+| 2026-12-26 | PIXY, firmware 20.04 | Windows 11 | pictures at 1920x1080 with the video off and on; pan -150 to 150, tilt -52 to 30; zoom; presets; privacy mode, its refusals and its end; a second program asking for the camera; settings written, read back and put back | whether tracking follows someone; what the microphone modes, gestures, framing and most picture settings change; tilt above 30 | none kept: a recording holds the pictures, which show a private room |
+
+In the pictures, pan, tilt, zoom and mirroring were seen to work.

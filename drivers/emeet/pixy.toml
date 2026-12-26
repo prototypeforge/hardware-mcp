@@ -4,7 +4,7 @@ id       = "emeet.pixy"
 name     = "EMEET PIXY webcam"
 class    = ["camera"]
 protocol = "pixy"
-status   = "untested"
+status   = "partly_verified"
 coverage = "partial"
 idn_examples = ["EMEET,PIXY,,20.04"]
 notes = """
@@ -19,7 +19,7 @@ The default size of 1920x1080 stays below the 1 MB up to which the model sees th
 picture; the file is saved at any size.
 To look at something else use aim.pan and aim.tilt, in degrees from the middle,
 and take a new picture: the commands return when the camera has arrived. The zoom
-goes to 1.5 times. Without zoom the picture is about 60 degrees wide, so something
+goes to 1.5 times. Without zoom the picture is about 62 degrees wide, so something
 at its edge is about 30 degrees away.
 In privacy mode the lens is folded away; pictures and motion are refused until
 privacy.end, which the operator has to allow. While it tracks a person it cannot
