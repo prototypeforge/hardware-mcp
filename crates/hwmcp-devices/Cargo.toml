@@ -37,6 +37,10 @@ windows = { version = "0.62", features = [
 # The code that `windows::core::implement` generates names this crate.
 windows-core = "0.62"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# EMEET PIXY: Video4Linux is used through ioctl, mmap and poll, which the standard library does not have.
+libc = "0.2"
+
 [dev-dependencies]
 # The tests of a device run it through a whole session.
 hwmcp-driver.workspace = true
