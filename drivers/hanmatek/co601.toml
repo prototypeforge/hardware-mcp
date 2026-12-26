@@ -4,7 +4,7 @@ id       = "hanmatek.co601"
 name     = "HANMATEK CO601 clamp meter"
 class    = ["multimeter"]
 protocol = "hanmatek-co601"
-status   = "partly_verified"
+status   = "verified"
 coverage = "partial"
 idn_examples = ["HANMATEK,CO601,,1.1.1"]
 notes = """
@@ -13,7 +13,9 @@ It measures only what it is set to: ask status.all or function.current first, th
 (voltage, current, resistance and so on) or ask the user to press Tab on the meter for another group.
 Readings wait until the meter has settled after a change. The oscilloscope sends nothing over Bluetooth.
 Windows only so far; it does not have to be paired. `discover` does not list it.
-Every command ran on one meter with nothing in its clamp, set to DC and AC current; the other functions were not tried.
+Every command ran on one meter, measuring DC and AC current with an empty clamp and DC and AC voltage with open probes.
+No reading was compared with a known value. Resistance and capacitance were only seen on the display; continuity, diode,
+frequency, duty cycle and NCV were not tried.
 Not mapped: the relative and max/min modes, which only the meter's own keys start, renaming the meter, and the oscilloscope.
 """
 

@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `hanmatek.co601` | HANMATEK CO601 clamp meter and oscilloscope, over Bluetooth Low Energy, Windows only | **partly verified** on one meter, set to DC and AC current with nothing in its clamp | readings of every function, and its Select, Range and Hold keys. Nothing from the oscilloscope |
+| `hanmatek.co601` | HANMATEK CO601 clamp meter and oscilloscope, over Bluetooth Low Energy, Windows only | **verified** on one meter: every command, with current and voltage at zero. The other functions were not measured | readings of every function, and its Select, Range and Hold keys. Nothing from the oscilloscope |
 
 Switch the meter's Bluetooth on by holding its MENU/BLE key, and close the app on the phone: it takes one
 connection at a time. `hanmatek-co601://` connects to the only one in range and
@@ -44,4 +44,4 @@ What the messages mean is known from the notes of [AmpBeam](https://github.com/C
 
 | Date | Product and firmware | System | Worked | Not tested | Evidence |
 |---|---|---|---|---|---|
-| 2026-12-26 | CO601, firmware 1.1.1 | Windows 11 | every command; DC and AC current with an empty clamp; the change between them, all ranges by hand and back to automatic, hold; reconnecting | a real current; voltage, resistance, continuity, diode, capacitance, frequency, duty cycle and NCV; overload; relative and max/min; the oscilloscope mode; several meters at once | [session](../../drivers/hanmatek/sessions/co601-1.1.1-current.session) |
+| 2026-12-26 | CO601, firmware 1.1.1 | Windows 11 | every command; DC and AC current with an empty clamp, DC and AC voltage with open probes; the changes between them; ranges of DC current by hand and back to automatic; hold; reconnecting; ten minutes without a break. Resistance (overload) and capacitance were seen in `status.all` | a real current or voltage, so no reading was compared with a known value; measuring resistance and capacitance; continuity, diode, frequency, duty cycle and NCV; relative and max/min; the oscilloscope mode; several meters at once | [current](../../drivers/hanmatek/sessions/co601-1.1.1-current.session), [voltage](../../drivers/hanmatek/sessions/co601-1.1.1-voltage.session) |
