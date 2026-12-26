@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `fichero.d11s` | Fichero D11s Bluetooth label printer (AiYin D11s), 12 mm tape | untested on hardware | text and QR labels through `print_label`, status, battery, density, kind of labels, shutdown time, feed |
+| `fichero.d11s` | Fichero D11s Bluetooth label printer (AiYin D11s), 12 mm tape | **untested** | text and QR labels through `print_label`, status, battery, density, kind of labels, shutdown time, feed |
 
 `fichero://COM7` opens the printer on the serial port that pairing it over Bluetooth gives. The adapter
 speaks the printer's byte commands (`10 FF ..` for queries and settings, the ESC/POS raster command

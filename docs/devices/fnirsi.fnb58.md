@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `fnirsi.fnb58` | FNIRSI FNB58 USB tester | written and simulated; the hardware run is still to come | VBUS voltage, current, power, D+ and D-, temperature, charge and energy counted from the samples, the last 10 s of samples at 100/s |
+| `fnirsi.fnb58` | FNIRSI FNB58 USB tester | **untested**, simulator only | VBUS voltage, current, power, D+ and D-, temperature, charge and energy counted from the samples, the last 10 s of samples at 100/s |
 
 `fnb58://` opens the HID interface of the only FNB58 plugged in, and
 `fnb58://<usb-serial>` one of several; discovery lists each with its serial

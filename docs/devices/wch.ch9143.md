@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `wch.ch9143` | WCH CH9143 USB / UART / BLE bridge (WeAct Studio board) | partly tried on Windows x64 | send and receive over the UART and Bluetooth; with its AT switch on, addresses, power, connection interval and UART settings |
+| `wch.ch9143` | WCH CH9143 USB / UART / BLE bridge (WeAct Studio board) | **partly verified** on one board (Windows x64), with its AT switch off | send and receive over the UART and Bluetooth; with its AT switch on, addresses, power, connection interval and UART settings |
 
 `ch9143://COM21` opens the USB serial port of a CH9143 bridge, such as WeAct
 Studio's board. What is sent comes out of its UART and over Bluetooth Low
@@ -22,3 +22,9 @@ with nothing connected, `at.test` giving off, the refusal of AT commands, and
 connecting again at once. Data over the UART or Bluetooth and the AT commands are
 tested on `sim://ch9143` only; whether the chip takes AT commands from USB, or
 only from its UART, is not in the datasheet.
+
+## Tested on hardware
+
+| Date | Product and firmware | System | Worked | Not tested | Evidence |
+|---|---|---|---|---|---|
+| 2026-12-22 | WeAct Studio CH9143 board, AT switch off | Windows x64 | connect, reading with nothing connected, `at.test`, refusal of AT commands | data over the UART or Bluetooth, AT commands | [recording](../../drivers/wch/sessions/ch9143-switch-off.session) |

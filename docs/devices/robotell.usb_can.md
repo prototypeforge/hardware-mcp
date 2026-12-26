@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `robotell.usb_can` | Robotell USB-CAN adapter | contributor-tested on Windows x64: connect, settings, filters; frames on the simulator only | send and receive CAN frames, bit rate, fourteen filters, retransmission and recovery |
+| `robotell.usb_can` | Robotell USB-CAN adapter | **partly verified** on one adapter (Windows x64): connect, settings, filters | send and receive CAN frames, bit rate, fourteen filters, retransmission and recovery |
 
 `robotell://COM20` opens the USB serial port of a Robotell USB-CAN adapter, or of
 one that works with its programs EmbededDebug and EmbededConfig. SLCAN adapters
@@ -30,3 +30,9 @@ filters, one setting changed and put back, and connecting again at once; the
 transcript is [`usb-can-settings.session`](../../drivers/robotell/sessions/usb-can-settings.session),
 with COM1 and a made-up serial number. Its bus was silent and nothing was sent,
 so frames in both directions are tested on `sim://robotell` only.
+
+## Tested on hardware
+
+| Date | Product and firmware | System | Worked | Not tested | Evidence |
+|---|---|---|---|---|---|
+| 2026-12-22 | adapter with a CP2102 | Windows x64 | connect, settings, reading filters | sending and receiving frames, recovery, changing filters | [recording](../../drivers/robotell/sessions/usb-can-settings.session) |

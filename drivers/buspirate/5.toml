@@ -3,7 +3,7 @@ id = "buspirate.5"
 name = "Bus Pirate 5 (BPIO2 status, supply, pins, I2C)"
 class = ["generic"]
 protocol = "bpio2"
-status = "untested"
+status = "partly_verified"
 coverage = "partial"
 notes = """
 Based on the Dangerous Prototypes BPIO2 schema and firmware. Use the binary
@@ -17,7 +17,7 @@ ranging with a VL53L0X module; then power.set at 3.3 V, pins.* on IO2, I2C at
 With nothing connected: 1.8 and 5 V, power.off, pullups.set, pins.* on every pin
 and an empty I2C bus at 100, 400 and 1000 kHz.
 Simulator only: a load on the supply, transfers over 12 bytes that a device answers.
-Maintainer verification is pending. No electrical calibration.
+No electrical calibration.
 I2C: SDA is IO0 and SCL is IO1. i2c.write, i2c.transfer and i2c.receive carry any
 bytes to and from any device; the ranging commands are a ready-made example.
 Pins and outputs work at the VOUT level, so switch the supply on first.

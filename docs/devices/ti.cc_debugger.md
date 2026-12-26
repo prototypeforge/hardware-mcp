@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `ti.cc_debugger` | TI CC Debugger, for the CC253x, CC254x and other 8051 radio chips | simulator only | halt, step, memory; flash read, page erase, verified write and full erase on the CC253x and CC254x |
+| `ti.cc_debugger` | TI CC Debugger, for the CC253x, CC254x and other 8051 radio chips | **untested**, simulator only | halt, step, memory; flash read, page erase, verified write and full erase on the CC253x and CC254x |
 
 `ccdebugger://` opens the debugger for TI's 8051 radio chips. The debug commands
 are those of TI's Debug Interface Specification (SWRA124). TI does not document

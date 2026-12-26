@@ -17,7 +17,7 @@ id       = "acme.dmm6000"                 # vendor.family, lowercase
 name     = "ACME DMM6000 series multimeter"
 class    = ["multimeter"]                 # multimeter, oscilloscope, power_supply, ...
 protocol = "scpi"
-status   = "untested"                     # verified | untested | simulated
+status   = "untested"                     # verified | partly_verified | untested | simulated
 coverage = "partial"                      # full | partial
 notes    = "Not mapped: data logging, math functions."
 idn_examples = ["ACME,DMM6010,AC123456,1.02"]   # real *IDN? replies, one per model you know
@@ -28,7 +28,8 @@ idn = { manufacturer = "ACME", model = "DMM60[1-4]0" }
 
 `match` patterns are regular expressions, anchored and case-insensitive. Every `idn_examples` entry must
 be claimed by the driver's own match rules, and no two drivers may claim the same example; the loader and
-the tests check both. Keep `status = "untested"` until the driver has run on the real instrument.
+the tests check both. Keep `status = "untested"` until the driver has run on the real instrument;
+[step 5](#5-record-a-session-on-the-real-instrument) says what follows then.
 
 Instruments with channels declare them once:
 
@@ -215,7 +216,11 @@ writes one transcript per session to `./sessions`.
 3. Replace the serial number if you would rather not publish it (in the `*IDN?` reply near the top, or
    in the `# identity:` header line for instruments without `*IDN?`).
 4. Save it as `drivers/<vendor>/sessions/<what-it-covers>.session`.
-5. Set `status = "verified"` and put a real `*IDN?` reply in `idn_examples`.
+5. Set the `status`: `verified` if every command has run on the instrument, `partly_verified` if some have.
+   It does not matter whose instrument it was. Put a real `*IDN?` reply in `idn_examples`.
+6. Say it on the device page: its status begins with `**verified**` or `**partly verified**`, and a section
+   `## Tested on hardware` has a table with the date, the product and its firmware, the system, what worked,
+   what was not tested, and the recording. If a tested command changes later, say so there.
 
 From then on the test suite replays the transcript on every change: if an edit to the descriptor or to the
 server would send the instrument anything different, or read a reply differently, the build fails.

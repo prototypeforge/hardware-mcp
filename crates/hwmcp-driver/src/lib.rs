@@ -28,12 +28,26 @@ include!(concat!(env!("OUT_DIR"), "/library.rs"));
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
-    /// Exercised against real hardware.
+    /// Every command has run on the real product.
     Verified,
-    /// Written from documentation only.
+    /// Some of its commands have run on the real product.
+    PartlyVerified,
+    /// Has not run on the real product.
     Untested,
     /// Targets a simulated instrument.
     Simulated,
+}
+
+impl Status {
+    /// As it is written in a descriptor.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Verified => "verified",
+            Self::PartlyVerified => "partly_verified",
+            Self::Untested => "untested",
+            Self::Simulated => "simulated",
+        }
+    }
 }
 
 /// How much of the instrument's command set the driver maps.

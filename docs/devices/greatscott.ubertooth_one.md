@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `greatscott.ubertooth_one` | Great Scott Gadgets Ubertooth One (USB) | untested on hardware | **receive only**: 2.4 GHz spectrum scan (1 MHz steps, **uncalibrated** levels), channel, modulation, squelch, high-gain mode, lights, firmware and board information. Nothing that transmits is mapped |
+| `greatscott.ubertooth_one` | Great Scott Gadgets Ubertooth One (USB) | **untested** | **receive only**: 2.4 GHz spectrum scan (1 MHz steps, **uncalibrated** levels), channel, modulation, squelch, high-gain mode, lights, firmware and board information. Nothing that transmits is mapped |
 
 `protocol = "ubertooth"` is for the Ubertooth One (and Zero). Connect with
 `ubertooth://`, or `ubertooth://<usb-serial>` to pick one of several; simulated as `sim://ubertooth`. Templates use

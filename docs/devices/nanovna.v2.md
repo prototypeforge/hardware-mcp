@@ -19,3 +19,9 @@ The sweep sets start, step and point count, clears the device's FIFO, reads the 
 at most 255, orders them by the point index each record carries, divides the received waves by the
 reference wave, and hands the screen back to the device. Declare `calibrated = false` in
 `[capability.sweep]`: these devices do not apply their stored calibration to USB data.
+
+## Tested on hardware
+
+| Date | Product and firmware | System | Worked | Not tested | Evidence |
+|---|---|---|---|---|---|
+| 2026-12-20 or before | a LiteVNA, firmware not noted | not noted | every command, run by the maintainer | not noted | none kept |
