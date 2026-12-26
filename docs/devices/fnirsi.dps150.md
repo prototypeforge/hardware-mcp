@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `fnirsi.dps150` | FNIRSI DPS-150 USB-C power supply | contributor-tested on Windows x64 | setpoints, output, CV/CC mode, protection levels and trip state, input voltage, temperature, measurements; every setting is read back |
+| `fnirsi.dps150` | FNIRSI DPS-150 USB-C power supply | **verified** on a DPS-150 (V1.0 / V1.2, Windows x64) without a load | setpoints, output, CV/CC mode, protection levels and trip state, input voltage, temperature, measurements; every setting is read back |
 
 `dps150://COM12` opens the supply's USB serial port. The adapter speaks its binary
 protocol (frames `F1 START CMD LEN DATA CHK`, numbers as little-endian `f32`) and
@@ -36,6 +36,10 @@ Every command of the driver was run through MCP over stdio on it and every setti
 was put back afterwards; the transcript is
 [`dps150-v1.2-no-load.session`](../../drivers/fnirsi/sessions/dps150-v1.2-no-load.session),
 with COM1 as a placeholder.
+
+Nothing was connected to the output, so these have not been tried: CC mode, a
+protection that trips, and the measurements of power, charge and energy, which
+stay near zero without a current. Linux has not been tried either.
 
 `sim://dps150` takes what it is sent, keeps its output 0.15 V below its 20 V
 input, changes the output at once, and sends a reading of its own before each
