@@ -50,8 +50,6 @@ const EFFECT: Duration = Duration::from_millis(2500);
 const STEADY: Duration = Duration::from_secs(2);
 /// Longest wait for that. A value at the limit of two ranges can go back and forth.
 const RESTLESS: Duration = Duration::from_secs(8);
-/// Even all functions in one group are fewer than this.
-const LONGEST_GROUP: usize = 12;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -214,27 +212,19 @@ impl Meter {
         if state.hold {
             return refused("the display is frozen; switch hold.enabled off first");
         }
-        let first = state.gear;
-        let mut passed = Vec::new();
-        for _ in 0..LONGEST_GROUP {
+        let mut passed: Vec<String> = Vec::new();
+        // Around once: the range can change by itself, so only the function tells.
+        while !passed.contains(&called(&state).to_ascii_lowercase()) {
             if state.main.as_ref().is_some_and(|r| r.function == wanted) {
                 return Ok(());
             }
-            passed.push(called(&state).to_ascii_lowercase());
             let before = called(&state);
-            let gear = state.gear;
-            let Some(next) = self.press(Key::Select, Press::Short, |s| {
-                called(s) != before || s.gear != gear
-            })?
-            else {
+            passed.push(before.to_ascii_lowercase());
+            let Some(next) = self.press(Key::Select, Press::Short, |s| called(s) != before)? else {
                 return refused("the meter did not react to its Select key");
             };
             state = next;
-            if state.gear == first {
-                break;
-            }
         }
-        passed.dedup();
         refused(format!(
             "{} is not among the functions Select goes through now ({}); choose the group with the Tab key on the meter",
             wanted.name().to_ascii_lowercase(),
@@ -447,5 +437,50 @@ mod tests {
         ] {
             assert!(Command::parse(bad).is_err(), "{bad:?}");
         }
+    }
+
+    /// Two functions, and a range that changes with every frame.
+    #[derive(Default)]
+    struct Restless {
+        frames: u32,
+        presses: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    }
+
+    impl Link for Restless {
+        fn name(&mut self) -> String {
+            String::new()
+        }
+        fn address(&mut self) -> String {
+            String::new()
+        }
+        fn identity(&mut self) -> Result<Vec<u8>> {
+            Ok(vec![SERIES, 0, 1, 1, 1])
+        }
+        fn frame(&mut self, _patience: Duration) -> Result<Option<Arrival>> {
+            self.frames += 1;
+            let function = self.presses.load(std::sync::atomic::Ordering::Relaxed) % 2;
+            let mut frame = [0; super::super::link::FRAME];
+            frame[..2].copy_from_slice(&((function << 6 | 4 << 3 | (self.frames % 4)) as u16).to_le_bytes());
+            let steady = Duration::MAX;
+            Ok(Some(Arrival { frame, steady }))
+        }
+        fn press(&mut self, _key: Key, _how: Press) -> Result<()> {
+            self.presses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn looks_for_a_function_only_once_around() {
+        let link = Restless::default();
+        let presses = link.presses.clone();
+        let mut meter = Meter::new(Box::new(link)).unwrap();
+        let Err(Fault::Refused(_, why)) = meter.select(Function::Diode) else {
+            panic!("there is no diode test")
+        };
+        assert!(why.contains("(voltage_dc, voltage_ac)"), "{why}");
+        // Back where it began.
+        assert_eq!(presses.load(std::sync::atomic::Ordering::Relaxed), 2);
+        assert!(meter.select(Function::AcVoltage).is_ok());
     }
 }
