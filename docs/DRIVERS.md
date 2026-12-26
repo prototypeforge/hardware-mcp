@@ -383,6 +383,25 @@ should return only when the label is out, and fail if the printer says it is not
 every copy as printed on that word. `max` of the argument must hold the longest label.
 Mark the printer's state and battery with `dashboard`.
 
+### Cameras
+
+A camera has the class `camera` and declares one query that takes a picture. Its adapter answers it from
+`read_block` with a whole JPEG or PNG file:
+
+```toml
+[driver]
+class = ["camera"]
+
+[capability.screenshot]
+query = "SNAP?"
+```
+
+The `screenshot` tool runs it, saves the file and shows the model the picture if it is at most 1 MB, so
+choose a default size that stays below that. Taking a picture is a `read`: what guards it is that nothing
+opens a camera before the user connects it. So connecting must leave the camera off, a picture must switch
+it on for no longer than it takes, and a camera whose privacy mode is on must refuse. Class the command that
+ends the privacy mode `actuate`. See [ADR 0005](adr/0005-cameras-take-pictures.md).
+
 ### When none of this fits: a bridge plugin
 
 If the instrument needs a vendor library, a binary protocol or anything with real logic, write a small

@@ -131,9 +131,19 @@ fn identification_rules_are_enforced() {
 }
 
 #[test]
-fn block_data_capabilities_are_for_scpi_only() {
-    let screenshot = format!("{MODBUS}\n[capability.screenshot]\nquery = \"REG? 99\"\n");
-    assert!(rejected(&screenshot).contains("only SCPI"));
+fn block_data_capabilities_need_a_protocol_with_blocks() {
+    let screenshot = "\n[capability.screenshot]\nquery = \"REG? 99\"\n";
+    for text in [MODBUS, SHELL] {
+        assert!(rejected(&format!("{text}{screenshot}")).contains("only SCPI and adapters"));
+    }
+    // An adapter hands over a picture whole, but no waveform decoder reads its data.
+    let adapter = MODBUS.replace("protocol = \"modbus\"", "protocol = \"dps150\"");
+    let driver = Driver::from_toml(&format!("{adapter}{screenshot}"), "test").unwrap();
+    assert_eq!(driver.screenshot.unwrap().query, "REG? 99");
+    let waveform =
+        "\n[topology]\nchannel = { count = 1, scpi = \"CH{n}\" }\n[capability.waveform]\npreamble = \"P?\"\ndata = \"D?\"\ndecoder = \"rigol\"\nunit = \"V\"\n";
+    let why = rejected(&format!("{adapter}{waveform}"));
+    assert!(why.contains("only SCPI"), "{why}");
 }
 
 #[test]

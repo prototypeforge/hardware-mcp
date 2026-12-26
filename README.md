@@ -108,7 +108,7 @@ scale, so the surface is layered:
 | `capture` | Acquire a waveform. Saves all samples to a CSV file, returns statistics and a short preview |
 | `sweep` | Run a frequency sweep on a network analyzer. Saves a Touchstone file, returns per-parameter extremes and the best match |
 | `spectrum` | Scan a band with a spectrum analyzer or scanning receiver. Saves every bin as CSV, returns the level range, a noise floor estimate and the strongest peaks |
-| `screenshot` | Grab the instrument display as an image |
+| `screenshot` | Grab the instrument display as an image, or take a picture with a camera |
 | `print_label` | Print a label with text, a QR code or both on a label printer, drawn to fit the tape. With `preview` it only returns the image |
 | `snapshot` / `restore` | Save every setting the driver can read and write, and write them back later |
 | `raw` | Escape hatch, policy-gated |
