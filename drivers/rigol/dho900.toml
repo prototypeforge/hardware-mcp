@@ -1,0 +1,4919 @@
+# Rigol DHO900 series oscilloscopes: DHO914, DHO924 and their -S variants with
+# a built-in generator.
+#
+# Written from the DHO800/DHO900 Programming Guide and checked on a DHO914; see
+# docs/devices/rigol.dho900.md for what was tried on it.
+[driver]
+id       = "rigol.dho900"
+name     = "Rigol DHO900 oscilloscope"
+class    = ["oscilloscope"]
+protocol = "scpi"
+status   = "partly_verified"
+coverage = "full"
+notes    = """
+Maps the whole programming guide except the SMB network share (it needs a \
+password), the setup as binary data, the IEEE 488.2 status registers, \
+second names of the same command, and :LA:DELete, which the firmware does not \
+know. Over the LAN the port is 5555; over USB on \
+Windows the instrument needs the WinUSB driver. Many settings work only while \
+their function is on, such as navigate.* after navigate.enabled and \
+math.filter.* with a filter as operator; otherwise the instrument answers -200 \
+or -222. Digital channels as a source need the logic probe. The generator and \
+the Bode plot need a model with an S. The capture tool reads the 1000 points \
+on the screen with 16 bits. The query :CURSor:MANual:YDELta? restarts the \
+instrument's program when the cursors are off (firmware 00.01.03), so it is \
+left out: subtract cursor.manual.ay_value and cursor.manual.by_value instead. \
+Do not send it as a raw command."""
+idn_examples = [
+  "RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03",
+  "RIGOL TECHNOLOGIES,DHO914S,DHO9S000000000,00.01.02",
+  "RIGOL TECHNOLOGIES,DHO924,DHO9A000000001,00.01.02",
+  "RIGOL TECHNOLOGIES,DHO924S,DHO9S000000001,00.01.02",
+]
+
+[[match]]
+idn = { manufacturer = "RIGOL TECHNOLOGIES", model = "DHO9[12]4S?" }
+
+[topology]
+channel = { count = 4, scpi = "CHANnel{n}" }
+
+[[capability.measure]]
+quantity = "voltage_pp"
+dashboard = "Peak-to-peak voltage"
+unit     = "V"
+query    = ":MEASure:ITEM? VPP,{channel}"
+doc      = "Peak-to-peak voltage."
+
+[[capability.measure]]
+quantity = "voltage_max"
+dashboard = "Maximum voltage"
+unit     = "V"
+query    = ":MEASure:ITEM? VMAX,{channel}"
+doc      = "Maximum voltage."
+
+[[capability.measure]]
+quantity = "voltage_min"
+dashboard = "Minimum voltage"
+unit     = "V"
+query    = ":MEASure:ITEM? VMIN,{channel}"
+doc      = "Minimum voltage."
+
+[[capability.measure]]
+quantity = "voltage_avg"
+dashboard = "Average voltage"
+unit     = "V"
+query    = ":MEASure:ITEM? VAVG,{channel}"
+doc      = "Average voltage."
+
+[[capability.measure]]
+quantity = "voltage_rms"
+dashboard = "RMS voltage"
+unit     = "V"
+query    = ":MEASure:ITEM? VRMS,{channel}"
+doc      = "RMS voltage."
+
+[[capability.measure]]
+quantity = "voltage_rms_ac"
+unit     = "V"
+query    = ":MEASure:ITEM? ACRMs,{channel}"
+doc      = "RMS voltage without the DC part."
+
+[[capability.measure]]
+quantity = "voltage_rms_period"
+unit     = "V"
+query    = ":MEASure:ITEM? PVRMs,{channel}"
+doc      = "RMS voltage over one period."
+
+[[capability.measure]]
+quantity = "frequency"
+dashboard = "Frequency"
+unit     = "Hz"
+query    = ":MEASure:ITEM? FREQuency,{channel}"
+doc      = "Signal frequency."
+
+[[capability.measure]]
+quantity = "period"
+dashboard = "Period"
+unit     = "s"
+query    = ":MEASure:ITEM? PERiod,{channel}"
+doc      = "Signal period."
+
+[[capability.measure]]
+quantity = "voltage_amplitude"
+unit     = "V"
+query    = ":MEASure:ITEM? VAMP,{channel}"
+doc      = "Amplitude: top minus base."
+
+[[capability.measure]]
+quantity = "voltage_top"
+unit     = "V"
+query    = ":MEASure:ITEM? VTOP,{channel}"
+doc      = "Voltage of the flat top."
+
+[[capability.measure]]
+quantity = "voltage_base"
+unit     = "V"
+query    = ":MEASure:ITEM? VBASe,{channel}"
+doc      = "Voltage of the flat base."
+
+[[capability.measure]]
+quantity = "voltage_upper"
+unit     = "V"
+query    = ":MEASure:ITEM? VUPPer,{channel}"
+doc      = "Voltage of the upper threshold."
+
+[[capability.measure]]
+quantity = "voltage_middle"
+unit     = "V"
+query    = ":MEASure:ITEM? VMID,{channel}"
+doc      = "Voltage of the middle threshold."
+
+[[capability.measure]]
+quantity = "voltage_lower"
+unit     = "V"
+query    = ":MEASure:ITEM? VLOWer,{channel}"
+doc      = "Voltage of the lower threshold."
+
+[[capability.measure]]
+quantity = "rise_time"
+unit     = "s"
+query    = ":MEASure:ITEM? RTIMe,{channel}"
+doc      = "Rise time between the lower and the upper threshold, 10 % to 90 % unless changed."
+
+[[capability.measure]]
+quantity = "fall_time"
+unit     = "s"
+query    = ":MEASure:ITEM? FTIMe,{channel}"
+doc      = "Fall time between the thresholds."
+
+[[capability.measure]]
+quantity = "pulse_width_positive"
+unit     = "s"
+query    = ":MEASure:ITEM? PWIDth,{channel}"
+doc      = "Positive pulse width."
+
+[[capability.measure]]
+quantity = "pulse_width_negative"
+unit     = "s"
+query    = ":MEASure:ITEM? NWIDth,{channel}"
+doc      = "Negative pulse width."
+
+[[capability.measure]]
+quantity = "duty_cycle_positive"
+unit     = "ratio"
+query    = ":MEASure:ITEM? PDUTy,{channel}"
+doc      = "Positive duty cycle as a fraction of the period."
+
+[[capability.measure]]
+quantity = "duty_cycle_negative"
+unit     = "ratio"
+query    = ":MEASure:ITEM? NDUTy,{channel}"
+doc      = "Negative duty cycle as a fraction of the period."
+
+[[capability.measure]]
+quantity = "overshoot"
+unit     = "ratio"
+query    = ":MEASure:ITEM? OVERshoot,{channel}"
+doc      = "Overshoot as a fraction of the amplitude."
+
+[[capability.measure]]
+quantity = "preshoot"
+unit     = "ratio"
+query    = ":MEASure:ITEM? PREShoot,{channel}"
+doc      = "Preshoot as a fraction of the amplitude."
+
+[[capability.measure]]
+quantity = "slew_rate_positive"
+unit     = "V/s"
+query    = ":MEASure:ITEM? PSLewrate,{channel}"
+doc      = "Slew rate of the rising edge."
+
+[[capability.measure]]
+quantity = "slew_rate_negative"
+unit     = "V/s"
+query    = ":MEASure:ITEM? NSLewrate,{channel}"
+doc      = "Slew rate of the falling edge."
+
+[[capability.measure]]
+quantity = "time_of_max"
+unit     = "s"
+query    = ":MEASure:ITEM? TVMAX,{channel}"
+doc      = "Time of the maximum."
+
+[[capability.measure]]
+quantity = "time_of_min"
+unit     = "s"
+query    = ":MEASure:ITEM? TVMIN,{channel}"
+doc      = "Time of the minimum."
+
+[[capability.measure]]
+quantity = "area"
+unit     = "V*s"
+query    = ":MEASure:ITEM? MARea,{channel}"
+doc      = "Area of the whole trace on the screen, below zero counted as negative."
+
+[[capability.measure]]
+quantity = "area_period"
+unit     = "V*s"
+query    = ":MEASure:ITEM? MPARea,{channel}"
+doc      = "Area of the first period on the screen."
+
+[[capability.measure]]
+quantity = "voltage_deviation"
+unit     = "V"
+query    = ":MEASure:ITEM? VARiance,{channel}"
+doc      = "Standard deviation of the voltage. The guide calls it variance, but the instrument gives it in volts and it equals the AC RMS value."
+
+[[capability.measure]]
+quantity = "pulses_positive"
+unit     = "count"
+query    = ":MEASure:ITEM? PPULses,{channel}"
+doc      = "Number of positive pulses on the screen."
+
+[[capability.measure]]
+quantity = "pulses_negative"
+unit     = "count"
+query    = ":MEASure:ITEM? NPULses,{channel}"
+doc      = "Number of negative pulses on the screen."
+
+[[capability.measure]]
+quantity = "edges_rising"
+unit     = "count"
+query    = ":MEASure:ITEM? PEDGes,{channel}"
+doc      = "Number of rising edges on the screen."
+
+[[capability.measure]]
+quantity = "edges_falling"
+unit     = "count"
+query    = ":MEASure:ITEM? NEDGes,{channel}"
+doc      = "Number of falling edges on the screen."
+
+[capability.waveform]
+setup    = [":WAVeform:SOURce {channel}", ":WAVeform:MODE NORMal", ":WAVeform:FORMat WORD"]
+preamble = ":WAVeform:PREamble?"
+data     = ":WAVeform:DATA?"
+decoder  = "rigol"
+unit     = "V"
+
+[capability.screenshot]
+query = ":DISPlay:DATA? PNG"
+
+# ---- Running ---------------------------------------------------------------
+
+[[command]]
+id     = "acquisition.run"
+doc    = "Start acquiring (same as pressing RUN)."
+action = ":RUN"
+
+[[command]]
+id     = "acquisition.stop"
+doc    = "Stop acquiring and freeze the display (same as pressing STOP)."
+action = ":STOP"
+
+[[command]]
+id     = "acquisition.single"
+doc    = "Arm a single acquisition: capture one trigger event, then stop."
+action = ":SINGle"
+
+[[command]]
+id     = "acquisition.clear"
+doc    = "Clear the waveforms on the screen."
+action = ":CLEar"
+
+[[command]]
+id     = "acquisition.autoscale"
+doc    = "Let the instrument choose vertical, horizontal and trigger settings for the present signals. Overwrites the current setup. Needs a signal and autoset.enabled; otherwise the instrument answers -200."
+action = ":AUToset"
+settle_ms = 4000
+
+[[command]]
+id     = "autoset.enabled"
+doc    = "Whether the AUTO key and acquisition.autoscale work."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":AUToset:ENAble {value}"
+get    = ":AUToset:ENAble?"
+
+[[command]]
+id     = "autoset.peak_priority"
+doc    = "Autoscale fits the whole peak-to-peak range first, for signals with a large offset."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":AUToset:PEAK {value}"
+get    = ":AUToset:PEAK?"
+
+[[command]]
+id     = "autoset.only_shown_channels"
+doc    = "Autoscale looks only at the channels that are on, instead of trying all four and switching off those without a signal."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":AUToset:OPENch {value}"
+get    = ":AUToset:OPENch?"
+
+[[command]]
+id     = "autoset.overlap"
+doc    = "Autoscale draws all channels in the same place instead of one below the other."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":AUToset:OVERlap {value}"
+get    = ":AUToset:OVERlap?"
+
+[[command]]
+id     = "autoset.keep_coupling"
+doc    = "Autoscale leaves the input coupling as it is instead of choosing DC."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":AUToset:KEEPcoup {value}"
+get    = ":AUToset:KEEPcoup?"
+
+# ---- Acquisition -----------------------------------------------------------
+
+[[command]]
+id     = "acquire.type"
+doc    = "Acquisition mode: normal, peak detect, averaging, or UltraAcquire, which records many short frames with little dead time."
+args   = [
+  { name = "value", type = "enum", values = ["NORMal", "PEAK", "AVERages", "ULTRa"] },
+]
+set    = ":ACQuire:TYPE {value}"
+get    = ":ACQuire:TYPE?"
+
+[[command]]
+id     = "acquire.averages"
+doc    = "Number of averages in averaging mode, a power of two."
+args   = [
+  { name = "value", type = "int", min = 2, max = 65536 },
+]
+set    = ":ACQuire:AVERages {value}"
+get    = ":ACQuire:AVERages?"
+
+[[command]]
+id     = "acquire.memory_depth"
+doc    = "Memory depth in points, or auto. With one channel on up to 50M, with two up to 25M, with more up to 10M."
+args   = [
+  { name = "value", type = "enum", values = ["AUTO", "1K", "10K", "100K", "1M", "5M", "10M", "25M", "50M"] },
+]
+set    = ":ACQuire:MDEPth {value}"
+get    = ":ACQuire:MDEPth?"
+returns = { type = "quantity", unit = "pts" }
+
+[[command]]
+id     = "acquire.sample_rate"
+dashboard = "Sample rate"
+doc    = "Current sample rate, in samples per second."
+get    = ":ACQuire:SRATe?"
+returns = { type = "quantity", unit = "Sa/s" }
+
+[[command]]
+id     = "acquire.ultra_mode"
+doc    = "How the frames of UltraAcquire are drawn."
+args   = [
+  { name = "value", type = "enum", values = ["ADJacent", "OVERlay", "WATerfall", "PERSpective", "MOSaic"] },
+]
+set    = ":ACQuire:ULTRa:MODE {value}"
+get    = ":ACQuire:ULTRa:MODE?"
+
+[[command]]
+id     = "acquire.ultra_timeout"
+doc    = "Timeout of UltraAcquire."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-6, max = 1 },
+]
+set    = ":ACQuire:ULTRa:TIMeout {value}"
+get    = ":ACQuire:ULTRa:TIMeout?"
+
+[[command]]
+id     = "acquire.ultra_frames"
+doc    = "Number of frames UltraAcquire records. The largest number depends on the memory depth."
+args   = [
+  { name = "value", type = "int", min = 1 },
+]
+set    = ":ACQuire:ULTRa:MAXFrame {value}"
+get    = ":ACQuire:ULTRa:MAXFrame?"
+
+# ---- Analog channels -------------------------------------------------------
+
+[[command]]
+id     = "channel.display"
+doc    = "Show or hide an analog channel. A hidden channel is not acquired."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "bool" },
+]
+set    = ":{channel}:DISPlay {value}"
+get    = ":{channel}:DISPlay?"
+
+[[command]]
+id     = "channel.scale"
+dashboard = "Volts per division"
+doc    = "Vertical scale of a channel, in volts per division: 200 uV to 10 V at a probe ratio of 1. The range grows with the probe ratio."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":{channel}:SCALe {value}"
+get    = ":{channel}:SCALe?"
+
+[[command]]
+id     = "channel.offset"
+doc    = "Vertical offset of a channel, in volts. The range depends on the scale: 0.5 V below 500 uV per division, 1 V up to 65 mV, 8 V up to 260 mV, 20 V up to 2.65 V, 100 V above, all times the probe ratio."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":{channel}:OFFSet {value}"
+get    = ":{channel}:OFFSet?"
+
+[[command]]
+id     = "channel.position"
+doc    = "Bias voltage that moves the trace on the screen, in volts. The range is that of channel.offset."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":{channel}:POSition {value}"
+get    = ":{channel}:POSition?"
+
+[[command]]
+id     = "channel.coupling"
+doc    = "Input coupling of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "enum", values = ["DC", "AC", "GND"] },
+]
+set    = ":{channel}:COUPling {value}"
+get    = ":{channel}:COUPling?"
+
+[[command]]
+id     = "channel.bandwidth_limit"
+doc    = "Bandwidth limit of a channel: off, or 20 MHz against noise."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "enum", values = ["OFF", "20M"] },
+]
+set    = ":{channel}:BWLimit {value}"
+get    = ":{channel}:BWLimit?"
+
+[[command]]
+id     = "channel.probe"
+doc    = "Probe attenuation ratio. It must match the switch on the probe, or every voltage is wrong by that factor."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "enum", values = ["0.001", "0.002", "0.005", "0.01", "0.02", "0.05", "0.1", "0.2", "0.5", "1", "2", "5", "10", "20", "50", "100", "200", "500", "1000", "2000", "5000", "10000", "20000", "50000"] },
+]
+set    = ":{channel}:PROBe {value}"
+get    = ":{channel}:PROBe?"
+
+[[command]]
+id     = "channel.invert"
+doc    = "Turn the trace of a channel upside down."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "bool" },
+]
+set    = ":{channel}:INVert {value}"
+get    = ":{channel}:INVert?"
+
+[[command]]
+id     = "channel.units"
+doc    = "Unit the channel is shown in."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "enum", values = ["VOLTage", "WATT", "AMPere", "UNKNown"] },
+]
+set    = ":{channel}:UNITs {value}"
+get    = ":{channel}:UNITs?"
+
+[[command]]
+id     = "channel.fine_scale"
+doc    = "Allow scales between the 1-2-5 steps."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "bool" },
+]
+set    = ":{channel}:VERNier {value}"
+get    = ":{channel}:VERNier?"
+
+[[command]]
+id     = "channel.skew"
+doc    = "Delay correction of a channel against the others, to make up for different cables. Cannot be set at more than 10 us per division."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "quantity", unit = "s", min = -100e-9, max = 100e-9 },
+]
+set    = ":{channel}:TCALibrate {value}"
+get    = ":{channel}:TCALibrate?"
+
+[[command]]
+id     = "channel.label"
+doc    = "Name shown next to a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "text" },
+]
+set    = ":{channel}:LABel:CONTent {value}"
+get    = ":{channel}:LABel:CONTent?"
+
+[[command]]
+id     = "channel.label_shown"
+doc    = "Show the name of a channel."
+args   = [
+  { name = "channel", type = "channel" },
+  { name = "value", type = "bool" },
+]
+set    = ":{channel}:LABel:SHOW {value}"
+get    = ":{channel}:LABel:SHOW?"
+
+# ---- Timebase --------------------------------------------------------------
+
+[[command]]
+id     = "timebase.scale"
+dashboard = "Time per division"
+doc    = "Horizontal scale, in seconds per division. The screen is ten divisions wide."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":TIMebase:MAIN:SCALe {value}"
+get    = ":TIMebase:MAIN:SCALe?"
+
+[[command]]
+id     = "timebase.offset"
+doc    = "Horizontal position of the trigger, in seconds from the middle of the screen."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":TIMebase:MAIN:OFFSet {value}"
+get    = ":TIMebase:MAIN:OFFSet?"
+
+[[command]]
+id     = "timebase.mode"
+doc    = "Normal display (main), one channel against another (xy), or rolling for slow signals."
+args   = [
+  { name = "value", type = "enum", values = ["MAIN", "XY", "ROLL"] },
+]
+set    = ":TIMebase:MODE {value}"
+get    = ":TIMebase:MODE?"
+
+[[command]]
+id     = "timebase.auto_roll"
+doc    = "1 lets the display roll by itself from 50 ms per division on."
+args   = [
+  { name = "value", type = "int", min = 0, max = 1 },
+]
+set    = ":TIMebase:ROLL {value}"
+get    = ":TIMebase:ROLL?"
+
+[[command]]
+id     = "timebase.fine_scale"
+doc    = "Allow horizontal scales between the 1-2-5 steps."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":TIMebase:VERNier {value}"
+get    = ":TIMebase:VERNier?"
+
+[[command]]
+id     = "timebase.reference"
+doc    = "Point that stays in place when the scale changes: center, left edge, right edge, trigger, or timebase.reference_position."
+args   = [
+  { name = "value", type = "enum", values = ["CENTer", "LB", "RB", "TRIG", "USER"] },
+]
+set    = ":TIMebase:HREFerence:MODE {value}"
+get    = ":TIMebase:HREFerence:MODE?"
+
+[[command]]
+id     = "timebase.reference_position"
+doc    = "Fixed point for the reference mode user: -500 is the left edge of the screen, 500 the right one."
+args   = [
+  { name = "value", type = "int", min = -500, max = 500 },
+]
+set    = ":TIMebase:HREFerence:POSition {value}"
+get    = ":TIMebase:HREFerence:POSition?"
+
+[[command]]
+id     = "timebase.zoom_enabled"
+doc    = "Show an enlarged part of the waveform below the whole one (delayed sweep)."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":TIMebase:DELay:ENABle {value}"
+get    = ":TIMebase:DELay:ENABle?"
+
+[[command]]
+id     = "timebase.zoom_scale"
+doc    = "Horizontal scale of the enlarged part, in seconds per division; at most that of the whole."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":TIMebase:DELay:SCALe {value}"
+get    = ":TIMebase:DELay:SCALe?"
+
+[[command]]
+id     = "timebase.zoom_offset"
+doc    = "Position of the enlarged part, in seconds."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":TIMebase:DELay:OFFSet {value}"
+get    = ":TIMebase:DELay:OFFSet?"
+
+[[command]]
+id     = "timebase.xy_enabled"
+doc    = "Draw one channel against another."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":TIMebase:XY:ENABle {value}"
+get    = ":TIMebase:XY:ENABle?"
+
+[[command]]
+id     = "timebase.xy_x"
+doc    = "Channel on the horizontal axis of the XY display."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":TIMebase:XY:X {value}"
+get    = ":TIMebase:XY:X?"
+
+[[command]]
+id     = "timebase.xy_y"
+doc    = "Channel on the vertical axis of the XY display."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":TIMebase:XY:Y {value}"
+get    = ":TIMebase:XY:Y?"
+
+[[command]]
+id     = "timebase.xy_z"
+doc    = "Channel that blanks the XY display, or none."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "NONE"] },
+]
+set    = ":TIMebase:XY:Z {value}"
+get    = ":TIMebase:XY:Z?"
+
+[[command]]
+id     = "timebase.xy_grid"
+doc    = "Grid of the XY display."
+args   = [
+  { name = "value", type = "enum", values = ["FULL", "HALF", "NONE"] },
+]
+set    = ":TIMebase:XY:GRID {value}"
+get    = ":TIMebase:XY:GRID?"
+
+# ---- Trigger ---------------------------------------------------------------
+
+[[command]]
+id     = "trigger.mode"
+doc    = "Trigger type. Each has its own settings below trigger.<type>: nedge is the Nth edge, iic is I2C, setup is setup and hold."
+args   = [
+  { name = "value", type = "enum", values = ["EDGE", "PULSe", "SLOPe", "VIDeo", "PATTern", "DURation", "TIMeout", "RUNT", "WINDow", "DELay", "SETup", "NEDGe", "RS232", "IIC", "SPI", "CAN", "LIN"] },
+]
+set    = ":TRIGger:MODE {value}"
+get    = ":TRIGger:MODE?"
+
+[[command]]
+id     = "trigger.sweep"
+doc    = "Trigger mode: auto (free-running without a trigger), normal (only on a trigger) or single."
+args   = [
+  { name = "value", type = "enum", values = ["AUTO", "NORMal", "SINGle"] },
+]
+set    = ":TRIGger:SWEep {value}"
+get    = ":TRIGger:SWEep?"
+
+[[command]]
+id     = "trigger.status"
+dashboard = "Trigger status"
+doc    = "Current trigger state: triggered (td), waiting, running, auto or stopped."
+get    = ":TRIGger:STATus?"
+returns = { type = "enum", values = ["TD", "WAIT", "RUN", "AUTO", "STOP"] }
+
+[[command]]
+id     = "trigger.force"
+doc    = "Force a trigger now, regardless of the condition. For the normal and single modes."
+action = ":TFORce"
+
+[[command]]
+id     = "trigger.coupling"
+doc    = "Coupling of the edge trigger on an analog channel; the last two filter out low or high frequencies."
+args   = [
+  { name = "value", type = "enum", values = ["AC", "DC", "LFReject", "HFReject"] },
+]
+set    = ":TRIGger:COUPling {value}"
+get    = ":TRIGger:COUPling?"
+
+[[command]]
+id     = "trigger.holdoff"
+doc    = "Time after a trigger during which no other one is taken."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 8e-9, max = 10 },
+]
+set    = ":TRIGger:HOLDoff {value}"
+get    = ":TRIGger:HOLDoff?"
+
+[[command]]
+id     = "trigger.noise_reject"
+doc    = "Make the trigger less sensitive to noise."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":TRIGger:NREJect {value}"
+get    = ":TRIGger:NREJect?"
+
+[[command]]
+id     = "trigger.position"
+doc    = "Place of the trigger in the memory, in points."
+get    = ":TRIGger:POSition?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "trigger.edge.source"
+doc    = "Source of the edge trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:EDGE:SOURce {value}"
+get    = ":TRIGger:EDGE:SOURce?"
+
+[[command]]
+id     = "trigger.edge.slope"
+doc    = "Edge the trigger fires on: rising, falling, or either (rfall)."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative", "RFALl"] },
+]
+set    = ":TRIGger:EDGE:SLOPe {value}"
+get    = ":TRIGger:EDGE:SLOPe?"
+
+[[command]]
+id     = "trigger.edge.level"
+doc    = "Level of the edge trigger, in volts. Within 4.5 divisions of the middle of the screen, or -20 to 20 V for a digital channel."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:EDGE:LEVel {value}"
+get    = ":TRIGger:EDGE:LEVel?"
+
+[[command]]
+id     = "trigger.pulse.source"
+doc    = "Source of the pulse trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:PULSe:SOURce {value}"
+get    = ":TRIGger:PULSe:SOURce?"
+
+[[command]]
+id     = "trigger.pulse.polarity"
+doc    = "Whether high or low pulses are looked at."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":TRIGger:PULSe:POLarity {value}"
+get    = ":TRIGger:PULSe:POLarity?"
+
+[[command]]
+id     = "trigger.pulse.when"
+doc    = "Pulse width the trigger fires on: greater than the lower limit, less than the upper one, or between both (gless)."
+args   = [
+  { name = "value", type = "enum", values = ["GREater", "LESS", "GLESs"] },
+]
+set    = ":TRIGger:PULSe:WHEN {value}"
+get    = ":TRIGger:PULSe:WHEN?"
+
+[[command]]
+id     = "trigger.pulse.upper"
+doc    = "Upper limit of the pulse width."
+args   = [
+  { name = "value", type = "quantity", unit = "s", max = 10 },
+]
+set    = ":TRIGger:PULSe:UWIDth {value}"
+get    = ":TRIGger:PULSe:UWIDth?"
+
+[[command]]
+id     = "trigger.pulse.lower"
+doc    = "Lower limit of the pulse width."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-9, max = 10 },
+]
+set    = ":TRIGger:PULSe:LWIDth {value}"
+get    = ":TRIGger:PULSe:LWIDth?"
+
+[[command]]
+id     = "trigger.pulse.level"
+doc    = "Level of the pulse trigger, in volts. Within 4.5 divisions of the middle of the screen, or -20 to 20 V for a digital channel."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:PULSe:LEVel {value}"
+get    = ":TRIGger:PULSe:LEVel?"
+
+[[command]]
+id     = "trigger.slope.source"
+doc    = "Channel of the slope trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":TRIGger:SLOPe:SOURce {value}"
+get    = ":TRIGger:SLOPe:SOURce?"
+
+[[command]]
+id     = "trigger.slope.polarity"
+doc    = "Rising or falling edge."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":TRIGger:SLOPe:POLarity {value}"
+get    = ":TRIGger:SLOPe:POLarity?"
+
+[[command]]
+id     = "trigger.slope.when"
+doc    = "Time the edge takes between the two levels: greater than the lower limit, less than the upper one, or between both (gless)."
+args   = [
+  { name = "value", type = "enum", values = ["GREater", "LESS", "GLESs"] },
+]
+set    = ":TRIGger:SLOPe:WHEN {value}"
+get    = ":TRIGger:SLOPe:WHEN?"
+
+[[command]]
+id     = "trigger.slope.upper"
+doc    = "Upper limit of that time."
+args   = [
+  { name = "value", type = "quantity", unit = "s", max = 10 },
+]
+set    = ":TRIGger:SLOPe:TUPPer {value}"
+get    = ":TRIGger:SLOPe:TUPPer?"
+
+[[command]]
+id     = "trigger.slope.lower"
+doc    = "Lower limit of that time."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-9, max = 10 },
+]
+set    = ":TRIGger:SLOPe:TLOWer {value}"
+get    = ":TRIGger:SLOPe:TLOWer?"
+
+[[command]]
+id     = "trigger.slope.window"
+doc    = "Which level the front-panel knob moves: the upper (ta), the lower (tb) or both."
+args   = [
+  { name = "value", type = "enum", values = ["TA", "TB", "TAB"] },
+]
+set    = ":TRIGger:SLOPe:WINDow {value}"
+get    = ":TRIGger:SLOPe:WINDow?"
+
+[[command]]
+id     = "trigger.slope.high_level"
+doc    = "Upper level of the slope trigger, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:SLOPe:ALEVel {value}"
+get    = ":TRIGger:SLOPe:ALEVel?"
+
+[[command]]
+id     = "trigger.slope.low_level"
+doc    = "Lower level of the slope trigger, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:SLOPe:BLEVel {value}"
+get    = ":TRIGger:SLOPe:BLEVel?"
+
+[[command]]
+id     = "trigger.video.source"
+doc    = "Channel of the video trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":TRIGger:VIDeo:SOURce {value}"
+get    = ":TRIGger:VIDeo:SOURce?"
+
+[[command]]
+id     = "trigger.video.polarity"
+doc    = "Polarity of the video signal."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":TRIGger:VIDeo:POLarity {value}"
+get    = ":TRIGger:VIDeo:POLarity?"
+
+[[command]]
+id     = "trigger.video.sync"
+doc    = "What to trigger on: odd field, even field, one line (trigger.video.line) or every line."
+args   = [
+  { name = "value", type = "enum", values = ["ODDField", "EVENfield", "LINE", "ALINes"] },
+]
+set    = ":TRIGger:VIDeo:MODE {value}"
+get    = ":TRIGger:VIDeo:MODE?"
+
+[[command]]
+id     = "trigger.video.line"
+doc    = "Line number for the sync line. The highest depends on the standard."
+args   = [
+  { name = "value", type = "int", min = 1, max = 1125 },
+]
+set    = ":TRIGger:VIDeo:LINE {value}"
+get    = ":TRIGger:VIDeo:LINE?"
+
+[[command]]
+id     = "trigger.video.standard"
+doc    = "Video standard."
+args   = [
+  { name = "value", type = "enum", values = ["PALSecam", "NTSC", "480P", "576P", "720P60", "720P50", "720P30", "720P25", "720P24", "1080P60", "1080P50", "1080P30", "1080P25", "1080P24", "1080I60", "1080I50"] },
+]
+set    = ":TRIGger:VIDeo:STANdard {value}"
+get    = ":TRIGger:VIDeo:STANdard?"
+
+[[command]]
+id     = "trigger.video.level"
+doc    = "Level of the video trigger, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:VIDeo:LEVel {value}"
+get    = ":TRIGger:VIDeo:LEVel?"
+
+[[command]]
+id     = "trigger.pattern.pattern"
+doc    = "Pattern of the four analog channels that fires the trigger: high, low, any (x), rising or falling. Only one may be an edge. Reads back as a list."
+args   = [
+  { name = "ch1", type = "enum", values = ["H", "L", "X", "R", "F"] },
+  { name = "ch2", type = "enum", values = ["H", "L", "X", "R", "F"] },
+  { name = "ch3", type = "enum", values = ["H", "L", "X", "R", "F"] },
+  { name = "ch4", type = "enum", values = ["H", "L", "X", "R", "F"] },
+]
+set    = ":TRIGger:PATTern:PATTern {ch1},{ch2},{ch3},{ch4}"
+get    = ":TRIGger:PATTern:PATTern?"
+returns = { type = "string" }
+
+[[command]]
+id     = "trigger.pattern.source"
+doc    = "Channel the front panel edits in the pattern trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:PATTern:SOURce {value}"
+get    = ":TRIGger:PATTern:SOURce?"
+
+[[command]]
+id     = "trigger.pattern.level"
+doc    = "Threshold of one channel in the pattern trigger, in volts."
+args   = [
+  { name = "source", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:PATTern:LEVel {source},{value}"
+get    = ":TRIGger:PATTern:LEVel? {source}"
+
+[[command]]
+id     = "trigger.duration.source"
+doc    = "Channel the front panel edits in the duration trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:DURation:SOURce {value}"
+get    = ":TRIGger:DURation:SOURce?"
+
+[[command]]
+id     = "trigger.duration.pattern"
+doc    = "Pattern of the four analog channels whose duration is watched: high, low or any (x). Reads back as a list."
+args   = [
+  { name = "ch1", type = "enum", values = ["H", "L", "X"] },
+  { name = "ch2", type = "enum", values = ["H", "L", "X"] },
+  { name = "ch3", type = "enum", values = ["H", "L", "X"] },
+  { name = "ch4", type = "enum", values = ["H", "L", "X"] },
+]
+set    = ":TRIGger:DURation:TYPE {ch1},{ch2},{ch3},{ch4}"
+get    = ":TRIGger:DURation:TYPE?"
+returns = { type = "string" }
+
+[[command]]
+id     = "trigger.duration.when"
+doc    = "How long the pattern has to last: greater than the lower limit, less than the upper one, or between both (gless), or outside them (ungless)."
+args   = [
+  { name = "value", type = "enum", values = ["GREater", "LESS", "GLESs", "UNGLess"] },
+]
+set    = ":TRIGger:DURation:WHEN {value}"
+get    = ":TRIGger:DURation:WHEN?"
+
+[[command]]
+id     = "trigger.duration.upper"
+doc    = "Upper limit of the duration."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1.01e-9, max = 10 },
+]
+set    = ":TRIGger:DURation:TUPPer {value}"
+get    = ":TRIGger:DURation:TUPPer?"
+
+[[command]]
+id     = "trigger.duration.lower"
+doc    = "Lower limit of the duration."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-9, max = 9.9 },
+]
+set    = ":TRIGger:DURation:TLOWer {value}"
+get    = ":TRIGger:DURation:TLOWer?"
+
+[[command]]
+id     = "trigger.duration.level"
+doc    = "Threshold of one channel in the duration trigger, in volts."
+args   = [
+  { name = "source", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:DURation:LEVel {source},{value}"
+get    = ":TRIGger:DURation:LEVel? {source}"
+
+[[command]]
+id     = "trigger.timeout.source"
+doc    = "Source of the timeout trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:TIMeout:SOURce {value}"
+get    = ":TRIGger:TIMeout:SOURce?"
+
+[[command]]
+id     = "trigger.timeout.slope"
+doc    = "Edge that starts the time: rising, falling or either."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative", "RFALl"] },
+]
+set    = ":TRIGger:TIMeout:SLOPe {value}"
+get    = ":TRIGger:TIMeout:SLOPe?"
+
+[[command]]
+id     = "trigger.timeout.time"
+doc    = "The trigger fires when no opposite edge comes within this time."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-9, max = 10 },
+]
+set    = ":TRIGger:TIMeout:TIME {value}"
+get    = ":TRIGger:TIMeout:TIME?"
+
+[[command]]
+id     = "trigger.timeout.level"
+doc    = "Level of the timeout trigger, in volts. Within 4.5 divisions of the middle of the screen, or -20 to 20 V for a digital channel."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:TIMeout:LEVel {value}"
+get    = ":TRIGger:TIMeout:LEVel?"
+
+[[command]]
+id     = "trigger.runt.source"
+doc    = "Channel of the runt trigger, which finds pulses that cross one level but not the other."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":TRIGger:RUNT:SOURce {value}"
+get    = ":TRIGger:RUNT:SOURce?"
+
+[[command]]
+id     = "trigger.runt.polarity"
+doc    = "Whether high or low runt pulses are looked at."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":TRIGger:RUNT:POLarity {value}"
+get    = ":TRIGger:RUNT:POLarity?"
+
+[[command]]
+id     = "trigger.runt.when"
+doc    = "Width of the runt pulse: any (none), greater than the lower limit, less than the upper one, or between both (gless)."
+args   = [
+  { name = "value", type = "enum", values = ["NONE", "GREater", "LESS", "GLESs"] },
+]
+set    = ":TRIGger:RUNT:WHEN {value}"
+get    = ":TRIGger:RUNT:WHEN?"
+
+[[command]]
+id     = "trigger.runt.upper"
+doc    = "Upper limit of the width."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1.01e-9, max = 10 },
+]
+set    = ":TRIGger:RUNT:WUPPer {value}"
+get    = ":TRIGger:RUNT:WUPPer?"
+
+[[command]]
+id     = "trigger.runt.lower"
+doc    = "Lower limit of the width."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-9, max = 9.9 },
+]
+set    = ":TRIGger:RUNT:WLOWer {value}"
+get    = ":TRIGger:RUNT:WLOWer?"
+
+[[command]]
+id     = "trigger.runt.high_level"
+doc    = "Upper level of the runt trigger, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:RUNT:ALEVel {value}"
+get    = ":TRIGger:RUNT:ALEVel?"
+
+[[command]]
+id     = "trigger.runt.low_level"
+doc    = "Lower level of the runt trigger, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:RUNT:BLEVel {value}"
+get    = ":TRIGger:RUNT:BLEVel?"
+
+[[command]]
+id     = "trigger.window.source"
+doc    = "Channel of the window trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":TRIGger:WINDows:SOURce {value}"
+get    = ":TRIGger:WINDows:SOURce?"
+
+[[command]]
+id     = "trigger.window.slope"
+doc    = "Crossing that counts: rising through the upper level, falling through the lower one, or either."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative", "RFALl"] },
+]
+set    = ":TRIGger:WINDows:SLOPe {value}"
+get    = ":TRIGger:WINDows:SLOPe?"
+
+[[command]]
+id     = "trigger.window.position"
+doc    = "Fire when the signal leaves the window, enters it, or has stayed for trigger.window.time."
+args   = [
+  { name = "value", type = "enum", values = ["EXIT", "ENTer", "TIME"] },
+]
+set    = ":TRIGger:WINDows:POSition {value}"
+get    = ":TRIGger:WINDows:POSition?"
+
+[[command]]
+id     = "trigger.window.time"
+doc    = "How long the signal has to stay."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-9, max = 10 },
+]
+set    = ":TRIGger:WINDows:TIME {value}"
+get    = ":TRIGger:WINDows:TIME?"
+
+[[command]]
+id     = "trigger.window.high_level"
+doc    = "Upper level of the window, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:WINDows:ALEVel {value}"
+get    = ":TRIGger:WINDows:ALEVel?"
+
+[[command]]
+id     = "trigger.window.low_level"
+doc    = "Lower level of the window, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:WINDows:BLEVel {value}"
+get    = ":TRIGger:WINDows:BLEVel?"
+
+[[command]]
+id     = "trigger.delay.source_a"
+doc    = "Source of the first edge."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:DELay:SA {value}"
+get    = ":TRIGger:DELay:SA?"
+
+[[command]]
+id     = "trigger.delay.slope_a"
+doc    = "First edge: rising or falling."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":TRIGger:DELay:ASLop {value}"
+get    = ":TRIGger:DELay:ASLop?"
+
+[[command]]
+id     = "trigger.delay.source_b"
+doc    = "Source of the second edge."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:DELay:SB {value}"
+get    = ":TRIGger:DELay:SB?"
+
+[[command]]
+id     = "trigger.delay.slope_b"
+doc    = "Second edge: rising or falling."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":TRIGger:DELay:BSLop {value}"
+get    = ":TRIGger:DELay:BSLop?"
+
+[[command]]
+id     = "trigger.delay.when"
+doc    = "Time between the two edges: greater than the lower limit, less than the upper one, or between both (gless), or outside them (gout)."
+args   = [
+  { name = "value", type = "enum", values = ["GREater", "LESS", "GLESs", "GOUT"] },
+]
+set    = ":TRIGger:DELay:TYPE {value}"
+get    = ":TRIGger:DELay:TYPE?"
+
+[[command]]
+id     = "trigger.delay.upper"
+doc    = "Upper limit of the time."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1.01e-9, max = 10 },
+]
+set    = ":TRIGger:DELay:TUPPer {value}"
+get    = ":TRIGger:DELay:TUPPer?"
+
+[[command]]
+id     = "trigger.delay.lower"
+doc    = "Lower limit of the time."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-9, max = 9.9 },
+]
+set    = ":TRIGger:DELay:TLOWer {value}"
+get    = ":TRIGger:DELay:TLOWer?"
+
+[[command]]
+id     = "trigger.delay.level_a"
+doc    = "Threshold of the first source, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:DELay:ALEVel {value}"
+get    = ":TRIGger:DELay:ALEVel?"
+
+[[command]]
+id     = "trigger.delay.level_b"
+doc    = "Threshold of the second source, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:DELay:BLEVel {value}"
+get    = ":TRIGger:DELay:BLEVel?"
+
+[[command]]
+id     = "trigger.setup_hold.data"
+doc    = "Data source of the setup and hold trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:SHOLd:DSRC {value}"
+get    = ":TRIGger:SHOLd:DSRC?"
+
+[[command]]
+id     = "trigger.setup_hold.clock"
+doc    = "Clock source of the setup and hold trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:SHOLd:CSRC {value}"
+get    = ":TRIGger:SHOLd:CSRC?"
+
+[[command]]
+id     = "trigger.setup_hold.slope"
+doc    = "Clock edge of the setup and hold trigger."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":TRIGger:SHOLd:SLOPe {value}"
+get    = ":TRIGger:SHOLd:SLOPe?"
+
+[[command]]
+id     = "trigger.setup_hold.pattern"
+doc    = "Data level that is looked at: high or low."
+args   = [
+  { name = "value", type = "enum", values = ["H", "L"] },
+]
+set    = ":TRIGger:SHOLd:PATTern {value}"
+get    = ":TRIGger:SHOLd:PATTern?"
+
+[[command]]
+id     = "trigger.setup_hold.when"
+doc    = "Fire when the setup time, the hold time or either is shorter than its limit."
+args   = [
+  { name = "value", type = "enum", values = ["SETup", "HOLD", "SETHold"] },
+]
+set    = ":TRIGger:SHOLd:TYPE {value}"
+get    = ":TRIGger:SHOLd:TYPE?"
+
+[[command]]
+id     = "trigger.setup_hold.setup_time"
+doc    = "Shortest setup time that is fine."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-9, max = 10 },
+]
+set    = ":TRIGger:SHOLd:STIMe {value}"
+get    = ":TRIGger:SHOLd:STIMe?"
+
+[[command]]
+id     = "trigger.setup_hold.hold_time"
+doc    = "Shortest hold time that is fine."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-9, max = 10 },
+]
+set    = ":TRIGger:SHOLd:HTIMe {value}"
+get    = ":TRIGger:SHOLd:HTIMe?"
+
+[[command]]
+id     = "trigger.setup_hold.data_level"
+doc    = "Threshold of the data source, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:SHOLd:DLEVel {value}"
+get    = ":TRIGger:SHOLd:DLEVel?"
+
+[[command]]
+id     = "trigger.setup_hold.clock_level"
+doc    = "Threshold of the clock source, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:SHOLd:CLEVel {value}"
+get    = ":TRIGger:SHOLd:CLEVel?"
+
+[[command]]
+id     = "trigger.nedge.source"
+doc    = "Source of the Nth edge trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:NEDGe:SOURce {value}"
+get    = ":TRIGger:NEDGe:SOURce?"
+
+[[command]]
+id     = "trigger.nedge.slope"
+doc    = "Edge that is counted."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":TRIGger:NEDGe:SLOPe {value}"
+get    = ":TRIGger:NEDGe:SLOPe?"
+
+[[command]]
+id     = "trigger.nedge.idle"
+doc    = "Pause before the counting starts."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 16e-9, max = 10 },
+]
+set    = ":TRIGger:NEDGe:IDLE {value}"
+get    = ":TRIGger:NEDGe:IDLE?"
+
+[[command]]
+id     = "trigger.nedge.edge"
+doc    = "Number of the edge after the pause that fires the trigger."
+args   = [
+  { name = "value", type = "int", min = 1, max = 65535 },
+]
+set    = ":TRIGger:NEDGe:EDGE {value}"
+get    = ":TRIGger:NEDGe:EDGE?"
+
+[[command]]
+id     = "trigger.nedge.level"
+doc    = "Level of the Nth edge trigger, in volts. Within 4.5 divisions of the middle of the screen, or -20 to 20 V for a digital channel."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:NEDGe:LEVel {value}"
+get    = ":TRIGger:NEDGe:LEVel?"
+
+[[command]]
+id     = "trigger.rs232.source"
+doc    = "Source of the UART trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:RS232:SOURce {value}"
+get    = ":TRIGger:RS232:SOURce?"
+
+[[command]]
+id     = "trigger.rs232.level"
+doc    = "Threshold, in volts. Within 4.5 divisions of the middle of the screen, or -20 to 20 V for a digital channel."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:RS232:LEVel {value}"
+get    = ":TRIGger:RS232:LEVel?"
+
+[[command]]
+id     = "trigger.rs232.polarity"
+doc    = "Positive: high is 1, as on a microcontroller's pins. Negative: low is 1, as on an RS-232 line."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":TRIGger:RS232:POLarity {value}"
+get    = ":TRIGger:RS232:POLarity?"
+
+[[command]]
+id     = "trigger.rs232.when"
+doc    = "What to trigger on: start of a frame, a frame error, a parity error, or trigger.rs232.data."
+args   = [
+  { name = "value", type = "enum", values = ["STARt", "ERRor", "CERRor", "DATA"] },
+]
+set    = ":TRIGger:RS232:WHEN {value}"
+get    = ":TRIGger:RS232:WHEN?"
+
+[[command]]
+id     = "trigger.rs232.data"
+doc    = "Byte to trigger on."
+args   = [
+  { name = "value", type = "int", min = 0, max = 255 },
+]
+set    = ":TRIGger:RS232:DATA {value}"
+get    = ":TRIGger:RS232:DATA?"
+
+[[command]]
+id     = "trigger.rs232.baud"
+doc    = "Baud rate of the UART trigger."
+args   = [
+  { name = "value", type = "int", min = 1, max = 20000000 },
+]
+set    = ":TRIGger:RS232:BAUD {value}"
+get    = ":TRIGger:RS232:BAUD?"
+
+[[command]]
+id     = "trigger.rs232.data_bits"
+doc    = "Data bits of the UART trigger."
+args   = [
+  { name = "value", type = "enum", values = ["5", "6", "7", "8"] },
+]
+set    = ":TRIGger:RS232:WIDTh {value}"
+get    = ":TRIGger:RS232:WIDTh?"
+
+[[command]]
+id     = "trigger.rs232.stop_bits"
+doc    = "Stop bits of the UART trigger."
+args   = [
+  { name = "value", type = "enum", values = ["1", "1.5", "2"] },
+]
+set    = ":TRIGger:RS232:STOP {value}"
+get    = ":TRIGger:RS232:STOP?"
+
+[[command]]
+id     = "trigger.rs232.parity"
+doc    = "Parity of the UART trigger."
+args   = [
+  { name = "value", type = "enum", values = ["EVEN", "ODD", "NONE"] },
+]
+set    = ":TRIGger:RS232:PARity {value}"
+get    = ":TRIGger:RS232:PARity?"
+
+[[command]]
+id     = "trigger.i2c.scl"
+doc    = "Clock line of the I2C trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:IIC:SCL {value}"
+get    = ":TRIGger:IIC:SCL?"
+
+[[command]]
+id     = "trigger.i2c.scl_level"
+doc    = "Threshold of the clock line, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:IIC:CLEVel {value}"
+get    = ":TRIGger:IIC:CLEVel?"
+
+[[command]]
+id     = "trigger.i2c.sda"
+doc    = "Data line of the I2C trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:IIC:SDA {value}"
+get    = ":TRIGger:IIC:SDA?"
+
+[[command]]
+id     = "trigger.i2c.sda_level"
+doc    = "Threshold of the data line, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:IIC:DLEVel {value}"
+get    = ":TRIGger:IIC:DLEVel?"
+
+[[command]]
+id     = "trigger.i2c.when"
+doc    = "What to trigger on: start, repeated start, stop, missing acknowledge, address, data, or address and data (adata)."
+args   = [
+  { name = "value", type = "enum", values = ["STARt", "RESTart", "STOP", "NACKnowledge", "ADDRess", "DATA", "ADATa"] },
+]
+set    = ":TRIGger:IIC:WHEN {value}"
+get    = ":TRIGger:IIC:WHEN?"
+
+[[command]]
+id     = "trigger.i2c.address_bits"
+doc    = "Width of the address. 8 includes the read/write bit."
+args   = [
+  { name = "value", type = "enum", values = ["7", "8", "10"] },
+]
+set    = ":TRIGger:IIC:AWIDth {value}"
+get    = ":TRIGger:IIC:AWIDth?"
+
+[[command]]
+id     = "trigger.i2c.address"
+doc    = "Address to trigger on, as a decimal number."
+args   = [
+  { name = "value", type = "int", min = 0, max = 1023 },
+]
+set    = ":TRIGger:IIC:ADDRess {value}"
+get    = ":TRIGger:IIC:ADDRess?"
+
+[[command]]
+id     = "trigger.i2c.direction"
+doc    = "Read, write or both. Not for 8-bit addresses."
+args   = [
+  { name = "value", type = "enum", values = ["READ", "WRITe", "RWRite"] },
+]
+set    = ":TRIGger:IIC:DIRection {value}"
+get    = ":TRIGger:IIC:DIRection?"
+
+[[command]]
+id     = "trigger.i2c.data_bytes"
+doc    = "Number of data bytes."
+args   = [
+  { name = "value", type = "int", min = 1, max = 5 },
+]
+set    = ":TRIGger:IIC:DBYTes {value}"
+get    = ":TRIGger:IIC:DBYTes?"
+
+[[command]]
+id     = "trigger.i2c.data"
+doc    = "Data to trigger on, as one decimal number."
+args   = [
+  { name = "value", type = "int", min = 0, max = 1099511627775 },
+]
+set    = ":TRIGger:IIC:DATA {value}"
+get    = ":TRIGger:IIC:DATA?"
+
+[[command]]
+id     = "trigger.i2c.bit_index"
+doc    = "Which bit of the data the .bit command writes."
+args   = [
+  { name = "value", type = "int", min = 0, max = 39 },
+]
+set    = ":TRIGger:IIC:CURRbit {value}"
+get    = ":TRIGger:IIC:CURRbit?"
+
+[[command]]
+id     = "trigger.i2c.bit"
+doc    = "Value of the bit chosen with .bit_index: 0, 1, or 255 for any."
+args   = [
+  { name = "value", type = "enum", values = ["0", "1", "255"] },
+]
+set    = ":TRIGger:IIC:CODE {value}"
+get    = ":TRIGger:IIC:CODE?"
+
+[[command]]
+id     = "trigger.spi.clock"
+doc    = "Clock line of the SPI trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:SPI:CLK {value}"
+get    = ":TRIGger:SPI:CLK?"
+
+[[command]]
+id     = "trigger.spi.clock_level"
+doc    = "Threshold of the clock line, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:SPI:CLEVel {value}"
+get    = ":TRIGger:SPI:CLEVel?"
+
+[[command]]
+id     = "trigger.spi.slope"
+doc    = "Clock edge the data is taken on."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":TRIGger:SPI:SLOPe {value}"
+get    = ":TRIGger:SPI:SLOPe?"
+
+[[command]]
+id     = "trigger.spi.data_line"
+doc    = "Data line of the SPI trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:SPI:MISO {value}"
+get    = ":TRIGger:SPI:MISO?"
+
+[[command]]
+id     = "trigger.spi.data_level"
+doc    = "Threshold of the data line, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:SPI:DLEVel {value}"
+get    = ":TRIGger:SPI:DLEVel?"
+
+[[command]]
+id     = "trigger.spi.when"
+doc    = "What starts a frame: the chip select, or a pause of the clock."
+args   = [
+  { name = "value", type = "enum", values = ["CS", "TIMeout"] },
+]
+set    = ":TRIGger:SPI:WHEN {value}"
+get    = ":TRIGger:SPI:WHEN?"
+
+[[command]]
+id     = "trigger.spi.cs"
+doc    = "Chip select line."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:SPI:CS {value}"
+get    = ":TRIGger:SPI:CS?"
+
+[[command]]
+id     = "trigger.spi.cs_level"
+doc    = "Threshold of the chip select line, in volts."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:SPI:SLEVel {value}"
+get    = ":TRIGger:SPI:SLEVel?"
+
+[[command]]
+id     = "trigger.spi.cs_active"
+doc    = "Level at which the chip select is active."
+args   = [
+  { name = "value", type = "enum", values = ["HIGH", "LOW"] },
+]
+set    = ":TRIGger:SPI:MODE {value}"
+get    = ":TRIGger:SPI:MODE?"
+
+[[command]]
+id     = "trigger.spi.timeout"
+doc    = "Pause of the clock that separates frames."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 16e-9, max = 1 },
+]
+set    = ":TRIGger:SPI:TIMeout {value}"
+get    = ":TRIGger:SPI:TIMeout?"
+
+[[command]]
+id     = "trigger.spi.data_bits"
+doc    = "Number of data bits."
+args   = [
+  { name = "value", type = "int", min = 4, max = 32 },
+]
+set    = ":TRIGger:SPI:WIDTh {value}"
+get    = ":TRIGger:SPI:WIDTh?"
+
+[[command]]
+id     = "trigger.spi.data"
+doc    = "Data to trigger on, as a decimal number."
+args   = [
+  { name = "value", type = "int", min = 0, max = 4294967295 },
+]
+set    = ":TRIGger:SPI:DATA {value}"
+get    = ":TRIGger:SPI:DATA?"
+
+[[command]]
+id     = "trigger.spi.bit_index"
+doc    = "Which bit of the data the .bit command writes."
+args   = [
+  { name = "value", type = "int", min = 0, max = 39 },
+]
+set    = ":TRIGger:SPI:CURRbit {value}"
+get    = ":TRIGger:SPI:CURRbit?"
+
+[[command]]
+id     = "trigger.spi.bit"
+doc    = "Value of the bit chosen with .bit_index: 0, 1, or 255 for any."
+args   = [
+  { name = "value", type = "enum", values = ["0", "1", "255"] },
+]
+set    = ":TRIGger:SPI:CODE {value}"
+get    = ":TRIGger:SPI:CODE?"
+
+[[command]]
+id     = "trigger.can.source"
+doc    = "Source of the CAN trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:CAN:SOURce {value}"
+get    = ":TRIGger:CAN:SOURce?"
+
+[[command]]
+id     = "trigger.can.level"
+doc    = "Threshold, in volts. Within 4.5 divisions of the middle of the screen, or -20 to 20 V for a digital channel."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:CAN:LEVel {value}"
+get    = ":TRIGger:CAN:LEVel?"
+
+[[command]]
+id     = "trigger.can.signal"
+doc    = "What the source is connected to: CAN_H, CAN_L, the logic side of a transceiver, or a differential probe."
+args   = [
+  { name = "value", type = "enum", values = ["H", "L", "RXTX", "DIFFerential"] },
+]
+set    = ":TRIGger:CAN:STYPe {value}"
+get    = ":TRIGger:CAN:STYPe?"
+
+[[command]]
+id     = "trigger.can.baud"
+doc    = "Bit rate of the CAN trigger."
+args   = [
+  { name = "value", type = "int", min = 10000, max = 5000000 },
+]
+set    = ":TRIGger:CAN:BAUD {value}"
+get    = ":TRIGger:CAN:BAUD?"
+
+[[command]]
+id     = "trigger.can.sample_point"
+doc    = "Sample point, in percent of a bit."
+args   = [
+  { name = "value", type = "int", min = 10, max = 90 },
+]
+set    = ":TRIGger:CAN:SPOint {value}"
+get    = ":TRIGger:CAN:SPOint?"
+
+[[command]]
+id     = "trigger.can.when"
+doc    = "What to trigger on: start or end of a frame, remote frame with an ID, overload frame, data frame with an ID, its data, ID and data, or an error: frame, acknowledge (eranswer), checksum, format, any (errandom), bit."
+args   = [
+  { name = "value", type = "enum", values = ["SOF", "EOF", "IDRemote", "OVERload", "IDFRame", "DATaframe", "IDData", "ERFRame", "ERANswer", "ERCHeck", "ERFormat", "ERRandom", "ERBit"] },
+]
+set    = ":TRIGger:CAN:WHEN {value}"
+get    = ":TRIGger:CAN:WHEN?"
+
+[[command]]
+id     = "trigger.can.extended_id"
+doc    = "The ID has 29 bits instead of 11."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":TRIGger:CAN:EXTended {value}"
+get    = ":TRIGger:CAN:EXTended?"
+
+[[command]]
+id     = "trigger.can.define"
+doc    = "Whether data and bits below are those of the data or of the ID."
+args   = [
+  { name = "value", type = "enum", values = ["DATA", "ID"] },
+]
+set    = ":TRIGger:CAN:DEFine {value}"
+get    = ":TRIGger:CAN:DEFine?"
+
+[[command]]
+id     = "trigger.can.data_bytes"
+doc    = "Number of data bytes."
+args   = [
+  { name = "value", type = "int", min = 1, max = 8 },
+]
+set    = ":TRIGger:CAN:DWIDth {value}"
+get    = ":TRIGger:CAN:DWIDth?"
+
+[[command]]
+id     = "trigger.can.data"
+doc    = "Data to trigger on, as one decimal number."
+args   = [
+  { name = "value", type = "int", min = 0, max = 1099511627775 },
+]
+set    = ":TRIGger:CAN:DATA {value}"
+get    = ":TRIGger:CAN:DATA?"
+
+[[command]]
+id     = "trigger.can.bit_index"
+doc    = "Which bit of the data the .bit command writes."
+args   = [
+  { name = "value", type = "int", min = 0, max = 39 },
+]
+set    = ":TRIGger:CAN:CURRbit {value}"
+get    = ":TRIGger:CAN:CURRbit?"
+
+[[command]]
+id     = "trigger.can.bit"
+doc    = "Value of the bit chosen with .bit_index: 0, 1, or 255 for any."
+args   = [
+  { name = "value", type = "enum", values = ["0", "1", "255"] },
+]
+set    = ":TRIGger:CAN:CODE {value}"
+get    = ":TRIGger:CAN:CODE?"
+
+[[command]]
+id     = "trigger.lin.source"
+doc    = "Source of the LIN trigger."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":TRIGger:LIN:SOURce {value}"
+get    = ":TRIGger:LIN:SOURce?"
+
+[[command]]
+id     = "trigger.lin.level"
+doc    = "Threshold, in volts. Within 4.5 divisions of the middle of the screen, or -20 to 20 V for a digital channel."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":TRIGger:LIN:LEVel {value}"
+get    = ":TRIGger:LIN:LEVel?"
+
+[[command]]
+id     = "trigger.lin.standard"
+doc    = "Version of the LIN standard."
+args   = [
+  { name = "value", type = "enum", values = ["1X", "2X", "BOTH"] },
+]
+set    = ":TRIGger:LIN:STANdard {value}"
+get    = ":TRIGger:LIN:STANdard?"
+
+[[command]]
+id     = "trigger.lin.baud"
+doc    = "Baud rate of the LIN trigger."
+args   = [
+  { name = "value", type = "int", min = 1000, max = 20000000 },
+]
+set    = ":TRIGger:LIN:BAUD {value}"
+get    = ":TRIGger:LIN:BAUD?"
+
+[[command]]
+id     = "trigger.lin.sample_point"
+doc    = "Sample point, in percent of a bit."
+args   = [
+  { name = "value", type = "int", min = 10, max = 90 },
+]
+set    = ":TRIGger:LIN:SAMPlepoint {value}"
+get    = ":TRIGger:LIN:SAMPlepoint?"
+
+[[command]]
+id     = "trigger.lin.when"
+doc    = "What to trigger on."
+args   = [
+  { name = "value", type = "enum", values = ["SYNCbreak", "ID", "DATA", "IDData", "SLEep", "WAKeup", "ERRor"] },
+]
+set    = ":TRIGger:LIN:WHEN {value}"
+get    = ":TRIGger:LIN:WHEN?"
+
+[[command]]
+id     = "trigger.lin.error"
+doc    = "Error to trigger on: sync, parity of the ID, or checksum."
+args   = [
+  { name = "value", type = "enum", values = ["SYNC", "ID", "CHECk"] },
+]
+set    = ":TRIGger:LIN:ERRor {value}"
+get    = ":TRIGger:LIN:ERRor?"
+
+[[command]]
+id     = "trigger.lin.id"
+doc    = "ID to trigger on."
+args   = [
+  { name = "value", type = "int", min = 0, max = 63 },
+]
+set    = ":TRIGger:LIN:ID {value}"
+get    = ":TRIGger:LIN:ID?"
+
+[[command]]
+id     = "trigger.lin.bit_index"
+doc    = "Which bit of the data the .bit command writes."
+args   = [
+  { name = "value", type = "int", min = 0, max = 39 },
+]
+set    = ":TRIGger:LIN:CURRbit {value}"
+get    = ":TRIGger:LIN:CURRbit?"
+
+[[command]]
+id     = "trigger.lin.bit"
+doc    = "Value of the bit chosen with .bit_index: 0, 1, or 255 for any."
+args   = [
+  { name = "value", type = "enum", values = ["0", "1", "255"] },
+]
+set    = ":TRIGger:LIN:CODE {value}"
+get    = ":TRIGger:LIN:CODE?"
+
+[[command]]
+id     = "trigger.lin.data"
+doc    = "Data to trigger on, as one decimal number. Reads back as text, X for any."
+args   = [
+  { name = "value", type = "int", min = 0, max = 9007199254740991 },
+]
+set    = ":TRIGger:LIN:DATA {value}"
+get    = ":TRIGger:LIN:DATA?"
+returns = { type = "string" }
+
+# ---- Measurements ----------------------------------------------------------
+
+[[command]]
+id     = "measure.read"
+doc    = "Measure any of the 34 single-source items, also on a math or digital channel. The measure tool has the same ones for analog channels, with their units."
+args   = [
+  { name = "item", type = "enum", values = ["VMAX", "VMIN", "VPP", "VTOP", "VBASe", "VAMP", "VAVG", "VRMS", "OVERshoot", "PREShoot", "MARea", "MPARea", "PERiod", "FREQuency", "RTIMe", "FTIMe", "PWIDth", "NWIDth", "PDUTy", "NDUTy", "TVMAX", "TVMIN", "PSLewrate", "NSLewrate", "VUPPer", "VMID", "VLOWer", "VARiance", "PVRMs", "PPULses", "NPULses", "PEDGes", "NEDGes", "ACRMs"], doc = "What to measure; the units are V, s, Hz, V/s, V*s or a plain ratio." },
+  { name = "source", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"], doc = "Digital channels only for period, frequency, widths and duty cycles." },
+]
+get    = ":MEASure:ITEM? {item},{source}"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "measure.show"
+doc    = "Put a measurement on the screen."
+args   = [
+  { name = "item", type = "enum", values = ["VMAX", "VMIN", "VPP", "VTOP", "VBASe", "VAMP", "VAVG", "VRMS", "OVERshoot", "PREShoot", "MARea", "MPARea", "PERiod", "FREQuency", "RTIMe", "FTIMe", "PWIDth", "NWIDth", "PDUTy", "NDUTy", "TVMAX", "TVMIN", "PSLewrate", "NSLewrate", "VUPPer", "VMID", "VLOWer", "VARiance", "PVRMs", "PPULses", "NPULses", "PEDGes", "NEDGes", "ACRMs"], doc = "What to measure; the units are V, s, Hz, V/s, V*s or a plain ratio." },
+  { name = "source", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"], doc = "Digital channels only for period, frequency, widths and duty cycles." },
+]
+action = ":MEASure:ITEM {item},{source}"
+
+[[command]]
+id     = "measure.delay"
+doc    = "Time from an edge of source A to an edge of source B. The first letter is A's edge and the second B's: r rising, f falling."
+args   = [
+  { name = "edges", type = "enum", values = ["RRDelay", "RFDelay", "FRDelay", "FFDelay"] },
+  { name = "source_a", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+  { name = "source_b", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+get    = ":MEASure:ITEM? {edges},{source_a},{source_b}"
+returns = { type = "quantity", unit = "s" }
+
+[[command]]
+id     = "measure.phase"
+doc    = "Phase of an edge of source B against one of source A, in degrees. The first letter is A's edge and the second B's."
+args   = [
+  { name = "edges", type = "enum", values = ["RRPHase", "RFPHase", "FRPHase", "FFPHase"] },
+  { name = "source_a", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+  { name = "source_b", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+get    = ":MEASure:ITEM? {edges},{source_a},{source_b}"
+returns = { type = "quantity", unit = "deg" }
+
+[[command]]
+id     = "measure.show_pair"
+doc    = "Put a delay or phase between two sources on the screen."
+args   = [
+  { name = "item", type = "enum", values = ["RRDelay", "RFDelay", "FRDelay", "FFDelay", "RRPHase", "RFPHase", "FRPHase", "FFPHase"] },
+  { name = "source_a", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+  { name = "source_b", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+action = ":MEASure:ITEM {item},{source_a},{source_b}"
+
+[[command]]
+id     = "measure.clear_all"
+doc    = "Remove all measurements from the screen."
+action = ":MEASure:CLEar"
+
+[[command]]
+id     = "measure.source"
+doc    = "Source of the measurements chosen on the front panel."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":MEASure:SOURce {value}"
+get    = ":MEASure:SOURce?"
+
+[[command]]
+id     = "measure.source_a"
+doc    = "First source of delays and phases chosen on the front panel."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":MEASure:SETup:PSA {value}"
+get    = ":MEASure:SETup:PSA?"
+
+[[command]]
+id     = "measure.source_b"
+doc    = "Second source of delays and phases chosen on the front panel."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":MEASure:SETup:PSB {value}"
+get    = ":MEASure:SETup:PSB?"
+
+[[command]]
+id     = "measure.all_of"
+doc    = "Show every measurement of one channel at once, or off."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "OFF"] },
+]
+set    = ":MEASure:AMSource {value}"
+get    = ":MEASure:AMSource?"
+
+[[command]]
+id     = "measure.statistics_display"
+doc    = "Show statistics of the measurements on the screen, of the last ten at most."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":MEASure:STATistic:DISPlay {value}"
+get    = ":MEASure:STATistic:DISPlay?"
+
+[[command]]
+id     = "measure.statistics_count"
+doc    = "How many values the statistics cover."
+args   = [
+  { name = "value", type = "int", min = 2, max = 100000 },
+]
+set    = ":MEASure:STATistic:COUNt {value}"
+get    = ":MEASure:STATistic:COUNt?"
+
+[[command]]
+id     = "measure.statistics_reset"
+doc    = "Start the statistics again."
+action = ":MEASure:STATistic:RESet"
+
+[[command]]
+id     = "measure.statistics_start"
+doc    = "Collect statistics of a measurement; read them with measure.statistics."
+args   = [
+  { name = "item", type = "enum", values = ["VMAX", "VMIN", "VPP", "VTOP", "VBASe", "VAMP", "VAVG", "VRMS", "OVERshoot", "PREShoot", "MARea", "MPARea", "PERiod", "FREQuency", "RTIMe", "FTIMe", "PWIDth", "NWIDth", "PDUTy", "NDUTy", "TVMAX", "TVMIN", "PSLewrate", "NSLewrate", "VUPPer", "VMID", "VLOWer", "VARiance", "PVRMs", "PPULses", "NPULses", "PEDGes", "NEDGes", "ACRMs"], doc = "What to measure; the units are V, s, Hz, V/s, V*s or a plain ratio." },
+  { name = "source", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"], doc = "Digital channels only for period, frequency, widths and duty cycles." },
+]
+action = ":MEASure:STATistic:ITEM {item},{source}"
+
+[[command]]
+id     = "measure.statistics"
+doc    = "One statistic of a measurement that measure.statistics_start has begun."
+args   = [
+  { name = "statistic", type = "enum", values = ["MAXimum", "MINimum", "CURRent", "AVERages", "DEViation", "CNT"], doc = "cnt is the number of values." },
+  { name = "item", type = "enum", values = ["VMAX", "VMIN", "VPP", "VTOP", "VBASe", "VAMP", "VAVG", "VRMS", "OVERshoot", "PREShoot", "MARea", "MPARea", "PERiod", "FREQuency", "RTIMe", "FTIMe", "PWIDth", "NWIDth", "PDUTy", "NDUTy", "TVMAX", "TVMIN", "PSLewrate", "NSLewrate", "VUPPer", "VMID", "VLOWer", "VARiance", "PVRMs", "PPULses", "NPULses", "PEDGes", "NEDGes", "ACRMs"], doc = "What to measure; the units are V, s, Hz, V/s, V*s or a plain ratio." },
+  { name = "source", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"], doc = "Digital channels only for period, frequency, widths and duty cycles." },
+]
+get    = ":MEASure:STATistic:ITEM? {statistic},{item},{source}"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "measure.threshold_source"
+doc    = "Channel whose measuring thresholds the next commands set."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4"] },
+]
+set    = ":MEASure:THReshold:SOURce {value}"
+get    = ":MEASure:THReshold:SOURce?"
+
+[[command]]
+id     = "measure.threshold_type"
+doc    = "Thresholds in percent of the amplitude or in volts."
+args   = [
+  { name = "value", type = "enum", values = ["PERCent", "ABSolute"] },
+]
+set    = ":MEASure:THReshold:TYPE {value}"
+get    = ":MEASure:THReshold:TYPE?"
+
+[[command]]
+id     = "measure.threshold_high"
+doc    = "Upper threshold, for rise and fall times, in percent or volts."
+args   = [
+  { name = "value", type = "quantity" },
+]
+set    = ":MEASure:SETup:MAX {value}"
+get    = ":MEASure:SETup:MAX?"
+
+[[command]]
+id     = "measure.threshold_middle"
+doc    = "Middle threshold, for periods, widths, delays and phases, in percent or volts."
+args   = [
+  { name = "value", type = "quantity" },
+]
+set    = ":MEASure:SETup:MID {value}"
+get    = ":MEASure:SETup:MID?"
+
+[[command]]
+id     = "measure.threshold_low"
+doc    = "Lower threshold, for rise and fall times, in percent or volts."
+args   = [
+  { name = "value", type = "quantity" },
+]
+set    = ":MEASure:SETup:MIN {value}"
+get    = ":MEASure:SETup:MIN?"
+
+[[command]]
+id     = "measure.threshold_default"
+doc    = "Thresholds back to their defaults."
+action = ":MEASure:THReshold:DEFault"
+
+[[command]]
+id     = "measure.area"
+doc    = "Measure in the whole waveform or in the enlarged part, which needs timebase.zoom_enabled."
+args   = [
+  { name = "value", type = "enum", values = ["MAIN", "ZOOM"] },
+]
+set    = ":MEASure:AREA {value}"
+get    = ":MEASure:AREA?"
+
+[[command]]
+id     = "measure.indicator"
+doc    = "Show on the trace what is measured."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":MEASure:INDicator {value}"
+get    = ":MEASure:INDicator?"
+
+[[command]]
+id     = "measure.amplitude_method"
+doc    = "How top and base are found: by the instrument, or as the next two say."
+args   = [
+  { name = "value", type = "enum", values = ["AUTO", "MANual"] },
+]
+set    = ":MEASure:AMP:TYPE {value}"
+get    = ":MEASure:AMP:TYPE?"
+
+[[command]]
+id     = "measure.amplitude_top"
+doc    = "Top from the most frequent value or from the maximum."
+args   = [
+  { name = "value", type = "enum", values = ["HISTogram", "MAXMin"] },
+]
+set    = ":MEASure:AMP:MANual:TOP {value}"
+get    = ":MEASure:AMP:MANual:TOP?"
+
+[[command]]
+id     = "measure.amplitude_base"
+doc    = "Base from the most frequent value or from the minimum."
+args   = [
+  { name = "value", type = "enum", values = ["HISTogram", "MAXMin"] },
+]
+set    = ":MEASure:AMP:MANual:BASE {value}"
+get    = ":MEASure:AMP:MANual:BASE?"
+
+[[command]]
+id     = "measure.category"
+doc    = "Page of the measurement menu: 0 horizontal, 1 vertical, 2 other."
+args   = [
+  { name = "value", type = "int", min = 0, max = 2 },
+]
+set    = ":MEASure:CATegory {value}"
+get    = ":MEASure:CATegory?"
+
+# ---- Counter, voltmeter, histogram -----------------------------------------
+
+[[command]]
+id     = "counter.enabled"
+doc    = "Frequency counter on or off."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":COUNter:ENABle {value}"
+get    = ":COUNter:ENABle?"
+
+[[command]]
+id     = "counter.value"
+dashboard = "Counter"
+doc    = "Reading of the counter: Hz, s or a count, after counter.mode."
+get    = ":COUNter:CURRent?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "counter.source"
+doc    = "Source of the counter."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":COUNter:SOURce {value}"
+get    = ":COUNter:SOURce?"
+
+[[command]]
+id     = "counter.mode"
+doc    = "Measure a frequency or a period, or count edges."
+args   = [
+  { name = "value", type = "enum", values = ["FREQuency", "PERiod", "TOTalize"] },
+]
+set    = ":COUNter:MODE {value}"
+get    = ":COUNter:MODE?"
+
+[[command]]
+id     = "counter.digits"
+doc    = "Resolution of frequency and period, in digits."
+args   = [
+  { name = "value", type = "int", min = 3, max = 6 },
+]
+set    = ":COUNter:NDIGits {value}"
+get    = ":COUNter:NDIGits?"
+
+[[command]]
+id     = "counter.statistics"
+doc    = "Statistics of the counter, for frequency and period."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":COUNter:TOTalize:ENABle {value}"
+get    = ":COUNter:TOTalize:ENABle?"
+
+[[command]]
+id     = "counter.clear"
+doc    = "Set the count to zero."
+action = ":COUNter:TOTalize:CLEar"
+
+[[command]]
+id     = "dvm.enabled"
+doc    = "Digital voltmeter on or off."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":DVM:ENABle {value}"
+get    = ":DVM:ENABle?"
+
+[[command]]
+id     = "dvm.value"
+dashboard = "Voltmeter"
+doc    = "Reading of the voltmeter."
+get    = ":DVM:CURRent?"
+returns = { type = "quantity", unit = "V" }
+
+[[command]]
+id     = "dvm.source"
+doc    = "Channel of the voltmeter."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":DVM:SOURce {value}"
+get    = ":DVM:SOURce?"
+
+[[command]]
+id     = "dvm.mode"
+doc    = "RMS without the DC part, average, or RMS with the DC part."
+args   = [
+  { name = "value", type = "enum", values = ["ACRMs", "DC", "DCRMs"] },
+]
+set    = ":DVM:MODE {value}"
+get    = ":DVM:MODE?"
+
+[[command]]
+id     = "histogram.enabled"
+doc    = "Histogram on or off."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":HISTogram:ENABle {value}"
+get    = ":HISTogram:ENABle?"
+
+[[command]]
+id     = "histogram.type"
+doc    = "Histogram over time or over voltage."
+args   = [
+  { name = "value", type = "enum", values = ["HORizontal", "VERTical"] },
+]
+set    = ":HISTogram:TYPE {value}"
+get    = ":HISTogram:TYPE?"
+
+[[command]]
+id     = "histogram.source"
+doc    = "Channel of the histogram."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":HISTogram:SOURce {value}"
+get    = ":HISTogram:SOURce?"
+
+[[command]]
+id     = "histogram.height"
+doc    = "Height of the histogram, in divisions."
+args   = [
+  { name = "value", type = "int", min = 1, max = 4 },
+]
+set    = ":HISTogram:HEIGht {value}"
+get    = ":HISTogram:HEIGht?"
+
+[[command]]
+id     = "histogram.left"
+doc    = "Left edge of the area that is counted."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":HISTogram:RANGe:LEFT {value}"
+get    = ":HISTogram:RANGe:LEFT?"
+
+[[command]]
+id     = "histogram.right"
+doc    = "Right edge of the area."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":HISTogram:RANGe:RIGHt {value}"
+get    = ":HISTogram:RANGe:RIGHt?"
+
+[[command]]
+id     = "histogram.top"
+doc    = "Upper edge of the area."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":HISTogram:RANGe:TOP {value}"
+get    = ":HISTogram:RANGe:TOP?"
+
+[[command]]
+id     = "histogram.bottom"
+doc    = "Lower edge of the area."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":HISTogram:RANGe:BOTTom {value}"
+get    = ":HISTogram:RANGe:BOTTom?"
+
+[[command]]
+id     = "histogram.result"
+doc    = "Statistics of the histogram, as text."
+get    = ":HISTogram:STATistics:RESult?"
+returns = { type = "string" }
+
+# ---- Cursors ---------------------------------------------------------------
+
+[[command]]
+id     = "cursor.mode"
+doc    = "Cursors off, set by hand, following a trace, or in the XY display."
+args   = [
+  { name = "value", type = "enum", values = ["OFF", "MANual", "TRACk", "XY"] },
+]
+set    = ":CURSor:MODE {value}"
+get    = ":CURSor:MODE?"
+
+[[command]]
+id     = "cursor.indicator"
+doc    = "Show with cursors what a measurement looks at."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":CURSor:MEASure:INDicator {value}"
+get    = ":CURSor:MEASure:INDicator?"
+
+[[command]]
+id     = "cursor.manual.type"
+doc    = "Vertical cursors for times or horizontal ones for voltages."
+args   = [
+  { name = "value", type = "enum", values = ["TIME", "AMPLitude"] },
+]
+set    = ":CURSor:MANual:TYPE {value}"
+get    = ":CURSor:MANual:TYPE?"
+
+[[command]]
+id     = "cursor.manual.source"
+doc    = "Trace whose units the cursors use."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "NONE"] },
+]
+set    = ":CURSor:MANual:SOURce {value}"
+get    = ":CURSor:MANual:SOURce?"
+
+[[command]]
+id     = "cursor.manual.ax"
+doc    = "Time of cursor A."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":CURSor:MANual:CAX {value}"
+get    = ":CURSor:MANual:CAX?"
+
+[[command]]
+id     = "cursor.manual.ay"
+doc    = "Voltage of cursor A."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":CURSor:MANual:CAY {value}"
+get    = ":CURSor:MANual:CAY?"
+
+[[command]]
+id     = "cursor.manual.ax_value"
+doc    = "X value at cursor A, as shown on the screen."
+get    = ":CURSor:MANual:AXValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.manual.ay_value"
+doc    = "Y value at cursor A, as shown on the screen."
+get    = ":CURSor:MANual:AYValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.manual.bx"
+doc    = "Time of cursor B."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":CURSor:MANual:CBX {value}"
+get    = ":CURSor:MANual:CBX?"
+
+[[command]]
+id     = "cursor.manual.by"
+doc    = "Voltage of cursor B."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":CURSor:MANual:CBY {value}"
+get    = ":CURSor:MANual:CBY?"
+
+[[command]]
+id     = "cursor.manual.bx_value"
+doc    = "X value at cursor B, as shown on the screen."
+get    = ":CURSor:MANual:BXValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.manual.by_value"
+doc    = "Y value at cursor B, as shown on the screen."
+get    = ":CURSor:MANual:BYValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.manual.dx"
+doc    = "Time from cursor A to cursor B."
+get    = ":CURSor:MANual:XDELta?"
+returns = { type = "quantity", unit = "s" }
+
+[[command]]
+id     = "cursor.manual.frequency"
+doc    = "One over the time between the cursors."
+get    = ":CURSor:MANual:IXDelta?"
+returns = { type = "quantity", unit = "Hz" }
+
+[[command]]
+id     = "cursor.track.ax"
+doc    = "Time of cursor A."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":CURSor:TRACk:CAX {value}"
+get    = ":CURSor:TRACk:CAX?"
+
+[[command]]
+id     = "cursor.track.ay"
+doc    = "Voltage of cursor A."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":CURSor:TRACk:CAY {value}"
+get    = ":CURSor:TRACk:CAY?"
+
+[[command]]
+id     = "cursor.track.ax_value"
+doc    = "X value at cursor A, as shown on the screen."
+get    = ":CURSor:TRACk:AXValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.track.ay_value"
+doc    = "Y value at cursor A, as shown on the screen."
+get    = ":CURSor:TRACk:AYValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.track.bx"
+doc    = "Time of cursor B."
+args   = [
+  { name = "value", type = "quantity", unit = "s" },
+]
+set    = ":CURSor:TRACk:CBX {value}"
+get    = ":CURSor:TRACk:CBX?"
+
+[[command]]
+id     = "cursor.track.by"
+doc    = "Voltage of cursor B."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":CURSor:TRACk:CBY {value}"
+get    = ":CURSor:TRACk:CBY?"
+
+[[command]]
+id     = "cursor.track.bx_value"
+doc    = "X value at cursor B, as shown on the screen."
+get    = ":CURSor:TRACk:BXValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.track.by_value"
+doc    = "Y value at cursor B, as shown on the screen."
+get    = ":CURSor:TRACk:BYValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.track.dx"
+doc    = "Time from cursor A to cursor B."
+get    = ":CURSor:TRACk:XDELta?"
+returns = { type = "quantity", unit = "s" }
+
+[[command]]
+id     = "cursor.track.dy"
+doc    = "Difference in Y from cursor A to cursor B."
+get    = ":CURSor:TRACk:YDELta?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.track.frequency"
+doc    = "One over the time between the cursors."
+get    = ":CURSor:TRACk:IXDelta?"
+returns = { type = "quantity", unit = "Hz" }
+
+[[command]]
+id     = "cursor.track.source_a"
+doc    = "Trace that cursor A follows. Switches a channel on if none is."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "NONE"] },
+]
+set    = ":CURSor:TRACk:SOURce1 {value}"
+get    = ":CURSor:TRACk:SOURce1?"
+
+[[command]]
+id     = "cursor.track.source_b"
+doc    = "Trace that cursor B follows. Switches a channel on if none is."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "NONE"] },
+]
+set    = ":CURSor:TRACk:SOURce2 {value}"
+get    = ":CURSor:TRACk:SOURce2?"
+
+[[command]]
+id     = "cursor.track.axis"
+doc    = "Axis along which the cursors are moved. Firmware 00.01.03 does not take x."
+args   = [
+  { name = "value", type = "enum", values = ["X", "Y"] },
+]
+set    = ":CURSor:TRACk:MODE {value}"
+get    = ":CURSor:TRACk:MODE?"
+
+[[command]]
+id     = "cursor.xy.ax"
+doc    = "X position of cursor A in the XY display."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":CURSor:XY:AX {value}"
+get    = ":CURSor:XY:AX?"
+
+[[command]]
+id     = "cursor.xy.ax_value"
+doc    = "X value at cursor A in the XY display."
+get    = ":CURSor:XY:AXValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.xy.ay"
+doc    = "Y position of cursor A in the XY display."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":CURSor:XY:AY {value}"
+get    = ":CURSor:XY:AY?"
+
+[[command]]
+id     = "cursor.xy.ay_value"
+doc    = "Y value at cursor A in the XY display."
+get    = ":CURSor:XY:AYValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.xy.bx"
+doc    = "X position of cursor B in the XY display."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":CURSor:XY:BX {value}"
+get    = ":CURSor:XY:BX?"
+
+[[command]]
+id     = "cursor.xy.bx_value"
+doc    = "X value at cursor B in the XY display."
+get    = ":CURSor:XY:BXValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.xy.by"
+doc    = "Y position of cursor B in the XY display."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":CURSor:XY:BY {value}"
+get    = ":CURSor:XY:BY?"
+
+[[command]]
+id     = "cursor.xy.by_value"
+doc    = "Y value at cursor B in the XY display."
+get    = ":CURSor:XY:BYValue?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.xy.dx"
+doc    = "Difference in X from cursor A to cursor B in the XY display."
+get    = ":CURSor:XY:XDELta?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "cursor.xy.dy"
+doc    = "Difference in Y from cursor A to cursor B in the XY display."
+get    = ":CURSor:XY:YDELta?"
+returns = { type = "quantity" }
+
+# ---- Math and FFT ----------------------------------------------------------
+
+[[command]]
+id     = "math.display"
+doc    = "One of the four math traces on or off."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "bool" },
+]
+set    = ":MATH{math}:DISPlay {value}"
+get    = ":MATH{math}:DISPlay?"
+
+[[command]]
+id     = "math.operator"
+doc    = "What the math trace calculates. lpass, hpass, bpass and bstop are filters (math.filter), axb is A times x plus B."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["ADD", "SUBTract", "MULTiply", "DIVision", "AND", "OR", "XOR", "NOT", "FFT", "INTG", "DIFF", "SQRT", "LG", "LN", "EXP", "ABS", "LPASs", "HPASs", "BPASs", "BSTop", "AXB"] },
+]
+set    = ":MATH{math}:OPERator {value}"
+get    = ":MATH{math}:OPERator?"
+
+[[command]]
+id     = "math.source_a"
+doc    = "Source A, also the source of functions and filters. A math trace can use only those with a lower number."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "REF1", "REF2", "REF3", "REF4", "REF5", "REF6", "REF7", "REF8", "REF9", "REF10", "MATH1", "MATH2", "MATH3"] },
+]
+set    = ":MATH{math}:SOURce1 {value}"
+get    = ":MATH{math}:SOURce1?"
+
+[[command]]
+id     = "math.source_b"
+doc    = "Source B of add, subtract, multiply and divide."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "REF1", "REF2", "REF3", "REF4", "REF5", "REF6", "REF7", "REF8", "REF9", "REF10", "MATH1", "MATH2", "MATH3"] },
+]
+set    = ":MATH{math}:SOURce2 {value}"
+get    = ":MATH{math}:SOURce2?"
+
+[[command]]
+id     = "math.logic_a"
+doc    = "Source A of and, or, xor and not."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":MATH{math}:LSOurce1 {value}"
+get    = ":MATH{math}:LSOurce1?"
+
+[[command]]
+id     = "math.logic_b"
+doc    = "Source B of and, or and xor."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":MATH{math}:LSOurce2 {value}"
+get    = ":MATH{math}:LSOurce2?"
+
+[[command]]
+id     = "math.scale"
+doc    = "Vertical scale per division, in the unit of the result."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity" },
+]
+set    = ":MATH{math}:SCALe {value}"
+get    = ":MATH{math}:SCALe?"
+
+[[command]]
+id     = "math.offset"
+doc    = "Vertical offset, in the unit of the result. Not for logic and FFT."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity" },
+]
+set    = ":MATH{math}:OFFSet {value}"
+get    = ":MATH{math}:OFFSet?"
+
+[[command]]
+id     = "math.invert"
+doc    = "Turn the math trace upside down. Not for logic and FFT."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "bool" },
+]
+set    = ":MATH{math}:INVert {value}"
+get    = ":MATH{math}:INVert?"
+
+[[command]]
+id     = "math.autoscale"
+doc    = "Choose a fitting vertical scale for the math trace."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+]
+action = ":MATH{math}:RESet"
+
+[[command]]
+id     = "math.grid"
+doc    = "Grid of the math window."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["FULL", "HALF", "NONE"] },
+]
+set    = ":MATH{math}:GRID {value}"
+get    = ":MATH{math}:GRID?"
+
+[[command]]
+id     = "math.expand"
+doc    = "Point that stays in place when the scale changes: zero, or the middle of the screen."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["GND", "CENTer"] },
+]
+set    = ":MATH{math}:EXPand {value}"
+get    = ":MATH{math}:EXPand?"
+
+[[command]]
+id     = "math.area"
+doc    = "Calculate from the whole waveform or from the enlarged part. Not for FFT."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["MAIN", "ZOOM"] },
+]
+set    = ":MATH{math}:WAVetype {value}"
+get    = ":MATH{math}:WAVetype?"
+
+[[command]]
+id     = "math.sensitivity"
+doc    = "Hysteresis of the logic operations, in divisions."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", min = 0.1, max = 1 },
+]
+set    = ":MATH{math}:SENSitivity {value}"
+get    = ":MATH{math}:SENSitivity?"
+
+[[command]]
+id     = "math.smoothing"
+doc    = "Width of the smoothing window of diff."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "int", min = 1, max = 1000 },
+]
+set    = ":MATH{math}:DISTance {value}"
+get    = ":MATH{math}:DISTance?"
+
+[[command]]
+id     = "math.threshold_1"
+doc    = "Level above which channel 1 counts as high in logic operations."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":MATH{math}:THReshold1 {value}"
+get    = ":MATH{math}:THReshold1?"
+
+[[command]]
+id     = "math.threshold_2"
+doc    = "Level above which channel 2 counts as high in logic operations."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":MATH{math}:THReshold2 {value}"
+get    = ":MATH{math}:THReshold2?"
+
+[[command]]
+id     = "math.threshold_3"
+doc    = "Level above which channel 3 counts as high in logic operations."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":MATH{math}:THReshold3 {value}"
+get    = ":MATH{math}:THReshold3?"
+
+[[command]]
+id     = "math.threshold_4"
+doc    = "Level above which channel 4 counts as high in logic operations."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":MATH{math}:THReshold4 {value}"
+get    = ":MATH{math}:THReshold4?"
+
+[[command]]
+id     = "math.title"
+doc    = "Title of the math window."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+]
+get    = ":MATH{math}:WINDow:TITLe?"
+returns = { type = "string" }
+
+[[command]]
+id     = "math.label_shown"
+doc    = "Show the label of the math trace."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "bool" },
+]
+set    = ":MATH{math}:LABel:SHOW {value}"
+get    = ":MATH{math}:LABel:SHOW?"
+
+[[command]]
+id     = "math.fft.source"
+doc    = "Channel of the FFT."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":MATH{math}:FFT:SOURce {value}"
+get    = ":MATH{math}:FFT:SOURce?"
+
+[[command]]
+id     = "math.fft.window"
+doc    = "Window of the FFT: hanning for most signals, flattop for exact levels."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["RECTangle", "BLACkman", "HANNing", "HAMMing", "FLATtop", "TRIangle"] },
+]
+set    = ":MATH{math}:FFT:WINDow {value}"
+get    = ":MATH{math}:FFT:WINDow?"
+
+[[command]]
+id     = "math.fft.unit"
+doc    = "Levels in volts RMS or in decibels."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["VRMS", "DB"] },
+]
+set    = ":MATH{math}:FFT:UNIT {value}"
+get    = ":MATH{math}:FFT:UNIT?"
+
+[[command]]
+id     = "math.fft.scale"
+doc    = "Vertical scale of the FFT per division, in its unit."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity" },
+]
+set    = ":MATH{math}:FFT:SCALe {value}"
+get    = ":MATH{math}:FFT:SCALe?"
+
+[[command]]
+id     = "math.fft.offset"
+doc    = "Vertical offset of the FFT, in its unit."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity" },
+]
+set    = ":MATH{math}:FFT:OFFSet {value}"
+get    = ":MATH{math}:FFT:OFFSet?"
+
+[[command]]
+id     = "math.fft.span"
+doc    = "Frequency range shown."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "Hz", min = 10, max = 1e9 },
+]
+set    = ":MATH{math}:FFT:HSCale {value}"
+get    = ":MATH{math}:FFT:HSCale?"
+
+[[command]]
+id     = "math.fft.center"
+doc    = "Frequency in the middle."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "Hz", min = 5, max = 1e9 },
+]
+set    = ":MATH{math}:FFT:HCENter {value}"
+get    = ":MATH{math}:FFT:HCENter?"
+
+[[command]]
+id     = "math.fft.start"
+doc    = "Lowest frequency shown, at least 10 Hz below the highest."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "Hz", min = 0, max = 1e9 },
+]
+set    = ":MATH{math}:FFT:FREQuency:STARt {value}"
+get    = ":MATH{math}:FFT:FREQuency:STARt?"
+
+[[command]]
+id     = "math.fft.stop"
+doc    = "Highest frequency shown."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "Hz", min = 10, max = 1e9 },
+]
+set    = ":MATH{math}:FFT:FREQuency:END {value}"
+get    = ":MATH{math}:FFT:FREQuency:END?"
+
+[[command]]
+id     = "math.fft.peaks_enabled"
+doc    = "Look for peaks in the spectrum."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "bool" },
+]
+set    = ":MATH{math}:FFT:SEARch:ENABle {value}"
+get    = ":MATH{math}:FFT:SEARch:ENABle?"
+
+[[command]]
+id     = "math.fft.peaks_count"
+doc    = "Largest number of peaks."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "int", min = 1, max = 15 },
+]
+set    = ":MATH{math}:FFT:SEARch:NUM {value}"
+get    = ":MATH{math}:FFT:SEARch:NUM?"
+
+[[command]]
+id     = "math.fft.peaks_threshold"
+doc    = "Level a peak has to reach, in the unit of the FFT."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity" },
+]
+set    = ":MATH{math}:FFT:SEARch:THReshold {value}"
+get    = ":MATH{math}:FFT:SEARch:THReshold?"
+
+[[command]]
+id     = "math.fft.peaks_excursion"
+doc    = "How far a peak has to stand out, in the unit of the FFT."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity" },
+]
+set    = ":MATH{math}:FFT:SEARch:EXCursion {value}"
+get    = ":MATH{math}:FFT:SEARch:EXCursion?"
+
+[[command]]
+id     = "math.fft.peaks_order"
+doc    = "Sort the peaks by level or by frequency."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["AMPorder", "FREQorder"] },
+]
+set    = ":MATH{math}:FFT:SEARch:ORDer {value}"
+get    = ":MATH{math}:FFT:SEARch:ORDer?"
+
+[[command]]
+id     = "math.fft.peaks"
+doc    = "The peaks found, with number, frequency and level, as text."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+]
+get    = ":MATH{math}:FFT:SEARch:RES?"
+returns = { type = "string" }
+
+[[command]]
+id     = "math.filter.type"
+doc    = "Low pass, high pass, band pass or band stop."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["LPASs", "HPASs", "BPASs", "BSTop"] },
+]
+set    = ":MATH{math}:FILTer:TYPE {value}"
+get    = ":MATH{math}:FILTer:TYPE?"
+
+[[command]]
+id     = "math.filter.frequency_1"
+doc    = "Cut-off frequency, or the lower one of a band. It depends on the sample rate of the screen: 0.005 to 0.1 of it."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "Hz" },
+]
+set    = ":MATH{math}:FILTer:W1 {value}"
+get    = ":MATH{math}:FILTer:W1?"
+
+[[command]]
+id     = "math.filter.frequency_2"
+doc    = "Upper cut-off frequency of a band."
+args   = [
+  { name = "math", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "Hz" },
+]
+set    = ":MATH{math}:FILTer:W2 {value}"
+get    = ":MATH{math}:FILTer:W2?"
+
+# ---- Protocol decoding -----------------------------------------------------
+
+[[command]]
+id     = "bus.type"
+doc    = "Protocol of one of the four decoders. rs232 is any UART, iic is I2C."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["PARallel", "RS232", "SPI", "IIC", "LIN", "CAN"] },
+]
+set    = ":BUS{bus}:MODE {value}"
+get    = ":BUS{bus}:MODE?"
+
+[[command]]
+id     = "bus.display"
+doc    = "Decoder on or off."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "bool" },
+]
+set    = ":BUS{bus}:DISPlay {value}"
+get    = ":BUS{bus}:DISPlay?"
+
+[[command]]
+id     = "bus.format"
+doc    = "How the decoded data is written."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["HEX", "ASCii", "DEC", "BIN"] },
+]
+set    = ":BUS{bus}:FORMat {value}"
+get    = ":BUS{bus}:FORMat?"
+
+[[command]]
+id     = "bus.table"
+doc    = "Table of the decoded data on the screen. bus.data needs it, and it needs the decoder on."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "bool" },
+]
+set    = ":BUS{bus}:EVENt {value}"
+get    = ":BUS{bus}:EVENt?"
+
+[[command]]
+id     = "bus.data"
+doc    = "The decoded data as a table with times, one line each. Switch on bus.display and bus.table first."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+]
+get    = ":BUS{bus}:DATA?"
+returns = { type = "block" }
+
+[[command]]
+id     = "bus.export"
+doc    = "Save the table of decoded data as a CSV file on the instrument, such as C:/bus.csv, or on a USB stick, D:/bus.csv. Overwrites a file of that name."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "path", type = "text" },
+]
+action = ":BUS{bus}:EEXPort {path}"
+
+[[command]]
+id     = "bus.label"
+doc    = "Show the label of the decoder."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "bool" },
+]
+set    = ":BUS{bus}:LABel {value}"
+get    = ":BUS{bus}:LABel?"
+
+[[command]]
+id     = "bus.position"
+doc    = "Vertical place of the decoded data on the screen."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "int", min = -250, max = 250 },
+]
+set    = ":BUS{bus}:POSition {value}"
+get    = ":BUS{bus}:POSition?"
+
+[[command]]
+id     = "bus.threshold"
+doc    = "Voltage that separates low from high for one line of the decoder: pal and palclk are data and clock of parallel, tx and rx the UART's, the others are named after their protocol. Digital lines use digital.threshold instead."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "line", type = "enum", values = ["PAL", "PALCLK", "TX", "RX", "SCL", "SDA", "CS", "CLK", "MISO", "MOSI", "LIN", "CAN", "CH1", "CH2", "CH3", "CH4"] },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":BUS{bus}:THReshold {value},{line}"
+get    = ":BUS{bus}:THReshold? {line}"
+
+[[command]]
+id     = "bus.parallel.source"
+doc    = "Lines of the parallel bus: a group of digital channels, one analog channel, or a choice of your own (user)."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["D7D0", "D15D8", "D15D0", "D0D7", "D8D15", "D0D15", "CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "USER"] },
+]
+set    = ":BUS{bus}:PARallel:BUS {value}"
+get    = ":BUS{bus}:PARallel:BUS?"
+
+[[command]]
+id     = "bus.parallel.clock"
+doc    = "Clock line, or off to sample at every change."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15", "OFF"] },
+]
+set    = ":BUS{bus}:PARallel:CLK {value}"
+get    = ":BUS{bus}:PARallel:CLK?"
+
+[[command]]
+id     = "bus.parallel.slope"
+doc    = "Clock edge the data is taken on."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["POSitive", "NEGative", "BOTH"] },
+]
+set    = ":BUS{bus}:PARallel:SLOPe {value}"
+get    = ":BUS{bus}:PARallel:SLOPe?"
+
+[[command]]
+id     = "bus.parallel.width"
+doc    = "Number of bits when the source is user."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "int", min = 1, max = 4 },
+]
+set    = ":BUS{bus}:PARallel:WIDTh {value}"
+get    = ":BUS{bus}:PARallel:WIDTh?"
+
+[[command]]
+id     = "bus.parallel.bit_index"
+doc    = "Bit whose line bus.parallel.bit_source sets."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "int", min = 0, max = 3 },
+]
+set    = ":BUS{bus}:PARallel:BITX {value}"
+get    = ":BUS{bus}:PARallel:BITX?"
+
+[[command]]
+id     = "bus.parallel.bit_source"
+doc    = "Line of the bit chosen with bus.parallel.bit_index."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":BUS{bus}:PARallel:SOURce {value}"
+get    = ":BUS{bus}:PARallel:SOURce?"
+
+[[command]]
+id     = "bus.parallel.bit_order"
+doc    = "Order of the bits. The guide lists MSB and LSB, but firmware 00.01.03 refuses those and takes positive and negative; which one is which was not found out."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":BUS{bus}:PARallel:ENDian {value}"
+get    = ":BUS{bus}:PARallel:ENDian?"
+
+[[command]]
+id     = "bus.parallel.polarity"
+doc    = "Positive: high is 1."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":BUS{bus}:PARallel:POLarity {value}"
+get    = ":BUS{bus}:PARallel:POLarity?"
+
+[[command]]
+id     = "bus.rs232.tx"
+doc    = "TX line. Not off while RX is off."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15", "OFF"] },
+]
+set    = ":BUS{bus}:RS232:TX {value}"
+get    = ":BUS{bus}:RS232:TX?"
+
+[[command]]
+id     = "bus.rs232.rx"
+doc    = "RX line. Not off while TX is off."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15", "OFF"] },
+]
+set    = ":BUS{bus}:RS232:RX {value}"
+get    = ":BUS{bus}:RS232:RX?"
+
+[[command]]
+id     = "bus.rs232.polarity"
+doc    = "Positive: high is 1, as on a microcontroller's pins. Negative: low is 1, as on an RS-232 line. The default is negative."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":BUS{bus}:RS232:POLarity {value}"
+get    = ":BUS{bus}:RS232:POLarity?"
+
+[[command]]
+id     = "bus.rs232.parity"
+doc    = "Parity of the UART decoder."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["NONE", "ODD", "EVEN"] },
+]
+set    = ":BUS{bus}:RS232:PARity {value}"
+get    = ":BUS{bus}:RS232:PARity?"
+
+[[command]]
+id     = "bus.rs232.bit_order"
+doc    = "Which bit comes first; LSB for a normal UART."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["LSB", "MSB"] },
+]
+set    = ":BUS{bus}:RS232:ENDian {value}"
+get    = ":BUS{bus}:RS232:ENDian?"
+
+[[command]]
+id     = "bus.rs232.baud"
+doc    = "Baud rate of the UART decoder."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "int", min = 1, max = 20000000 },
+]
+set    = ":BUS{bus}:RS232:BAUD {value}"
+get    = ":BUS{bus}:RS232:BAUD?"
+
+[[command]]
+id     = "bus.rs232.data_bits"
+doc    = "Data bits of the UART decoder."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["5", "6", "7", "8", "9"] },
+]
+set    = ":BUS{bus}:RS232:DBITs {value}"
+get    = ":BUS{bus}:RS232:DBITs?"
+
+[[command]]
+id     = "bus.rs232.stop_bits"
+doc    = "Stop bits of the UART decoder."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["1", "1.5", "2"] },
+]
+set    = ":BUS{bus}:RS232:SBITs {value}"
+get    = ":BUS{bus}:RS232:SBITs?"
+
+[[command]]
+id     = "bus.i2c.scl"
+doc    = "Clock line of the I2C decoder."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":BUS{bus}:IIC:SCLK:SOURce {value}"
+get    = ":BUS{bus}:IIC:SCLK:SOURce?"
+
+[[command]]
+id     = "bus.i2c.sda"
+doc    = "Data line of the I2C decoder."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":BUS{bus}:IIC:SDA:SOURce {value}"
+get    = ":BUS{bus}:IIC:SDA:SOURce?"
+
+[[command]]
+id     = "bus.i2c.swap"
+doc    = "Swap clock and data line."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "bool" },
+]
+set    = ":BUS{bus}:IIC:EXCHange {value}"
+get    = ":BUS{bus}:IIC:EXCHange?"
+
+[[command]]
+id     = "bus.i2c.address"
+doc    = "Show addresses without or with the read/write bit."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["NORMal", "RW"] },
+]
+set    = ":BUS{bus}:IIC:ADDRess {value}"
+get    = ":BUS{bus}:IIC:ADDRess?"
+
+[[command]]
+id     = "bus.spi.clock"
+doc    = "Clock line of the SPI decoder."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":BUS{bus}:SPI:SCLK:SOURce {value}"
+get    = ":BUS{bus}:SPI:SCLK:SOURce?"
+
+[[command]]
+id     = "bus.spi.slope"
+doc    = "Clock edge the data is taken on."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":BUS{bus}:SPI:SCLK:SLOPe {value}"
+get    = ":BUS{bus}:SPI:SCLK:SLOPe?"
+
+[[command]]
+id     = "bus.spi.miso"
+doc    = "MISO line. Not off while MOSI is off."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15", "OFF"] },
+]
+set    = ":BUS{bus}:SPI:MISO:SOURce {value}"
+get    = ":BUS{bus}:SPI:MISO:SOURce?"
+
+[[command]]
+id     = "bus.spi.mosi"
+doc    = "MOSI line. Not off while MISO is off."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15", "OFF"] },
+]
+set    = ":BUS{bus}:SPI:MOSI:SOURce {value}"
+get    = ":BUS{bus}:SPI:MOSI:SOURce?"
+
+[[command]]
+id     = "bus.spi.miso_polarity"
+doc    = "high: a high level on MISO is 1."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["HIGH", "LOW"] },
+]
+set    = ":BUS{bus}:SPI:MISO:POLarity {value}"
+get    = ":BUS{bus}:SPI:MISO:POLarity?"
+
+[[command]]
+id     = "bus.spi.mosi_polarity"
+doc    = "high: a high level on MOSI is 1."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["HIGH", "LOW"] },
+]
+set    = ":BUS{bus}:SPI:MOSI:POLarity {value}"
+get    = ":BUS{bus}:SPI:MOSI:POLarity?"
+
+[[command]]
+id     = "bus.spi.data_bits"
+doc    = "Bits per word of the SPI decoder."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "int", min = 4, max = 32 },
+]
+set    = ":BUS{bus}:SPI:DBITs {value}"
+get    = ":BUS{bus}:SPI:DBITs?"
+
+[[command]]
+id     = "bus.spi.bit_order"
+doc    = "Which bit comes first."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["MSB", "LSB"] },
+]
+set    = ":BUS{bus}:SPI:ENDian {value}"
+get    = ":BUS{bus}:SPI:ENDian?"
+
+[[command]]
+id     = "bus.spi.frame"
+doc    = "What starts a frame: the chip select, or a pause of the clock."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CS", "TIMeout"] },
+]
+set    = ":BUS{bus}:SPI:MODE {value}"
+get    = ":BUS{bus}:SPI:MODE?"
+
+[[command]]
+id     = "bus.spi.timeout"
+doc    = "Pause of the clock that separates frames."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "quantity", unit = "s", min = 8e-9, max = 10 },
+]
+set    = ":BUS{bus}:SPI:TIMeout:TIME {value}"
+get    = ":BUS{bus}:SPI:TIMeout:TIME?"
+
+[[command]]
+id     = "bus.spi.cs"
+doc    = "Chip select line."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":BUS{bus}:SPI:SS:SOURce {value}"
+get    = ":BUS{bus}:SPI:SS:SOURce?"
+
+[[command]]
+id     = "bus.spi.cs_active"
+doc    = "Level at which the chip select is active."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["HIGH", "LOW"] },
+]
+set    = ":BUS{bus}:SPI:SS:POLarity {value}"
+get    = ":BUS{bus}:SPI:SS:POLarity?"
+
+[[command]]
+id     = "bus.can.source"
+doc    = "Line of the CAN bus."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":BUS{bus}:CAN:SOURce {value}"
+get    = ":BUS{bus}:CAN:SOURce?"
+
+[[command]]
+id     = "bus.can.signal"
+doc    = "What the line is: the logic side of a transceiver, CAN_H, CAN_L, or a differential probe."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["TX", "RX", "CANH", "CANL", "DIFFerential"] },
+]
+set    = ":BUS{bus}:CAN:STYPe {value}"
+get    = ":BUS{bus}:CAN:STYPe?"
+
+[[command]]
+id     = "bus.can.baud"
+doc    = "Bit rate of the CAN decoder."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "int", min = 10000, max = 5000000 },
+]
+set    = ":BUS{bus}:CAN:BAUD {value}"
+get    = ":BUS{bus}:CAN:BAUD?"
+
+[[command]]
+id     = "bus.can.sample_point"
+doc    = "Sample point, in percent of a bit."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "int", min = 10, max = 90 },
+]
+set    = ":BUS{bus}:CAN:SPOint {value}"
+get    = ":BUS{bus}:CAN:SPOint?"
+
+[[command]]
+id     = "bus.lin.source"
+doc    = "Line of the LIN bus."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":BUS{bus}:LIN:SOURce {value}"
+get    = ":BUS{bus}:LIN:SOURce?"
+
+[[command]]
+id     = "bus.lin.parity"
+doc    = "Show the ID with its parity bits."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "bool" },
+]
+set    = ":BUS{bus}:LIN:PARity {value}"
+get    = ":BUS{bus}:LIN:PARity?"
+
+[[command]]
+id     = "bus.lin.standard"
+doc    = "Version of the LIN standard."
+args   = [
+  { name = "bus", type = "int", min = 1, max = 4 },
+  { name = "value", type = "enum", values = ["V1X", "V2X", "MIXed"] },
+]
+set    = ":BUS{bus}:LIN:STANdard {value}"
+get    = ":BUS{bus}:LIN:STANdard?"
+
+# ---- Digital channels (with the logic probe) -------------------------------
+
+[[command]]
+id     = "digital.enabled"
+doc    = "Digital channels on or off as a whole."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":LA:ENABle {value}"
+get    = ":LA:ENABle?"
+
+[[command]]
+id     = "digital.display"
+doc    = "One digital channel on or off."
+args   = [
+  { name = "line", type = "enum", values = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+  { name = "value", type = "bool" },
+]
+set    = ":LA:DIGital:ENABle {line},{value}"
+get    = ":LA:DIGital:ENABle? {line}"
+
+[[command]]
+id     = "digital.label"
+doc    = "Name of a digital channel."
+args   = [
+  { name = "line", type = "enum", values = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+  { name = "value", type = "text" },
+]
+set    = ":LA:DIGital:LABel {line},{value}"
+get    = ":LA:DIGital:LABel? {line}"
+
+[[command]]
+id     = "digital.active"
+doc    = "Digital channel that is highlighted."
+args   = [
+  { name = "value", type = "enum", values = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":LA:ACTive {value}"
+get    = ":LA:ACTive?"
+
+[[command]]
+id     = "digital.order"
+doc    = "Digital channel at the top: D0 or D15."
+args   = [
+  { name = "value", type = "enum", values = ["D0D15", "D15D0"] },
+]
+set    = ":LA:AUTosort {value}"
+get    = ":LA:AUTosort?"
+
+[[command]]
+id     = "digital.size"
+doc    = "Height of the digital traces. large works with at most eight."
+args   = [
+  { name = "value", type = "enum", values = ["SMALl", "MEDium", "LARGe"] },
+]
+set    = ":LA:SIZE {value}"
+get    = ":LA:SIZE?"
+
+[[command]]
+id     = "digital.pod_display"
+doc    = "Eight digital channels on or off."
+args   = [
+  { name = "pod", type = "int", min = 1, max = 2, doc = "1 is D0 to D7, 2 is D8 to D15." },
+  { name = "value", type = "bool" },
+]
+set    = ":LA:POD{pod}:DISPlay {value}"
+get    = ":LA:POD{pod}:DISPlay?"
+
+[[command]]
+id     = "digital.threshold"
+doc    = "Voltage that separates low from high for eight digital channels: 1.4 V suits 3.3 V logic. Firmware 00.01.03 takes the value but reads it back with a wrong power of ten."
+args   = [
+  { name = "pod", type = "int", min = 1, max = 2, doc = "1 is D0 to D7, 2 is D8 to D15." },
+  { name = "value", type = "quantity", unit = "V", min = -20, max = 20 },
+]
+set    = ":LA:POD{pod}:THReshold {value}"
+get    = ":LA:POD{pod}:THReshold?"
+
+# ---- Reference traces ------------------------------------------------------
+
+[[command]]
+id     = "reference.source"
+doc    = "Trace that a reference is taken from. It has to be on."
+args   = [
+  { name = "ref", type = "int", min = 1, max = 10 },
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":REFerence:SOURce {ref},{value}"
+get    = ":REFerence:SOURce? {ref}"
+
+[[command]]
+id     = "reference.save"
+doc    = "Keep the present trace of its source as a reference."
+args   = [
+  { name = "ref", type = "int", min = 1, max = 10 },
+]
+action = ":REFerence:SAVE {ref}"
+
+[[command]]
+id     = "reference.scale"
+doc    = "Vertical scale of a reference, in volts per division."
+args   = [
+  { name = "ref", type = "int", min = 1, max = 10 },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":REFerence:VSCale {ref},{value}"
+get    = ":REFerence:VSCale? {ref}"
+
+[[command]]
+id     = "reference.offset"
+doc    = "Vertical offset of a reference, up to ten divisions."
+args   = [
+  { name = "ref", type = "int", min = 1, max = 10 },
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":REFerence:VOFFset {ref},{value}"
+get    = ":REFerence:VOFFset? {ref}"
+
+[[command]]
+id     = "reference.reset"
+doc    = "Scale and offset of a reference back to what it was saved with."
+args   = [
+  { name = "ref", type = "int", min = 1, max = 10 },
+]
+action = ":REFerence:RESet {ref}"
+
+[[command]]
+id     = "reference.select"
+doc    = "Reference that the front panel edits."
+args   = [
+  { name = "ref", type = "int", min = 1, max = 10 },
+]
+action = ":REFerence:CURRent {ref}"
+
+[[command]]
+id     = "reference.color"
+doc    = "Color of a reference."
+args   = [
+  { name = "ref", type = "int", min = 1, max = 10 },
+  { name = "value", type = "enum", values = ["GRAY", "GREen", "BLUE", "RED", "ORANge"] },
+]
+set    = ":REFerence:COLor {ref},{value}"
+get    = ":REFerence:COLor? {ref}"
+
+[[command]]
+id     = "reference.label"
+doc    = "Name of a reference."
+args   = [
+  { name = "ref", type = "int", min = 1, max = 10 },
+  { name = "value", type = "text" },
+]
+set    = ":REFerence:LABel:CONTent {ref},{value}"
+get    = ":REFerence:LABel:CONTent? {ref}"
+
+[[command]]
+id     = "reference.labels_shown"
+doc    = "Show the names of the references."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":REFerence:LABel:ENABle {value}"
+get    = ":REFerence:LABel:ENABle?"
+
+# ---- Pass/fail mask --------------------------------------------------------
+
+[[command]]
+id     = "mask.enabled"
+doc    = "Pass/fail test on or off. Not possible while rolling, enlarged or in the XY display."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":MASK:ENABle {value}"
+get    = ":MASK:ENABle?"
+
+[[command]]
+id     = "mask.source"
+doc    = "Channel that is tested. It is switched on if it is off."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":MASK:SOURce {value}"
+get    = ":MASK:SOURce?"
+
+[[command]]
+id     = "mask.x"
+doc    = "Room left and right of the trace, in divisions."
+args   = [
+  { name = "value", type = "quantity", min = 0.01, max = 2 },
+]
+set    = ":MASK:X {value}"
+get    = ":MASK:X?"
+
+[[command]]
+id     = "mask.y"
+doc    = "Room above and below the trace. The guide says divisions, up to 2; firmware 00.01.03 takes 0.8 to 20 and more."
+args   = [
+  { name = "value", type = "quantity", min = 0.04 },
+]
+set    = ":MASK:Y {value}"
+get    = ":MASK:Y?"
+
+[[command]]
+id     = "mask.create"
+doc    = "Make the mask from the present trace. Only while the test is on and not running."
+action = ":MASK:CREate"
+
+[[command]]
+id     = "mask.run"
+doc    = "Start or stop testing."
+args   = [
+  { name = "value", type = "enum", values = ["RUN", "STOP"] },
+]
+set    = ":MASK:OPERate {value}"
+get    = ":MASK:OPERate?"
+
+[[command]]
+id     = "mask.reset"
+doc    = "Set the counters to zero."
+action = ":MASK:RESet"
+
+[[command]]
+id     = "mask.passed"
+dashboard = "Mask: passed"
+doc    = "Number of frames: passed."
+get    = ":MASK:PASSed?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "mask.failed"
+dashboard = "Mask: failed"
+doc    = "Number of frames: failed."
+get    = ":MASK:FAILed?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "mask.total"
+dashboard = "Mask: total"
+doc    = "Number of frames: total."
+get    = ":MASK:TOTal?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "mask.output_enabled"
+doc    = "Give a pulse at the AUX OUT connector for each result."
+safety = "actuate"
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":MASK:OUTPut:ENABle {value}"
+get    = ":MASK:OUTPut:ENABle?"
+
+[[command]]
+id     = "mask.output_event"
+doc    = "Result that gives the pulse."
+safety = "actuate"
+args   = [
+  { name = "value", type = "enum", values = ["FAIL", "PASS"] },
+]
+set    = ":MASK:OUTPut:EVENt {value}"
+get    = ":MASK:OUTPut:EVENt?"
+
+[[command]]
+id     = "mask.output_time"
+doc    = "Length of the pulse."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 100e-9, max = 10e-3 },
+]
+set    = ":MASK:OUTPut:TIME {value}"
+get    = ":MASK:OUTPut:TIME?"
+
+# ---- Waveform recording ----------------------------------------------------
+
+[[command]]
+id     = "record.enabled"
+doc    = "Waveform recording on or off."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":RECord:WRECord:ENABle {value}"
+get    = ":RECord:WRECord:ENABle?"
+
+[[command]]
+id     = "record.run"
+doc    = "Start or stop recording."
+args   = [
+  { name = "value", type = "enum", values = ["RUN", "STOP"] },
+]
+set    = ":RECord:WRECord:OPERate {value}"
+get    = ":RECord:WRECord:OPERate?"
+
+[[command]]
+id     = "record.frames"
+doc    = "Number of frames to record."
+args   = [
+  { name = "value", type = "int", min = 1 },
+]
+set    = ":RECord:WRECord:FRAMes {value}"
+get    = ":RECord:WRECord:FRAMes?"
+
+[[command]]
+id     = "record.frames_max"
+doc    = "Largest number of frames at the present memory depth."
+get    = ":RECord:WRECord:FMAX?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "record.frames_use_max"
+doc    = "Record as many frames as fit."
+action = ":RECord:WRECord:FRAMes:MAX"
+
+[[command]]
+id     = "record.interval"
+doc    = "Time between two frames."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 10e-9, max = 1 },
+]
+set    = ":RECord:WRECord:FINTerval {value}"
+get    = ":RECord:WRECord:FINTerval?"
+
+[[command]]
+id     = "record.beep"
+doc    = "Beep when the recording is done."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":RECord:WRECord:PROMpt {value}"
+get    = ":RECord:WRECord:PROMpt?"
+
+[[command]]
+id     = "record.play"
+doc    = "Play the recording or stop it."
+args   = [
+  { name = "value", type = "enum", values = ["RUN", "STOP"] },
+]
+set    = ":RECord:WREPlay:OPERate {value}"
+get    = ":RECord:WREPlay:OPERate?"
+
+[[command]]
+id     = "record.play_frame"
+doc    = "Frame that is shown."
+args   = [
+  { name = "value", type = "int", min = 1 },
+]
+set    = ":RECord:WREPlay:FCURrent {value}"
+get    = ":RECord:WREPlay:FCURrent?"
+
+[[command]]
+id     = "record.play_frame_time"
+doc    = "Time stamp of the frame that is shown."
+get    = ":RECord:WREPlay:FCURrent:TIME?"
+returns = { type = "string" }
+
+[[command]]
+id     = "record.play_first"
+doc    = "First frame to play."
+args   = [
+  { name = "value", type = "int", min = 1 },
+]
+set    = ":RECord:WREPlay:FSTart {value}"
+get    = ":RECord:WREPlay:FSTart?"
+
+[[command]]
+id     = "record.play_last"
+doc    = "Last frame to play."
+args   = [
+  { name = "value", type = "int", min = 1 },
+]
+set    = ":RECord:WREPlay:FEND {value}"
+get    = ":RECord:WREPlay:FEND?"
+
+[[command]]
+id     = "record.play_frames"
+doc    = "Number of frames that were recorded."
+get    = ":RECord:WREPlay:FMAX?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "record.play_interval"
+doc    = "Time each frame is shown."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 1e-3, max = 1 },
+]
+set    = ":RECord:WREPlay:FINTerval {value}"
+get    = ":RECord:WREPlay:FINTerval?"
+
+[[command]]
+id     = "record.play_mode"
+doc    = "Play over and over, or once."
+args   = [
+  { name = "value", type = "enum", values = ["REPeat", "SINGle"] },
+]
+set    = ":RECord:WREPlay:MODE {value}"
+get    = ":RECord:WREPlay:MODE?"
+
+[[command]]
+id     = "record.play_direction"
+doc    = "Direction of playing."
+args   = [
+  { name = "value", type = "enum", values = ["FORWard", "BACKward"] },
+]
+set    = ":RECord:WREPlay:DIRection {value}"
+get    = ":RECord:WREPlay:DIRection?"
+
+[[command]]
+id     = "record.play_previous"
+doc    = "Show the previous frame."
+action = ":RECord:WREPlay:BACK"
+
+[[command]]
+id     = "record.play_next"
+doc    = "Show the next frame."
+action = ":RECord:WREPlay:NEXT"
+
+[[command]]
+id     = "record.play_from"
+doc    = "Go to the first or the last frame and play from there."
+args   = [
+  { name = "value", type = "enum", values = ["FFIRst", "FEND"] },
+]
+action = ":RECord:WREPlay:PLAY {value}"
+
+# ---- Search and navigation -------------------------------------------------
+
+[[command]]
+id     = "search.enabled"
+doc    = "Search the memory for events. Stop first to look through what was captured."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":SEARch:STATe {value}"
+get    = ":SEARch:STATe?"
+
+[[command]]
+id     = "search.type"
+doc    = "Search for edges or pulses."
+args   = [
+  { name = "value", type = "enum", values = ["EDGE", "PULSe"] },
+]
+set    = ":SEARch:MODE {value}"
+get    = ":SEARch:MODE?"
+
+[[command]]
+id     = "search.count"
+doc    = "Number of events found."
+get    = ":SEARch:COUNt?"
+returns = { type = "quantity" }
+
+[[command]]
+id     = "search.event"
+doc    = "Go to an event by its number."
+args   = [
+  { name = "value", type = "int", min = 0 },
+]
+set    = ":SEARch:EVENt {value}"
+get    = ":SEARch:EVENt?"
+
+[[command]]
+id     = "search.time"
+doc    = "Time of an event in the table, by its line."
+args   = [
+  { name = "line", type = "int", min = 0 },
+]
+get    = ":SEARch:VALue? {line}"
+returns = { type = "string" }
+
+[[command]]
+id     = "search.edge.slope"
+doc    = "Edge to look for."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative", "EITHer"] },
+]
+set    = ":SEARch:EDGE:SLOPe {value}"
+get    = ":SEARch:EDGE:SLOPe?"
+
+[[command]]
+id     = "search.edge.source"
+doc    = "Channel to search for edges."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":SEARch:EDGE:SOURce {value}"
+get    = ":SEARch:EDGE:SOURce?"
+
+[[command]]
+id     = "search.edge.threshold"
+doc    = "Level the edge has to cross."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":SEARch:EDGE:THReshold {value}"
+get    = ":SEARch:EDGE:THReshold?"
+
+[[command]]
+id     = "search.pulse.polarity"
+doc    = "High or low pulses."
+args   = [
+  { name = "value", type = "enum", values = ["POSitive", "NEGative"] },
+]
+set    = ":SEARch:PULSe:POLarity {value}"
+get    = ":SEARch:PULSe:POLarity?"
+
+[[command]]
+id     = "search.pulse.when"
+doc    = "Width to look for: greater than the lower limit, less than the upper one, or between both (gless)."
+args   = [
+  { name = "value", type = "enum", values = ["GREater", "LESS", "GLESs"] },
+]
+set    = ":SEARch:PULSe:QUALifier {value}"
+get    = ":SEARch:PULSe:QUALifier?"
+
+[[command]]
+id     = "search.pulse.source"
+doc    = "Channel to search for pulses."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":SEARch:PULSe:SOURce {value}"
+get    = ":SEARch:PULSe:SOURce?"
+
+[[command]]
+id     = "search.pulse.upper"
+doc    = "Upper limit of the width."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 800e-12, max = 10 },
+]
+set    = ":SEARch:PULSe:UWIDth {value}"
+get    = ":SEARch:PULSe:UWIDth?"
+
+[[command]]
+id     = "search.pulse.lower"
+doc    = "Lower limit of the width."
+args   = [
+  { name = "value", type = "quantity", unit = "s", min = 800e-12, max = 10 },
+]
+set    = ":SEARch:PULSe:LWIDth {value}"
+get    = ":SEARch:PULSe:LWIDth?"
+
+[[command]]
+id     = "search.pulse.threshold"
+doc    = "Level that separates low from high."
+args   = [
+  { name = "value", type = "quantity", unit = "V" },
+]
+set    = ":SEARch:PULSe:THReshold {value}"
+get    = ":SEARch:PULSe:THReshold?"
+
+[[command]]
+id     = "navigate.enabled"
+doc    = "Navigation through the captured memory on or off."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":NAVigate:ENABle {value}"
+get    = ":NAVigate:ENABle?"
+
+[[command]]
+id     = "navigate.mode"
+doc    = "Move through time, from event to event, or through the frames of UltraAcquire."
+args   = [
+  { name = "value", type = "enum", values = ["TIME", "SEARch", "FRAMe"] },
+]
+set    = ":NAVigate:MODE {value}"
+get    = ":NAVigate:MODE?"
+
+[[command]]
+id     = "navigate.time.speed"
+doc    = "Speed of playing."
+args   = [
+  { name = "value", type = "enum", values = ["HIGH", "NORMal", "LOW"] },
+]
+set    = ":NAVigate:TIME:SPEed {value}"
+get    = ":NAVigate:TIME:SPEed?"
+
+[[command]]
+id     = "navigate.time.play"
+doc    = "Play through the memory."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":NAVigate:TIME:PLAY {value}"
+get    = ":NAVigate:TIME:PLAY?"
+
+[[command]]
+id     = "navigate.time.first"
+doc    = "Go to the first part of the memory."
+action = ":NAVigate:TIME:STARt"
+
+[[command]]
+id     = "navigate.time.previous"
+doc    = "Go to the previous part of the memory."
+action = ":NAVigate:TIME:BACK"
+
+[[command]]
+id     = "navigate.time.next"
+doc    = "Go to the next part of the memory."
+action = ":NAVigate:TIME:NEXT"
+
+[[command]]
+id     = "navigate.time.last"
+doc    = "Go to the last part of the memory."
+action = ":NAVigate:TIME:END"
+
+[[command]]
+id     = "navigate.search.first"
+doc    = "Go to the first event."
+action = ":NAVigate:SEARch:STARt"
+
+[[command]]
+id     = "navigate.search.previous"
+doc    = "Go to the previous event."
+action = ":NAVigate:SEARch:BACK"
+
+[[command]]
+id     = "navigate.search.next"
+doc    = "Go to the next event."
+action = ":NAVigate:SEARch:NEXT"
+
+[[command]]
+id     = "navigate.search.last"
+doc    = "Go to the last event."
+action = ":NAVigate:SEARch:END"
+
+[[command]]
+id     = "navigate.frame.first"
+doc    = "Go to the first page of frames."
+action = ":NAVigate:FRAMe:STARt"
+
+[[command]]
+id     = "navigate.frame.previous"
+doc    = "Go to the previous page of frames."
+action = ":NAVigate:FRAMe:BACK"
+
+[[command]]
+id     = "navigate.frame.next"
+doc    = "Go to the next page of frames."
+action = ":NAVigate:FRAMe:NEXT"
+
+[[command]]
+id     = "navigate.frame.last"
+doc    = "Go to the last page of frames."
+action = ":NAVigate:FRAMe:END"
+
+[[command]]
+id     = "navigate.frame.view"
+doc    = "How the frames are drawn."
+args   = [
+  { name = "value", type = "enum", values = ["ADJacent", "OVERlay", "WATerfall", "PERSpective", "MOSaic"] },
+]
+set    = ":NAVigate:FRAMe:DISPlay:MODE {value}"
+get    = ":NAVigate:FRAMe:DISPlay:MODE?"
+
+[[command]]
+id     = "navigate.frame.start"
+doc    = "First frame shown. Not while playing."
+args   = [
+  { name = "value", type = "int", min = 1 },
+]
+set    = ":NAVigate:FRAMe:STARt:FRAMe {value}"
+get    = ":NAVigate:FRAMe:STARt:FRAMe?"
+
+[[command]]
+id     = "navigate.frame.end"
+doc    = "Last frame shown. Not while playing."
+args   = [
+  { name = "value", type = "int", min = 1 },
+]
+set    = ":NAVigate:FRAMe:END:FRAMe {value}"
+get    = ":NAVigate:FRAMe:END:FRAMe?"
+
+[[command]]
+id     = "navigate.frame.play"
+doc    = "Play through the frames."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":NAVigate:FRAMe:PLAY {value}"
+get    = ":NAVigate:FRAMe:PLAY?"
+
+# ---- Display ---------------------------------------------------------------
+
+[[command]]
+id     = "display.clear"
+doc    = "Clear the waveforms on the screen."
+action = ":DISPlay:CLEar"
+
+[[command]]
+id     = "display.persistence"
+doc    = "How long old waveforms stay on the screen, in seconds."
+args   = [
+  { name = "value", type = "enum", values = ["MIN", "0.1", "0.2", "0.5", "1", "2", "5", "10", "INFinite"] },
+]
+set    = ":DISPlay:GRADing:TIME {value}"
+get    = ":DISPlay:GRADing:TIME?"
+
+[[command]]
+id     = "display.color_grade"
+doc    = "Color the trace by how often each point was hit."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":DISPlay:COLor {value}"
+get    = ":DISPlay:COLor?"
+
+[[command]]
+id     = "display.waveform_brightness"
+doc    = "Brightness of the traces, in percent."
+args   = [
+  { name = "value", type = "int", min = 1, max = 100 },
+]
+set    = ":DISPlay:WBRightness {value}"
+get    = ":DISPlay:WBRightness?"
+
+[[command]]
+id     = "display.grid"
+doc    = "Grid of the screen: with lines, only the axes, or none."
+args   = [
+  { name = "value", type = "enum", values = ["FULL", "HALF", "NONE"] },
+]
+set    = ":DISPlay:GRID {value}"
+get    = ":DISPlay:GRID?"
+
+[[command]]
+id     = "display.grid_brightness"
+doc    = "Brightness of the grid, in percent."
+args   = [
+  { name = "value", type = "int", min = 0, max = 100 },
+]
+set    = ":DISPlay:GBRightness {value}"
+get    = ":DISPlay:GBRightness?"
+
+[[command]]
+id     = "display.rulers"
+doc    = "Show the scales along the edges."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":DISPlay:RULers {value}"
+get    = ":DISPlay:RULers?"
+
+[[command]]
+id     = "display.freeze"
+doc    = "Freeze the traces on the screen."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":DISPlay:WHOLd {value}"
+get    = ":DISPlay:WHOLd?"
+
+# ---- Reading waveforms -----------------------------------------------------
+
+[[command]]
+id     = "waveform.source"
+doc    = "Trace that waveform.data reads. The capture tool sets it by itself."
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4", "MATH1", "MATH2", "MATH3", "MATH4", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14", "D15"] },
+]
+set    = ":WAVeform:SOURce {value}"
+get    = ":WAVeform:SOURce?"
+
+[[command]]
+id     = "waveform.mode"
+doc    = "What is read: the 1000 points on the screen (normal), the memory (raw, only while stopped), or the memory if stopped and the screen if not (maximum). The capture tool always reads the screen."
+args   = [
+  { name = "value", type = "enum", values = ["NORMal", "MAXimum", "RAW"] },
+]
+set    = ":WAVeform:MODE {value}"
+get    = ":WAVeform:MODE?"
+
+[[command]]
+id     = "waveform.format"
+doc    = "How the points are sent. waveform.data needs ascii; the capture tool sets word, which has the full 12 bits."
+args   = [
+  { name = "value", type = "enum", values = ["WORD", "BYTE", "ASCii"] },
+]
+set    = ":WAVeform:FORMat {value}"
+get    = ":WAVeform:FORMat?"
+
+[[command]]
+id     = "waveform.start"
+doc    = "First point to read, counted from 1."
+args   = [
+  { name = "value", type = "int", min = 1, max = 50000000 },
+]
+set    = ":WAVeform:STARt {value}"
+get    = ":WAVeform:STARt?"
+
+[[command]]
+id     = "waveform.stop"
+doc    = "Last point to read."
+args   = [
+  { name = "value", type = "int", min = 1, max = 50000000 },
+]
+set    = ":WAVeform:STOP {value}"
+get    = ":WAVeform:STOP?"
+
+[[command]]
+id     = "waveform.points"
+doc    = "Number of points to read."
+args   = [
+  { name = "value", type = "int", min = 1, max = 50000000 },
+]
+set    = ":WAVeform:POINts {value}"
+get    = ":WAVeform:POINts?"
+
+[[command]]
+id     = "waveform.data"
+doc    = "The points of waveform.source as numbers with commas between them. Set waveform.format to ascii first, and read a deep memory in parts with waveform.start and waveform.stop. For math traces; the capture tool is better for the analog channels."
+get    = ":WAVeform:DATA?"
+returns = { type = "string" }
+
+[[command]]
+id     = "waveform.preamble"
+doc    = "Format, type, points, averages, then increment, origin and reference of the time and of the voltage, separated by commas."
+get    = ":WAVeform:PREamble?"
+returns = { type = "string" }
+
+# ---- Files on the instrument -----------------------------------------------
+
+[[command]]
+id     = "save.image"
+doc    = "Save the screen as a file ending in .png, .bmp or .jpg. The screenshot tool brings it here instead. C:/ is the instrument, D:/ a USB stick; the name has at most 16 characters."
+args   = [
+  { name = "path", type = "text" },
+]
+action = ":SAVE:IMAGe {path}"
+
+[[command]]
+id     = "save.setup"
+doc    = "Save the settings as a file ending in .stp. C:/ is the instrument, D:/ a USB stick; the name has at most 16 characters."
+args   = [
+  { name = "path", type = "text" },
+]
+action = ":SAVE:SETup {path}"
+
+[[command]]
+id     = "save.screen_waveform"
+doc    = "Save the points on the screen as a .csv or .bin file. C:/ is the instrument, D:/ a USB stick; the name has at most 16 characters."
+args   = [
+  { name = "path", type = "text" },
+]
+action = ":SAVE:WAVeform {path}"
+
+[[command]]
+id     = "save.memory_waveform"
+doc    = "Save the whole memory as a .csv, .bin or .wfm file. Takes long for a deep memory. C:/ is the instrument, D:/ a USB stick; the name has at most 16 characters."
+args   = [
+  { name = "path", type = "text" },
+]
+action = ":SAVE:MEMory:WAVeform {path}"
+
+[[command]]
+id     = "save.done"
+doc    = "Whether the last saving is finished."
+get    = ":SAVE:STATus?"
+returns = { type = "bool" }
+
+[[command]]
+id     = "save.overwrite"
+doc    = "Allow saving over a file of the same name."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":SAVE:OVERlap {value}"
+get    = ":SAVE:OVERlap?"
+
+[[command]]
+id     = "save.prefix"
+doc    = "Beginning of the names of files saved from the front panel."
+args   = [
+  { name = "value", type = "text" },
+]
+set    = ":SAVE:PREFix {value}"
+get    = ":SAVE:PREFix?"
+
+[[command]]
+id     = "save.image_format"
+doc    = "Format of images saved from the front panel."
+args   = [
+  { name = "value", type = "enum", values = ["PNG", "BMP", "JPG"] },
+]
+set    = ":SAVE:IMAGe:FORMat {value}"
+get    = ":SAVE:IMAGe:FORMat?"
+
+[[command]]
+id     = "save.image_color"
+doc    = "Save images in color or in gray."
+args   = [
+  { name = "value", type = "enum", values = ["COLor", "GRAY"] },
+]
+set    = ":SAVE:IMAGe:COLor {value}"
+get    = ":SAVE:IMAGe:COLor?"
+
+[[command]]
+id     = "save.image_invert"
+doc    = "Save images with a white background."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":SAVE:IMAGe:INVert {value}"
+get    = ":SAVE:IMAGe:INVert?"
+
+[[command]]
+id     = "save.image_header"
+doc    = "Write model and date into the image."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":SAVE:IMAGe:HEADer {value}"
+get    = ":SAVE:IMAGe:HEADer?"
+
+[[command]]
+id     = "save.quick_action"
+doc    = "What the Quick key does: save an image, a waveform or the setup, show all measurements, reset the statistics, record, or save the statistics."
+args   = [
+  { name = "value", type = "enum", values = ["SIMage", "SWAVe", "SSETup", "AMEasure", "SRESet", "RECord", "SSAVe"] },
+]
+set    = ":QUICk:OPERation {value}"
+get    = ":QUICk:OPERation?"
+
+[[command]]
+id     = "setup.load"
+doc    = "Load settings from a .stp file on the instrument or a USB stick. Overwrites the current setup."
+safety = "actuate"
+args   = [
+  { name = "path", type = "text" },
+]
+action = ":LOAD:SETup {path}"
+settle_ms = 2000
+recalls_settings = true
+
+[[command]]
+id     = "setup.store"
+doc    = "Keep the current settings in one of the 50 places of the instrument. Overwrites what is there."
+args   = [
+  { name = "place", type = "int", min = 0, max = 49 },
+]
+action = "*SAV {place}"
+
+[[command]]
+id     = "setup.recall"
+doc    = "Load the settings from one of the 50 places. Overwrites the current setup."
+safety = "actuate"
+args   = [
+  { name = "place", type = "int", min = 0, max = 49 },
+]
+action = "*RCL {place}"
+settle_ms = 2000
+recalls_settings = true
+
+# ---- Generator (only DHO914S and DHO924S) ----------------------------------
+
+[[command]]
+id     = "generator.output"
+doc    = "Output of the built-in generator. Models without an S have none."
+safety = "actuate"
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":SOURce:OUTPut:STATe {value}"
+get    = ":SOURce:OUTPut:STATe?"
+
+[[command]]
+id     = "generator.shape"
+doc    = "Waveform of the generator."
+safety = "actuate"
+args   = [
+  { name = "value", type = "enum", values = ["SINusoid", "SQUare", "RAMP", "DC", "NOISe", "ARB"] },
+]
+set    = ":SOURce:FUNCtion {value}"
+get    = ":SOURce:FUNCtion?"
+
+[[command]]
+id     = "generator.frequency"
+doc    = "Frequency: sine up to 25 MHz, square 15 MHz, arbitrary 10 MHz, ramp 150 kHz."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "Hz", min = 2e-3, max = 25e6 },
+]
+set    = ":SOURce:FREQuency {value}"
+get    = ":SOURce:FREQuency?"
+
+[[command]]
+id     = "generator.phase"
+doc    = "Starting phase."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "deg", min = 0, max = 360 },
+]
+set    = ":SOURce:PHASe {value}"
+get    = ":SOURce:PHASe?"
+
+[[command]]
+id     = "generator.amplitude"
+doc    = "Peak-to-peak amplitude; up to 5 V above 10 MHz."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "V", min = 2e-3, max = 10 },
+]
+set    = ":SOURce:VOLTage:AMPLitude {value}"
+get    = ":SOURce:VOLTage:AMPLitude?"
+
+[[command]]
+id     = "generator.offset"
+doc    = "DC offset. Amplitude and offset together stay within the output range."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "V", min = -5, max = 5 },
+]
+set    = ":SOURce:VOLTage:OFFSet {value}"
+get    = ":SOURce:VOLTage:OFFSet?"
+
+[[command]]
+id     = "generator.symmetry"
+doc    = "Part of the period in which the ramp rises."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "%", min = 0, max = 100 },
+]
+set    = ":SOURce:FUNCtion:RAMP:SYMMetry {value}"
+get    = ":SOURce:FUNCtion:RAMP:SYMMetry?"
+
+[[command]]
+id     = "generator.duty"
+doc    = "Duty cycle of the square wave."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "%", min = 0, max = 100 },
+]
+set    = ":SOURce:FUNCtion:SQUare:DUTY {value}"
+get    = ":SOURce:FUNCtion:SQUare:DUTY?"
+
+[[command]]
+id     = "generator.modulation"
+doc    = "Modulation on or off."
+safety = "actuate"
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":SOURce:MOD:STATe {value}"
+get    = ":SOURce:MOD:STATe?"
+
+[[command]]
+id     = "generator.modulation_type"
+doc    = "Kind of modulation."
+safety = "actuate"
+args   = [
+  { name = "value", type = "enum", values = ["AM", "FM", "PM"] },
+]
+set    = ":SOURce:MOD:TYPe {value}"
+get    = ":SOURce:MOD:TYPe?"
+
+[[command]]
+id     = "generator.am_depth"
+doc    = "Depth of the amplitude modulation."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "%", min = 0, max = 120 },
+]
+set    = ":SOURce:MOD:AM:DEPTh {value}"
+get    = ":SOURce:MOD:AM:DEPTh?"
+
+[[command]]
+id     = "generator.fm_deviation"
+doc    = "Deviation of the frequency modulation, at most the carrier frequency."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "Hz", min = 2e-3, max = 25e6 },
+]
+set    = ":SOURce:MOD:FM:DEViation {value}"
+get    = ":SOURce:MOD:FM:DEViation?"
+
+[[command]]
+id     = "generator.pm_deviation"
+doc    = "Deviation of the phase modulation."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "deg", min = 0, max = 360 },
+]
+set    = ":SOURce:MOD:PM:DEViation {value}"
+get    = ":SOURce:MOD:PM:DEViation?"
+
+[[command]]
+id     = "generator.am_frequency"
+doc    = "Frequency of the AM modulation."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "Hz", min = 2e-3, max = 1e6 },
+]
+set    = ":SOURce:MOD:AM:INTernal:FREQuency {value}"
+get    = ":SOURce:MOD:AM:INTernal:FREQuency?"
+
+[[command]]
+id     = "generator.am_shape"
+doc    = "Waveform of the AM modulation."
+safety = "actuate"
+args   = [
+  { name = "value", type = "enum", values = ["SINusoid", "SQUare", "TRIangle", "UPRamp", "DNRamp", "NOISe"] },
+]
+set    = ":SOURce:MOD:AM:INTernal:FUNCtion {value}"
+get    = ":SOURce:MOD:AM:INTernal:FUNCtion?"
+
+[[command]]
+id     = "generator.fm_frequency"
+doc    = "Frequency of the FM modulation."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "Hz", min = 2e-3, max = 1e6 },
+]
+set    = ":SOURce:MOD:FM:INTernal:FREQuency {value}"
+get    = ":SOURce:MOD:FM:INTernal:FREQuency?"
+
+[[command]]
+id     = "generator.fm_shape"
+doc    = "Waveform of the FM modulation."
+safety = "actuate"
+args   = [
+  { name = "value", type = "enum", values = ["SINusoid", "SQUare", "TRIangle", "UPRamp", "DNRamp", "NOISe"] },
+]
+set    = ":SOURce:MOD:FM:INTernal:FUNCtion {value}"
+get    = ":SOURce:MOD:FM:INTernal:FUNCtion?"
+
+[[command]]
+id     = "generator.pm_frequency"
+doc    = "Frequency of the PM modulation."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "Hz", min = 2e-3, max = 1e6 },
+]
+set    = ":SOURce:MOD:PM:INTernal:FREQuency {value}"
+get    = ":SOURce:MOD:PM:INTernal:FREQuency?"
+
+[[command]]
+id     = "generator.pm_shape"
+doc    = "Waveform of the PM modulation."
+safety = "actuate"
+args   = [
+  { name = "value", type = "enum", values = ["SINusoid", "SQUare", "TRIangle", "UPRamp", "DNRamp", "NOISe"] },
+]
+set    = ":SOURce:MOD:PM:INTernal:FUNCtion {value}"
+get    = ":SOURce:MOD:PM:INTernal:FUNCtion?"
+
+[[command]]
+id     = "bode.enabled"
+doc    = "Bode plot on or off. It uses the generator."
+safety = "actuate"
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":BODeplot:ENABle {value}"
+get    = ":BODeplot:ENABle?"
+
+[[command]]
+id     = "bode.run"
+doc    = "Start or stop the sweep."
+safety = "actuate"
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":BODeplot:RUNStop {value}"
+get    = ":BODeplot:RUNStop?"
+
+[[command]]
+id     = "bode.sweep"
+doc    = "Logarithmic or linear sweep."
+safety = "actuate"
+args   = [
+  { name = "value", type = "enum", values = ["LOG", "LINE"] },
+]
+set    = ":BODeplot:SWEeptype {value}"
+get    = ":BODeplot:SWEeptype?"
+
+[[command]]
+id     = "bode.input"
+doc    = "Channel at the input of the circuit."
+safety = "actuate"
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":BODeplot:REF:IN {value}"
+get    = ":BODeplot:REF:IN?"
+
+[[command]]
+id     = "bode.output"
+doc    = "Channel at the output of the circuit."
+safety = "actuate"
+args   = [
+  { name = "value", type = "enum", values = ["CHANnel1", "CHANnel2", "CHANnel3", "CHANnel4"] },
+]
+set    = ":BODeplot:REF:OUT {value}"
+get    = ":BODeplot:REF:OUT?"
+
+[[command]]
+id     = "bode.start"
+doc    = "First frequency."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "Hz", min = 10, max = 24.99e6 },
+]
+set    = ":BODeplot:STARt {value}"
+get    = ":BODeplot:STARt?"
+
+[[command]]
+id     = "bode.stop"
+doc    = "Last frequency."
+safety = "actuate"
+args   = [
+  { name = "value", type = "quantity", unit = "Hz", min = 100, max = 25e6 },
+]
+set    = ":BODeplot:STOP {value}"
+get    = ":BODeplot:STOP?"
+
+[[command]]
+id     = "bode.points"
+doc    = "Points per decade."
+safety = "actuate"
+args   = [
+  { name = "value", type = "int", min = 10, max = 300 },
+]
+set    = ":BODeplot:POINts {value}"
+get    = ":BODeplot:POINts?"
+
+[[command]]
+id     = "bode.amplitude"
+doc    = "Amplitude of the sweep, for the whole range (all) or from one frequency on."
+safety = "actuate"
+args   = [
+  { name = "range", type = "enum", values = ["ALL", "10", "100", "1K", "10K", "100K", "1M", "10M", "25M"] },
+  { name = "value", type = "quantity", unit = "V", min = 20e-3, max = 5 },
+]
+set    = ":BODeplot:VOLTage {range},{value}"
+get    = ":BODeplot:VOLTage? {range}"
+
+# ---- Network ---------------------------------------------------------------
+
+[[command]]
+id     = "lan.status"
+doc    = "State of the network connection, such as CONFIGURED or UNLINK."
+get    = ":LAN:STATus?"
+returns = { type = "string" }
+
+[[command]]
+id     = "lan.visa"
+doc    = "VISA address of the instrument in the network."
+get    = ":LAN:VISA?"
+returns = { type = "string" }
+
+[[command]]
+id     = "lan.mac"
+doc    = "MAC address of the network port."
+get    = ":LAN:MAC?"
+returns = { type = "string" }
+
+[[command]]
+id     = "lan.dhcp_server"
+doc    = "Address of the DHCP server."
+get    = ":LAN:DSERver?"
+returns = { type = "string" }
+
+[[command]]
+id     = "lan.dhcp"
+doc    = "Get the address from a DHCP server. Takes effect with lan.apply."
+safety = "actuate"
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":LAN:DHCP {value}"
+get    = ":LAN:DHCP?"
+
+[[command]]
+id     = "lan.auto_ip"
+doc    = "Choose an address by itself when there is no DHCP server. Takes effect with lan.apply."
+safety = "actuate"
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":LAN:AUToip {value}"
+get    = ":LAN:AUToip?"
+
+[[command]]
+id     = "lan.static"
+doc    = "Use the address set here. Takes effect with lan.apply."
+safety = "actuate"
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":LAN:MANual {value}"
+get    = ":LAN:MANual?"
+
+[[command]]
+id     = "lan.address"
+doc    = "IP address. Takes effect with lan.apply."
+safety = "actuate"
+args   = [
+  { name = "value", type = "text" },
+]
+set    = ":LAN:IPADdress {value}"
+get    = ":LAN:IPADdress?"
+
+[[command]]
+id     = "lan.netmask"
+doc    = "Subnet mask. Takes effect with lan.apply."
+safety = "actuate"
+args   = [
+  { name = "value", type = "text" },
+]
+set    = ":LAN:SMASk {value}"
+get    = ":LAN:SMASk?"
+
+[[command]]
+id     = "lan.gateway"
+doc    = "Gateway. Takes effect with lan.apply."
+safety = "actuate"
+args   = [
+  { name = "value", type = "text" },
+]
+set    = ":LAN:GATeway {value}"
+get    = ":LAN:GATeway?"
+
+[[command]]
+id     = "lan.dns"
+doc    = "DNS server. Takes effect with lan.apply."
+safety = "actuate"
+args   = [
+  { name = "value", type = "text" },
+]
+set    = ":LAN:DNS {value}"
+get    = ":LAN:DNS?"
+
+[[command]]
+id     = "lan.mdns"
+doc    = "Announce the instrument in the network, so that discovery finds it. Takes effect with lan.apply."
+safety = "actuate"
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":LAN:MDNS {value}"
+get    = ":LAN:MDNS?"
+
+[[command]]
+id     = "lan.host_name"
+doc    = "Host name. Takes effect with lan.apply."
+safety = "actuate"
+args   = [
+  { name = "value", type = "text" },
+]
+set    = ":LAN:HOST:NAME {value}"
+get    = ":LAN:HOST:NAME?"
+
+[[command]]
+id     = "lan.description"
+doc    = "Description in the network. Takes effect with lan.apply."
+safety = "actuate"
+args   = [
+  { name = "value", type = "text" },
+]
+set    = ":LAN:DESCription {value}"
+get    = ":LAN:DESCription?"
+
+[[command]]
+id     = "lan.apply"
+doc    = "Use the network settings. The connection may be lost."
+safety = "actuate"
+action = ":LAN:APPLy"
+
+# ---- System ----------------------------------------------------------------
+
+[[command]]
+id     = "system.beeper"
+doc    = "Beeper on or off."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":SYSTem:BEEPer {value}"
+get    = ":SYSTem:BEEPer?"
+
+[[command]]
+id     = "system.locked"
+doc    = "Lock the keys and the touch screen."
+args   = [
+  { name = "value", type = "bool" },
+]
+set    = ":SYSTem:LOCKed {value}"
+get    = ":SYSTem:LOCKed?"
+
+[[command]]
+id     = "system.aux_output"
+doc    = "Signal at the AUX OUT connector: a pulse for each trigger, or the result of the mask test."
+safety = "actuate"
+args   = [
+  { name = "value", type = "enum", values = ["TOUT", "PFAil"] },
+]
+set    = ":SYSTem:AOUTput {value}"
+get    = ":SYSTem:AOUTput?"
+
+[[command]]
+id     = "system.power_on_setup"
+doc    = "Settings after switching on: the last ones or the defaults."
+args   = [
+  { name = "value", type = "enum", values = ["LATest", "DEFault"] },
+]
+set    = ":SYSTem:PON {value}"
+get    = ":SYSTem:PON?"
+
+[[command]]
+id     = "system.power_on_start"
+doc    = "Whether the instrument waits for the power key (default) or starts as soon as it has power (open)."
+args   = [
+  { name = "value", type = "enum", values = ["DEFault", "OPEN"] },
+]
+set    = ":SYSTem:PSTatus {value}"
+get    = ":SYSTem:PSTatus?"
+
+[[command]]
+id     = "system.modules"
+doc    = "Hardware options, 1 for present: the first is the logic analyzer, the second the generator."
+get    = ":SYSTem:MODules?"
+returns = { type = "string" }
+
+[[command]]
+id     = "system.scpi_version"
+doc    = "Version of the SCPI standard it follows."
+get    = ":SYSTem:VERSion?"
+returns = { type = "string" }
+
+[[command]]
+id     = "system.reset"
+doc    = "Restore the factory default setup. Overwrites the current setup."
+safety = "actuate"
+action = "*RST"
+settle_ms = 3000
+
+[[command]]
+id     = "system.restart"
+doc    = "Start the instrument again. The connection is lost."
+safety = "actuate"
+action = ":SYSTem:RESet"

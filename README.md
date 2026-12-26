@@ -186,6 +186,7 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `riden.rd6006` | Riden RD6006 (Modbus) | **untested** | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
 | `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | **untested** | as the RD6006, with their current scaling |
 | `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | **untested** | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
+| `rigol.dho900` | Rigol DHO914, DHO924, DHO914S, DHO924S | **partly verified** | the whole programming guide: channels, digital channels, timebase, all triggers, 34 measurements, cursors, math and FFT, decoding, recording, mask test, generator of the S models, 16-bit waveform capture, screenshot |
 | `rigol.dp800` | Rigol DP831, DP832 power supplies | **untested** | per-channel voltage, current, output, CV/CC mode, over-voltage and over-current protection, measurements |
 | `rigol.ds1000z` | Rigol DS1054Z, DS1074Z, DS1104Z, -S, Plus, MSO1000Z | **untested** | channels, timebase, edge trigger, acquisition, 18 measurements, waveform capture, screenshot |
 | `robotell.usb_can` | Robotell USB-CAN adapter | **partly verified** on one adapter (Windows x64): connect, settings, filters | send and receive CAN frames, bit rate, fourteen filters, retransmission and recovery |

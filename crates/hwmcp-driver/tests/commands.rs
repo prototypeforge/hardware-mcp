@@ -283,6 +283,36 @@ fn waveform_decoding_applies_the_preamble() {
     assert!(driver("keysight.truevolt").waveform_setup(1).is_err());
 }
 
+/// The table of decoded data has several lines, so it is read as a block.
+#[test]
+fn a_block_is_a_type_of_reply_only() {
+    let scope = driver("rigol.dho900");
+    let bus = json!({ "bus": 1 });
+    let plan = scope.plan("bus.data", bus.as_object().unwrap()).unwrap();
+    assert!(plan.block);
+    assert!(!scope.plan("bus.type", bus.as_object().unwrap()).unwrap().block);
+    let argument = r#"id = "x.y"
+        doc = "Something."
+        args = [{ name = "value", type = "block" }]
+        action = "X {value}""#;
+    assert!(with_command(argument).is_err());
+}
+
+/// Format 1 in the preamble means two bytes per sample, the low one first.
+#[test]
+fn waveform_decoding_reads_two_byte_samples() {
+    let scope = driver("rigol.dho900");
+    let (capture, _) = scope.waveform_setup(1).unwrap();
+    let preamble = "1,0,3,1,2.000000E-8,-1.000000E-5,0.000000,1.0000E-03,0,32768";
+    let wave = capture
+        .decode(preamble, &[0x00, 0x80, 0x01, 0x80, 0xFF, 0x7F])
+        .unwrap();
+    let millivolts: Vec<f64> = wave.samples.iter().map(|v| (v * 1000.0).round()).collect();
+    assert_eq!(millivolts, [0.0, 1.0, -1.0]);
+    let error = capture.decode(preamble, &[0, 128, 0]).unwrap_err().to_string();
+    assert!(error.contains("two-byte"), "{error}");
+}
+
 #[test]
 fn descriptor_mistakes_are_caught_at_load_time() {
     let ok = r#"id = "output.voltage"
