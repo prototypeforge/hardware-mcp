@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `realtek.rtlsdr_r820t` | RTL-SDR sticks (RTL2832U with R820T / R820T2) | simulator only | receive only: spectrum 24 to 1766 MHz and signal level, **uncalibrated**; frequency, gain, sample rate, correction, short I/Q captures |
+| `realtek.rtlsdr_r820t` | RTL-SDR sticks (RTL2832U with R820T / R820T2) | **untested**, simulator only | receive only: spectrum 24 to 1766 MHz and signal level, **uncalibrated**; frequency, gain, sample rate, correction, short I/Q captures |
 
 `rtlsdr://` opens a DVB-T stick with an RTL2832U and an R820T or R820T2 tuner,
 as a receiver for 24 to 1766 MHz. Written from the tuner's register description

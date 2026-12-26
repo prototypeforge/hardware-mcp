@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `dymo.labelmanager` | DYMO LabelManager 280 and LabelManager PnP (USB), 12 mm D1 tape | untested on hardware | text and QR labels through `print_label`, status, tape colours, feed |
+| `dymo.labelmanager` | DYMO LabelManager 280 and LabelManager PnP (USB), 12 mm D1 tape | **untested** | text and QR labels through `print_label`, status, tape colours, feed |
 
 `dymo://` opens the printer on USB. The adapter speaks the D1 tape protocol on the bulk endpoints of
 the printer-class interface (interface 0, OUT 0x05, IN 0x85) and offers a text façade: `MODEL?`,

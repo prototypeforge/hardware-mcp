@@ -186,6 +186,7 @@ function renderDevices() {
     if (d.can_scan_spectrum) chips.append(el("span", "chip", "spectrum"));
     if (d.can_print_labels) chips.append(el("span", "chip", "prints labels"));
     if (d.driver_status === "untested") chips.append(el("span", "chip warn", "driver not verified on hardware"));
+    if (d.driver_status === "partly_verified") chips.append(el("span", "chip warn", "driver partly verified on hardware"));
     card.append(chips);
     const latest = readings.get(d.alias);
     if (latest && latest.size) {

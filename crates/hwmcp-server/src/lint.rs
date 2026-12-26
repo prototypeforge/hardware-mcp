@@ -281,15 +281,15 @@ fn share(part: usize, whole: usize) -> String {
 /// One line per driver: what it declares and what recorded sessions exercise.
 pub fn coverage_table(registry: &Registry, usage: &Usage) -> String {
     let mut out = format!(
-        "{:<22} {:<10} {:<8} {:>8} {:>10} {:>9}\n",
+        "{:<22} {:<15} {:<8} {:>8} {:>10} {:>9}\n",
         "driver", "status", "declared", "sessions", "commands", "measures"
     );
     for driver in registry.drivers() {
         let (commands, quantities) = usage.exercised(driver);
         out.push_str(&format!(
-            "{:<22} {:<10} {:<8} {:>8} {:>10} {:>9}\n",
+            "{:<22} {:<15} {:<8} {:>8} {:>10} {:>9}\n",
             driver.id,
-            format!("{:?}", driver.status).to_lowercase(),
+            driver.status.name(),
             format!("{:?}", driver.coverage).to_lowercase(),
             usage.sessions.get(&driver.id).copied().unwrap_or(0),
             share(commands.len(), driver.commands.len()),
@@ -343,7 +343,7 @@ pub fn coverage_detail(driver: &Driver, usage: &Usage, reference: Option<&str>) 
         "{} ({})\n  status: {}, declared coverage: {}\n  recorded sessions: {}\n",
         driver.id,
         driver.name,
-        format!("{:?}", driver.status).to_lowercase(),
+        driver.status.name(),
         format!("{:?}", driver.coverage).to_lowercase(),
         usage.sessions.get(&driver.id).copied().unwrap_or(0),
     );

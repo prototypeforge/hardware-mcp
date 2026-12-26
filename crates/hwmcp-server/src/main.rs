@@ -384,10 +384,10 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                     .map(|c| format!("{c:?}").to_lowercase())
                     .collect();
                 println!(
-                    "{:<22} {:<10} {:<10} {:<17} {}",
+                    "{:<22} {:<10} {:<15} {:<17} {}",
                     d.id,
                     d.protocol.name(),
-                    format!("{:?}", d.status).to_lowercase(),
+                    d.status.name(),
                     classes.join(","),
                     d.name
                 );

@@ -226,7 +226,7 @@ An instrument is only ever matched against drivers for the protocol of the addre
 
 "Complete" is a property of each driver, so it is made measurable:
 
-- each descriptor declares a `status` (verified, untested, simulated), a `coverage` level and notes on
+- each descriptor declares a `status` (verified, partly_verified, untested, simulated), a `coverage` level and notes on
   what is not mapped,
 - each descriptor lists sample identities that the loader and the tests check,
 - the loader validates ids, types, units, ranges and templates; a conformance suite then runs every

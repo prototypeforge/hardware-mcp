@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `weact.power_monitor_mini` | WeAct Studio Power Monitor Mini V1 | contributor-tested on Windows x64, firmware V1.0.0.1, DC input | voltage, current, power and their peaks, charge and energy, uptime, input kind, shunt; USB-PD source steps and requests, on the simulator only |
+| `weact.power_monitor_mini` | WeAct Studio Power Monitor Mini V1 | **partly verified** on one meter (Windows x64), DC input | voltage, current, power and their peaks, charge and energy, uptime, input kind, shunt; USB-PD source steps and requests, on the simulator only |
 
 `weact://COM15` opens the meter's USB serial port; its speed does not matter.
 The protocol is WeAct's own, in the user manual and Python library of
@@ -25,3 +25,9 @@ of the missing PD queries; the transcript is
 [`power-monitor-mini-v1.0.0.1-dc.session`](../../drivers/weact/sessions/power-monitor-mini-v1.0.0.1-dc.session),
 with COM1 and a made-up serial number. The PD steps and requests are tested on
 `sim://weact` only, which offers 5 to 20 V at 3 A and draws 0.5 A.
+
+## Tested on hardware
+
+| Date | Product and firmware | System | Worked | Not tested | Evidence |
+|---|---|---|---|---|---|
+| 2026-12-22 | firmware V1.0.0.1, 5.15 V DC, nothing drawn | Windows x64 | every read, `counter.reset`, refusal of PD requests on a DC input | USB-PD steps and requests, a current | [recording](../../drivers/weact/sessions/power-monitor-mini-v1.0.0.1-dc.session) |
