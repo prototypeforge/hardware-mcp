@@ -10,6 +10,7 @@ use serde_json::{json, Map, Value};
 use crate::{Adapter, Checked, Target, UsbDevice};
 
 pub mod facade;
+pub mod ftdi;
 pub mod sim;
 
 pub struct Ft4232h;
@@ -80,7 +81,7 @@ impl Adapter for Ft4232h {
 
     async fn open(&self, address: &DeviceAddress, timeout: Duration) -> Result<Box<dyn Transport>> {
         let (channel, serial) = channel_and_serial(&address.rest).map_err(Error::InvalidAddress)?;
-        let open = move || hwmcp_transport::ftdi::open(channel, serial.as_deref());
+        let open = move || ftdi::open(channel, serial.as_deref());
         let port = tokio::task::spawn_blocking(open)
             .await
             .map_err(|e| Error::Transport(format!("FT4232H task failed: {e}")))??;

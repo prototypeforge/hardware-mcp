@@ -333,6 +333,10 @@ const KINDS: &[(DeviceClass, &[&str])] = &[
     ),
     (DeviceClass::ElectronicLoad, &["electronic load", "load"]),
     (
+        DeviceClass::LabelPrinter,
+        &["label printer", "printer", "labeler", "labeller", "label maker"],
+    ),
+    (
         DeviceClass::LogicAnalyzer,
         &[
             "logic analyzer",
@@ -507,6 +511,7 @@ mod tests {
             can_screenshot: false,
             can_sweep: false,
             can_scan_spectrum: false,
+            can_print_labels: false,
             policy: PolicySummary {
                 raw: Default::default(),
                 actuate: Default::default(),

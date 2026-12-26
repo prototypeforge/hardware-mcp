@@ -11,8 +11,8 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
+use super::ftdi::{BitMode, FtdiPort, Line};
 use hwmcp_core::{Error, Result};
-use hwmcp_transport::ftdi::{BitMode, FtdiPort, Line};
 
 pub const MEMORY: u8 = 0x50;
 pub const IDCODE: u32 = 0x1234_5A5B;

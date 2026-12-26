@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0-alpha.5"
+version = "0.1.0-alpha.6"
 edition = "2021"
 rust-version = "1.88"
 license = "MIT"
@@ -18,6 +18,7 @@ hwmcp-devices = { path = "crates/hwmcp-devices" }
 hwmcp-session = { path = "crates/hwmcp-session" }
 hwmcp-sim = { path = "crates/hwmcp-sim" }
 hwmcp-discovery = { path = "crates/hwmcp-discovery" }
+hwmcp-label = { path = "crates/hwmcp-label" }
 
 bpio2 = { git = "https://github.com/DangerousPrototypes/BusPirate-BPIO2-flatbuffer-interface", rev = "eb898441a4ed2dd5019e511f2a374ff555f30309" }
 flatbuffers = "25.2.10"
@@ -30,6 +31,7 @@ bytes = "1"
 h2 = "0.4"
 http = "1"
 prost = "0.14"
+fontdue = "0.9"
 futures-util = { version = "0.3", default-features = false }
 nusb = { version = "0.2", features = ["tokio"] }
 windows-sys = { version = "0.61", features = [
@@ -41,6 +43,7 @@ windows-sys = { version = "0.61", features = [
   "Win32_System_LibraryLoader",
   "Win32_System_Threading",
 ] }
+qrcode = { version = "0.15", default-features = false }
 regex = "1"
 rmcp = { version = "3.16", default-features = false, features = ["base64", "elicitation", "macros", "server", "schemars", "transport-io", "transport-streamable-http-server"] }
 schemars = "1"
