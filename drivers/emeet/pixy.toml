@@ -1,0 +1,372 @@
+# EMEET PIXY 4K webcam on a two-axis gimbal, on its video and HID interfaces.
+[driver]
+id       = "emeet.pixy"
+name     = "EMEET PIXY webcam"
+class    = ["camera"]
+protocol = "pixy"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["EMEET,PIXY,,20.04"]
+notes = """
+Connect with pixy:// , or pixy://<usb-serial> to pick one of several. Windows
+only so far; nothing has to be installed there. Connecting leaves the video off.
+The `screenshot` tool takes a picture. If the video is off it switches it on,
+waits about 2.5 s for exposure and focus, and switches it off again. For several
+pictures in a row switch video.enabled on first: each then takes a moment. While
+the video is on, the camera's light is on and no other program can use it; if
+another program has the camera, pictures fail saying so, and aiming still works.
+The default size of 1920x1080 stays below the 1 MB up to which the model sees the
+picture; the file is saved at any size.
+To look at something else use aim.pan and aim.tilt, in degrees from the middle,
+and take a new picture: the commands return when the camera has arrived. The zoom
+goes to 1.5 times. Without zoom the picture is about 60 degrees wide, so something
+at its edge is about 30 degrees away.
+In privacy mode the lens is folded away; pictures and motion are refused until
+privacy.end, which the operator has to allow. While it tracks a person it cannot
+be aimed.
+Checked on one camera with firmware 20.04 on Windows 11: pictures, motion, zoom,
+presets, privacy mode, and every setting written and read back. That tracking
+really follows someone, and what each setting does to picture or sound, was not.
+Presets, orientation, gestures, the microphone mode and privacy.after are kept by
+the camera and hold for every program and computer that uses it.
+The PIXY 2K (328f:0118) is described as speaking the same protocol, but was not
+tried and is not recognized. Not mapped: the position the camera takes at power-on.
+"""
+
+[identify]
+manufacturer = "EMEET"
+model        = "MODEL?"
+serial       = "SERIAL?"
+firmware     = "FW?"
+
+[[match]]
+idn = { manufacturer = "EMEET", model = "PIXY" }
+
+[capability.screenshot]
+query = "SNAP?"
+
+[[command]]
+id     = "status.all"
+doc    = "Everything about the camera as JSON: mode, video, where it looks (told and actual, in degrees), zoom, speeds, tracking, privacy timer, orientation, microphone mode."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id     = "status.ranges"
+doc    = "The camera's controls as JSON, each with its value, limits, default, and whether it is automatic."
+safety = "read"
+get    = "RANGES?"
+
+[[command]]
+id        = "status.mode"
+dashboard = "Mode"
+doc       = "What the camera is doing: standard (video on, standing still), tracking (following a person), privacy (lens folded away) or standby (video off)."
+safety    = "read"
+get       = "MODE?"
+returns   = { type = "enum", values = ["STANDARD", "TRACKING", "PRIVACY", "STANDBY"] }
+
+[[command]]
+id     = "video.size"
+doc    = "Size of the pictures. 1920x1080 for most things; 3840x2160 to read small print; a picture over 1 MB is only saved, not shown."
+safety = "configure"
+args   = [{ name = "size", type = "enum", values = ["640X360", "640X480", "800X600", "960X720", "1024X576", "1280X720", "1280X960", "1920X1080", "2560X1440", "3840X2160"] }]
+set    = "SIZE {size}"
+get    = "SIZE?"
+
+[[command]]
+id        = "video.enabled"
+dashboard = "Video on"
+doc       = "Keep the video on, so that pictures come at once instead of after 2.5 s. The camera's light is on and other programs cannot use it. Switched off on disconnect. A single picture does not need it."
+safety    = "configure"
+args      = [{ name = "state", type = "bool" }]
+set       = "VIDEO {state}"
+get       = "VIDEO?"
+
+[[command]]
+id        = "aim.pan"
+dashboard = "Pan (degrees)"
+doc       = "Turn the camera sideways, in degrees from the middle. To the right as seen in the picture is negative. Returns when it has arrived."
+safety    = "configure"
+args      = [{ name = "degrees", type = "int", min = -150, max = 150 }]
+set       = "PAN {degrees}"
+get       = "PAN?"
+
+[[command]]
+id        = "aim.tilt"
+dashboard = "Tilt (degrees)"
+doc       = "Turn the camera up (positive) or down (negative), in degrees from level. Below -52 it would only fold into its base. Returns when it has arrived."
+safety    = "configure"
+args      = [{ name = "degrees", type = "int", min = -52, max = 90 }]
+set       = "TILT {degrees}"
+get       = "TILT?"
+
+[[command]]
+id        = "aim.zoom"
+dashboard = "Zoom (%)"
+doc       = "Zoom in percent: 100 is the whole picture, 150 is 1.5 times closer."
+safety    = "configure"
+args      = [{ name = "percent", type = "int", min = 100, max = 150 }]
+set       = "ZOOM {percent}"
+get       = "ZOOM?"
+
+[[command]]
+id     = "aim.home"
+doc    = "Look straight ahead with no zoom."
+safety = "configure"
+action = "HOME"
+
+[[command]]
+id     = "aim.pan_speed"
+doc    = "How fast the camera turns sideways, in degrees a second. 60 after power-on."
+safety = "configure"
+args   = [{ name = "speed", type = "int", min = 5, max = 240 }]
+set    = "SPEED:PAN {speed}"
+get    = "SPEED:PAN?"
+
+[[command]]
+id     = "aim.tilt_speed"
+doc    = "How fast the camera turns up and down, in degrees a second. 60 after power-on."
+safety = "configure"
+args   = [{ name = "speed", type = "int", min = 5, max = 240 }]
+set    = "SPEED:TILT {speed}"
+get    = "SPEED:TILT?"
+
+[[command]]
+id     = "preset.place"
+doc    = "One of the three places the camera remembers, as JSON: whether it is in use, and its pan and tilt in degrees."
+safety = "read"
+args   = [{ name = "slot", type = "int", min = 1, max = 3 }]
+get    = "PRESET? {slot}"
+
+[[command]]
+id     = "preset.go"
+doc    = "Look where a preset points. The zoom stays as it is."
+safety = "configure"
+args   = [{ name = "slot", type = "int", min = 1, max = 3 }]
+action = "PRESET:GO {slot}"
+
+[[command]]
+id     = "preset.save"
+doc    = "Keep the present direction as a preset, in the camera. Replaces what the slot holds: read preset.place first and ask before overwriting one."
+safety = "configure"
+args   = [{ name = "slot", type = "int", min = 1, max = 3 }]
+action = "PRESET:SAVE {slot}"
+
+[[command]]
+id     = "preset.erase"
+doc    = "Empty a preset. What it held is lost."
+safety = "configure"
+args   = [{ name = "slot", type = "int", min = 1, max = 3 }]
+action = "PRESET:ERASE {slot}"
+
+[[command]]
+id     = "tracking.enabled"
+doc    = "Follow a person by turning the camera. Needs the video, so it switches it on for as long as it tracks. The camera cannot be aimed meanwhile."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+set    = "TRACK {state}"
+get    = "TRACK?"
+
+[[command]]
+id     = "tracking.framing"
+doc    = "What tracking keeps in the picture: auto (the camera chooses), the face, or the upper body."
+safety = "configure"
+args   = [{ name = "what", type = "enum", values = ["AUTO", "FACE", "UPPER_BODY"] }]
+set    = "FRAMING {what}"
+get    = "FRAMING?"
+
+[[command]]
+id     = "privacy.begin"
+doc    = "Fold the lens away and switch the video off. Pictures and motion are refused until privacy.end. Always allowed; ending it is not."
+safety = "configure"
+action = "PRIVACY:BEGIN"
+
+[[command]]
+id     = "privacy.end"
+doc    = "End the privacy mode: the lens comes out and the camera can take pictures again. Only when the user asks for it."
+safety = "actuate"
+action = "PRIVACY:END"
+
+[[command]]
+id     = "privacy.after"
+doc    = "Seconds without video after which the camera goes into privacy mode by itself; 0 for never. Kept by the camera."
+safety = "configure"
+args   = [{ name = "seconds", type = "int", min = 0, max = 3600 }]
+set    = "PRIVACY:AFTER {seconds}"
+get    = "PRIVACY:AFTER?"
+
+[[command]]
+id     = "focus.value"
+doc    = "Focus by hand, 0 to 1023. Switches the automatic focus off."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 1023 }]
+set    = "FOCUS {value}"
+get    = "FOCUS?"
+
+[[command]]
+id     = "focus.auto"
+doc    = "Automatic focus. Switching it off keeps the focus where it is."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+set    = "FOCUS:AUTO {state}"
+get    = "FOCUS:AUTO?"
+
+[[command]]
+id     = "focus.subject"
+doc    = "What focus and exposure go by: the centre of the picture, faces, or the point last given to focus.point."
+safety = "configure"
+args   = [{ name = "what", type = "enum", values = ["CENTRE", "FACE", "POINT"] }]
+set    = "SUBJECT {what}"
+get    = "SUBJECT?"
+
+[[command]]
+id     = "focus.point"
+doc    = "Focus and expose for a point of the picture, in percent from the left and from the top: a display to be read, for example."
+safety = "configure"
+args   = [
+  { name = "x", type = "int", min = 0, max = 100 },
+  { name = "y", type = "int", min = 0, max = 100 },
+]
+action = "SUBJECT:POINT {x},{y}"
+
+[[command]]
+id     = "exposure.value"
+doc    = "Exposure time by hand, as a power of two of a second: -5 is 1/32 s, -10 about 1/1000 s. Shorter against glowing displays and flicker. Switches the automatic exposure off."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = -13, max = -1 }]
+set    = "EXPOSURE {value}"
+get    = "EXPOSURE?"
+
+[[command]]
+id     = "exposure.auto"
+doc    = "Automatic exposure."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+set    = "EXPOSURE:AUTO {state}"
+get    = "EXPOSURE:AUTO?"
+
+[[command]]
+id     = "white_balance.value"
+doc    = "White balance by hand, in kelvin. Switches the automatic white balance off."
+safety = "configure"
+args   = [{ name = "kelvin", type = "int", min = 2300, max = 7500 }]
+set    = "WHITEBALANCE {kelvin}"
+get    = "WHITEBALANCE?"
+
+[[command]]
+id     = "white_balance.auto"
+doc    = "Automatic white balance."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+set    = "WHITEBALANCE:AUTO {state}"
+get    = "WHITEBALANCE:AUTO?"
+
+[[command]]
+id     = "picture.brightness"
+doc    = "Brightness, 128 by default."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 255 }]
+set    = "BRIGHTNESS {value}"
+get    = "BRIGHTNESS?"
+
+[[command]]
+id     = "picture.contrast"
+doc    = "Contrast, 128 by default."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 255 }]
+set    = "CONTRAST {value}"
+get    = "CONTRAST?"
+
+[[command]]
+id     = "picture.hue"
+doc    = "Hue, 128 by default."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 255 }]
+set    = "HUE {value}"
+get    = "HUE?"
+
+[[command]]
+id     = "picture.saturation"
+doc    = "Colour saturation, 128 by default; 0 is black and white."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 255 }]
+set    = "SATURATION {value}"
+get    = "SATURATION?"
+
+[[command]]
+id     = "picture.sharpness"
+doc    = "Sharpness, 128 by default."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 255 }]
+set    = "SHARPNESS {value}"
+get    = "SHARPNESS?"
+
+[[command]]
+id     = "picture.gamma"
+doc    = "Gamma, 128 by default."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 255 }]
+set    = "GAMMA {value}"
+get    = "GAMMA?"
+
+[[command]]
+id     = "picture.gain"
+doc    = "Gain of the sensor, 0 to 100."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 100 }]
+set    = "GAIN {value}"
+get    = "GAIN?"
+
+[[command]]
+id     = "picture.backlight_compensation"
+doc    = "Compensation for a bright background: 1 off, 2 on."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 1, max = 2 }]
+set    = "BACKLIGHT {value}"
+get    = "BACKLIGHT?"
+
+[[command]]
+id     = "picture.reset"
+doc    = "Focus, exposure, white balance and everything under picture back to the camera's defaults, automatic where it can be."
+safety = "configure"
+action = "PICTURE:RESET"
+
+[[command]]
+id     = "orientation.mirror"
+doc    = "Mirror the picture left to right. Kept by the camera, for every program. Mirrored text cannot be read."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+set    = "MIRROR {state}"
+get    = "MIRROR?"
+
+[[command]]
+id     = "orientation.flip"
+doc    = "Turn the picture upside down, for a camera that hangs. Kept by the camera, for every program."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+set    = "FLIP {state}"
+get    = "FLIP?"
+
+[[command]]
+id     = "orientation.auto_rotate"
+doc    = "Turn the picture by itself when the camera stands on its side. Kept by the camera."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+set    = "AUTOROTATE {state}"
+get    = "AUTOROTATE?"
+
+[[command]]
+id     = "system.gestures"
+doc    = "Whether hand gestures control the camera. Kept by the camera."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+set    = "GESTURES {state}"
+get    = "GESTURES?"
+
+[[command]]
+id     = "system.microphone"
+doc    = "How the camera processes its microphones, for every program that records them: noise_cancel, live, or original. No sound is recorded here."
+safety = "configure"
+args   = [{ name = "mode", type = "enum", values = ["NOISE_CANCEL", "LIVE", "ORIGINAL"] }]
+set    = "AUDIO {mode}"
+get    = "AUDIO?"
