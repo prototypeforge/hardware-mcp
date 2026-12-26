@@ -44,3 +44,9 @@ stay near zero without a current. Linux has not been tried either.
 `sim://dps150` takes what it is sent, keeps its output 0.15 V below its 20 V
 input, changes the output at once, and sends a reading of its own before each
 answer.
+
+## Tested on hardware
+
+| Date | Product and firmware | System | Worked | Not tested | Evidence |
+|---|---|---|---|---|---|
+| 2026-12-21 | DPS-150, V1.0 / V1.2 | Windows x64 | every command, every setting read back | a load: CC mode, a protection that trips, power, charge and energy | [recording](../../drivers/fnirsi/sessions/dps150-v1.2-no-load.session) |

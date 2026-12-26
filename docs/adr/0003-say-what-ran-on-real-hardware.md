@@ -8,11 +8,11 @@
 Whoever connects an instrument, a person or a model, needs to know whether its driver has met one. Today
 that is said in several ways that do not agree:
 
-- **Too few states.** A definition is `verified`, `untested` or `simulated`. `fnirsi.dps150`, of which every
-  command ran on a real supply, is `untested`, and so is `rigol.dp800`, which nobody has connected. Clients
-  see only this field, as `driver_status`.
-- **Two meanings of `verified`.** In the README the maintainer has run it; in ADR 0001 it ran on the real
-  instrument.
+- **Too few states.** A definition is `verified`, `untested` or `simulated`. `ftdi.ft4232h`, which ran
+  in part on a real board, is `untested`, and so is `rigol.dp800`, which nobody has connected. Clients see
+  only this field, as `driver_status`.
+- **No clear meaning of `verified`.** In the README it was that the maintainer has run it, in ADR 0001 that it
+  ran on the real instrument. Neither says how much of it has to have run.
 - **Free text for the rest.** The device pages say "untested on hardware", "simulator only", "written and
   simulated", "partly tried" and "contributor-tested". The first three mean the same. The library test
   compares a page with its definition only for `verified`.
@@ -26,8 +26,8 @@ that is said in several ways that do not agree:
 |---|---|
 | `simulated` | The definition is for a simulator |
 | `untested` | It has not run on the real product. A simulator does not count |
-| `partly_verified` | Some of its commands and measurements worked on the real product |
-| `verified` | All of them did |
+| `partly_verified` | Some of its commands have run on the real product |
+| `verified` | Every command has. The page names conditions that were not tried, such as a load |
 
 It is not called `partial`, because `coverage = "partial"` already says how much of the product is mapped.
 
@@ -36,7 +36,7 @@ ran. Changing a protocol or a command that was tested puts its row back to "not 
 
 **The page says it in the same words.** The status in its table begins with `**untested**`,
 `**partly verified**` or `**verified**`; details may follow. If it is not `untested`, the page has this
-section:
+section, and otherwise it does not:
 
 ```markdown
 ## Tested on hardware
@@ -62,10 +62,10 @@ special-cased.
 ## Consequences
 
 - A client can tell a driver that has met its device from one that has not.
-- All pages of `docs/devices/` change once, in the pull request that implements this. Six definitions
-  become `partly_verified` or `verified`: `buspirate.5`, `fnirsi.dps150`, `ftdi.ft4232h`,
-  `robotell.usb_can`, `wch.ch9143` and `weact.power_monitor_mini`. Whether the NanoVNA and LiteVNA stay
-  `verified` is for whoever ran them to say.
+- All pages of `docs/devices/` change once, in the pull request that implements this. Five definitions
+  become `partly_verified`: `buspirate.5`, `ftdi.ft4232h`, `robotell.usb_can`, `wch.ch9143` and
+  `weact.power_monitor_mini`. Whether the NanoVNA and LiteVNA stay `verified` is for whoever ran them to
+  say; their pages have no details yet.
 - A version from before this change refuses a definition with the new value, given with `--drivers`.
 - A page can still claim too much. A session is better evidence than a sentence, but it is not required.
 

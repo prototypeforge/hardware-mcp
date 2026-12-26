@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `ftdi.ft4232h` | FTDI FT4232H, one channel at a time (Windows only) | contributor-tested on Windows x64: connect, pin levels, internal loopback, all pins inputs; the buses on the simulator only | I2C, SPI modes 0 and 2, JTAG, UART and single pins |
+| `ftdi.ft4232h` | FTDI FT4232H, one channel at a time (Windows only) | **partly verified** on one board (Windows x64): connect, pin levels, internal loopback, all pins inputs | I2C, SPI modes 0 and 2, JTAG, UART and single pins |
 
 `ft4232h://A` to `ft4232h://D` open one channel of the chip, and
 `ft4232h://A?serial=...` picks one of several chips. It is a bridge, not an
@@ -39,3 +39,9 @@ transcript is [`ft4232h-a-self-test.session`](../../drivers/ftdi/sessions/ft4232
 No pin was driven by a command. I2C, SPI, JTAG, the UART and pin outputs are
 tested on `sim://ft4232h` only, which has an I2C memory at 0x50, a JTAG device
 and loopbacks on its pins.
+
+## Tested on hardware
+
+| Date | Product and firmware | System | Worked | Not tested | Evidence |
+|---|---|---|---|---|---|
+| 2026-12-22 | FT4232HL_TTL V1.2 | Windows x64 | connect, pin levels, internal loopback, all pins inputs | I2C, SPI, JTAG, UART, driven pins | [recording](../../drivers/ftdi/sessions/ft4232h-a-self-test.session) |

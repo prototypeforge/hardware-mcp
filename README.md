@@ -128,7 +128,7 @@ id       = "rigol.ds1000z"
 name     = "Rigol DS1000Z / MSO1000Z oscilloscope"
 class    = ["oscilloscope"]
 protocol = "scpi"
-status   = "untested"            # verified | untested | simulated
+status   = "untested"            # verified | partly_verified | untested | simulated
 coverage = "partial"             # how much of the command set is mapped
 idn_examples = ["RIGOL TECHNOLOGIES,DS1054Z,DS1ZA170000000,00.04.04.SP3"]
 
@@ -171,36 +171,36 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 <!-- support table: written by scripts/support-table.sh at each release; do not edit -->
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 device, protocol, pins and power status; supply from 1.8 to 5 V without a load, all IO pins, pull-ups, I2C scan and transfers up to 400 kHz, VL53L0X ranging |
-| `cypress.fx2_logic8` | 8-channel, 24 MHz USB logic analyzers with a Cypress FX2LP | simulator only | timed, edge- and pulse-triggered captures; edges, frequency, duty cycle; I2C, SPI and serial decoding |
-| `dymo.labelmanager` | DYMO LabelManager 280 and LabelManager PnP (USB), 12 mm D1 tape | untested on hardware | text and QR labels through `print_label`, status, tape colours, feed |
-| `fichero.d11s` | Fichero D11s Bluetooth label printer (AiYin D11s), 12 mm tape | untested on hardware | text and QR labels through `print_label`, status, battery, density, kind of labels, shutdown time, feed |
+| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | **partly verified** on a REV10 board (Windows x64) | BPIO2 2.0 device, protocol, pins and power status; supply from 1.8 to 5 V without a load, all IO pins, pull-ups, I2C scan and transfers up to 400 kHz, VL53L0X ranging |
+| `cypress.fx2_logic8` | 8-channel, 24 MHz USB logic analyzers with a Cypress FX2LP | **untested**, simulator only | timed, edge- and pulse-triggered captures; edges, frequency, duty cycle; I2C, SPI and serial decoding |
+| `dymo.labelmanager` | DYMO LabelManager 280 and LabelManager PnP (USB), 12 mm D1 tape | **untested** | text and QR labels through `print_label`, status, tape colours, feed |
+| `fichero.d11s` | Fichero D11s Bluetooth label printer (AiYin D11s), 12 mm tape | **untested** | text and QR labels through `print_label`, status, battery, density, kind of labels, shutdown time, feed |
 | `fnirsi.dps150` | FNIRSI DPS-150 USB-C power supply | **verified** on a DPS-150 (V1.0 / V1.2, Windows x64) without a load | setpoints, output, CV/CC mode, protection levels and trip state, input voltage, temperature, measurements; every setting is read back |
-| `fnirsi.fnb58` | FNIRSI FNB58 USB tester | written and simulated; the hardware run is still to come | VBUS voltage, current, power, D+ and D-, temperature, charge and energy counted from the samples, the last 10 s of samples at 100/s |
-| `ftdi.ft4232h` | FTDI FT4232H, one channel at a time (Windows only) | contributor-tested on Windows x64: connect, pin levels, internal loopback, all pins inputs; the buses on the simulator only | I2C, SPI modes 0 and 2, JTAG, UART and single pins |
-| `greatscott.ubertooth_one` | Great Scott Gadgets Ubertooth One (USB) | untested on hardware | **receive only**: 2.4 GHz spectrum scan (1 MHz steps, **uncalibrated** levels), channel, modulation, squelch, high-gain mode, lights, firmware and board information. Nothing that transmits is mapped |
-| `keysight.truevolt` | Keysight 34460A, 34461A, 34465A, 34470A | untested on hardware | 9 measurement functions, DC voltage configuration, ranges, triggering, display text |
+| `fnirsi.fnb58` | FNIRSI FNB58 USB tester | **untested**, simulator only | VBUS voltage, current, power, D+ and D-, temperature, charge and energy counted from the samples, the last 10 s of samples at 100/s |
+| `ftdi.ft4232h` | FTDI FT4232H, one channel at a time (Windows only) | **partly verified** on one board (Windows x64): connect, pin levels, internal loopback, all pins inputs | I2C, SPI modes 0 and 2, JTAG, UART and single pins |
+| `greatscott.ubertooth_one` | Great Scott Gadgets Ubertooth One (USB) | **untested** | **receive only**: 2.4 GHz spectrum scan (1 MHz steps, **uncalibrated** levels), channel, modulation, squelch, high-gain mode, lights, firmware and board information. Nothing that transmits is mapped |
+| `keysight.truevolt` | Keysight 34460A, 34461A, 34465A, 34470A | **untested** | 9 measurement functions, DC voltage configuration, ranges, triggering, display text |
 | `nanovna.nanovna` | NanoVNA-H / -H4 (serial shell; not the V2 or LiteVNA) | **verified** on a NanoVNA | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
 | `nanovna.v2` | NanoVNA V2 family and LiteVNA 62 / 64 (binary protocol) | **verified** on a LiteVNA | S11 / S21 sweeps, **uncalibrated**; sweep settings, battery voltage (LiteVNA), hand the screen back |
-| `realtek.rtlsdr_r820t` | RTL-SDR sticks (RTL2832U with R820T / R820T2) | simulator only | receive only: spectrum 24 to 1766 MHz and signal level, **uncalibrated**; frequency, gain, sample rate, correction, short I/Q captures |
-| `riden.rd6006` | Riden RD6006 (Modbus) | untested on hardware | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
-| `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
-| `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | untested on hardware | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
-| `rigol.dp800` | Rigol DP831, DP832 power supplies | untested on hardware | per-channel voltage, current, output, CV/CC mode, over-voltage and over-current protection, measurements |
-| `rigol.ds1000z` | Rigol DS1054Z, DS1074Z, DS1104Z, -S, Plus, MSO1000Z | untested on hardware | channels, timebase, edge trigger, acquisition, 18 measurements, waveform capture, screenshot |
-| `robotell.usb_can` | Robotell USB-CAN adapter | contributor-tested on Windows x64: connect, settings, filters; frames on the simulator only | send and receive CAN frames, bit rate, fourteen filters, retransmission and recovery |
-| `saleae.logic` | Saleae Logic 8, Logic Pro 8, Logic Pro 16 | untested on hardware | timed, edge- and pulse-triggered and manual captures, digital and analog; edges, frequency, duty cycle, voltages; I2C, SPI and serial decoding. Needs Saleae's Logic 2 running |
-| `saleae.mso` | Saleae Logic MSO | untested on hardware | as `saleae.logic`, on its probes and scope channels, plus input ranges and level triggers. Needs Saleae's headless server |
-| `ti.cc_debugger` | TI CC Debugger, for the CC253x, CC254x and other 8051 radio chips | simulator only | halt, step, memory; flash read, page erase, verified write and full erase on the CC253x and CC254x |
-| `wch.ch9143` | WCH CH9143 USB / UART / BLE bridge (WeAct Studio board) | partly tried on Windows x64 | send and receive over the UART and Bluetooth; with its AT switch on, addresses, power, connection interval and UART settings |
-| `weact.power_monitor_mini` | WeAct Studio Power Monitor Mini V1 | contributor-tested on Windows x64, firmware V1.0.0.1, DC input | voltage, current, power and their peaks, charge and energy, uptime, input kind, shunt; USB-PD source steps and requests, on the simulator only |
+| `realtek.rtlsdr_r820t` | RTL-SDR sticks (RTL2832U with R820T / R820T2) | **untested**, simulator only | receive only: spectrum 24 to 1766 MHz and signal level, **uncalibrated**; frequency, gain, sample rate, correction, short I/Q captures |
+| `riden.rd6006` | Riden RD6006 (Modbus) | **untested** | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
+| `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | **untested** | as the RD6006, with their current scaling |
+| `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | **untested** | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
+| `rigol.dp800` | Rigol DP831, DP832 power supplies | **untested** | per-channel voltage, current, output, CV/CC mode, over-voltage and over-current protection, measurements |
+| `rigol.ds1000z` | Rigol DS1054Z, DS1074Z, DS1104Z, -S, Plus, MSO1000Z | **untested** | channels, timebase, edge trigger, acquisition, 18 measurements, waveform capture, screenshot |
+| `robotell.usb_can` | Robotell USB-CAN adapter | **partly verified** on one adapter (Windows x64): connect, settings, filters | send and receive CAN frames, bit rate, fourteen filters, retransmission and recovery |
+| `saleae.logic` | Saleae Logic 8, Logic Pro 8, Logic Pro 16 | **untested** | timed, edge- and pulse-triggered and manual captures, digital and analog; edges, frequency, duty cycle, voltages; I2C, SPI and serial decoding. Needs Saleae's Logic 2 running |
+| `saleae.mso` | Saleae Logic MSO | **untested** | as `saleae.logic`, on its probes and scope channels, plus input ranges and level triggers. Needs Saleae's headless server |
+| `ti.cc_debugger` | TI CC Debugger, for the CC253x, CC254x and other 8051 radio chips | **untested**, simulator only | halt, step, memory; flash read, page erase, verified write and full erase on the CC253x and CC254x |
+| `wch.ch9143` | WCH CH9143 USB / UART / BLE bridge (WeAct Studio board) | **partly verified** on one board (Windows x64), with its AT switch off | send and receive over the UART and Bluetooth; with its AT switch on, addresses, power, connection interval and UART settings |
+| `weact.power_monitor_mini` | WeAct Studio Power Monitor Mini V1 | **partly verified** on one meter (Windows x64), DC input | voltage, current, power and their peaks, charge and energy, uptime, input kind, shunt; USB-PD source steps and requests, on the simulator only |
 | `generic.scpi` | anything that answers `*IDN?` | n/a | identification and policy-gated `raw` only |
 | `sim.*` | built-in simulators | simulated | everything their descriptors declare |
 <!-- end of support table -->
 
 The rows come from the [device pages](docs/devices); a device added since the last release has its page there first.
 
-"Verified" means the driver has run on the real instrument, whoever ran it; the device page says what was tried and what was not. "Untested on hardware" means written from the manufacturer's programming guide (for the Riden, NanoVNA and
+"Verified" means every command of the driver has run on the real instrument, and "partly verified" that some have, whoever ran them; the device page says what was tried and what was not. "Untested" means written from the manufacturer's programming guide (for the Riden, NanoVNA and
 Ubertooth drivers: from open-source register maps and firmware sources) and checked for internal consistency, but
 never run against the real instrument. Each descriptor's `notes` say what it was written from and what it
 leaves out. Reports and recorded sessions are very welcome.

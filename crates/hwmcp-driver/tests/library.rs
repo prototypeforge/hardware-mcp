@@ -68,10 +68,16 @@ fn every_driver_for_real_hardware_has_its_page() {
             .lines()
             .find(|line| line.starts_with(&format!("| `{}` |", driver.id)))
             .unwrap_or_else(|| panic!("{}: no row for the support table", page.display()));
+        let status = format!("**{}**", driver.status.name().replace('_', " "));
+        assert!(
+            row.split(" | ").nth(2).is_some_and(|cell| cell.starts_with(&status)),
+            "{}: the status in the row must begin with {status}, as the descriptor says",
+            driver.id
+        );
         assert_eq!(
-            row.contains("**verified**"),
-            driver.status == Status::Verified,
-            "{}: the row and the descriptor disagree on whether it is verified",
+            text.lines().any(|line| line == "## Tested on hardware"),
+            driver.status != Status::Untested,
+            "{}: a page says what was \"Tested on hardware\" if anything was, and only then",
             driver.id
         );
         expected.insert(page.file_name().unwrap().to_owned());

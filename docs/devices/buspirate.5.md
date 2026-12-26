@@ -2,13 +2,12 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 device, protocol, pins and power status; supply from 1.8 to 5 V without a load, all IO pins, pull-ups, I2C scan and transfers up to 400 kHz, VL53L0X ranging |
+| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | **partly verified** on a REV10 board (Windows x64) | BPIO2 2.0 device, protocol, pins and power status; supply from 1.8 to 5 V without a load, all IO pins, pull-ups, I2C scan and transfers up to 400 kHz, VL53L0X ranging |
 
 A contributor tested all four read-only commands on 2026-12-20 using one
 USB-only Bus Pirate 5 REV10 on Windows x64, firmware `2deb6a4`, BPIO2 2.0.
-The board stayed in HiZ with the PSU and pull-ups off. The descriptor keeps
-`status = "untested"` pending maintainer verification and `coverage = "partial"`
-because SPI, UART, 1-Wire and the LED modes are not mapped yet.
+The board stayed in HiZ with the PSU and pull-ups off. The descriptor says
+`coverage = "partial"` because SPI, UART, 1-Wire and the LED modes are not mapped yet.
 
 | Physical test | Result | Evidence |
 | --- | --- | --- |
@@ -202,3 +201,9 @@ The [official Rust bindings](https://github.com/DangerousPrototypes/BusPirate-BP
 are pinned by Git revision (0.2.1, Apache-2.0). They provide generated tables.
 The adapter uses the FlatBuffers verifier and the cobs crate for framing.
 No code generator, plugin or interpreter is required.
+
+## Tested on hardware
+
+| Date | Product and firmware | System | Worked | Not tested | Evidence |
+|---|---|---|---|---|---|
+| 2026-12-20 to 21 | Bus Pirate 5 REV10, firmware `2deb6a4` | Windows x64 | status, supply from 1.8 to 5 V, IO pins, pull-ups, I2C scan and transfers, VL53L0X ranging | a load on the supply; answers of more than 12 bytes; the single pin voltages and `power.enabled` are in no recording | [recordings](../../drivers/buspirate/sessions/) |

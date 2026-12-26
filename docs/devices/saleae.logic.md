@@ -2,7 +2,7 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `saleae.logic` | Saleae Logic 8, Logic Pro 8, Logic Pro 16 | untested on hardware | timed, edge- and pulse-triggered and manual captures, digital and analog; edges, frequency, duty cycle, voltages; I2C, SPI and serial decoding. Needs Saleae's Logic 2 running |
+| `saleae.logic` | Saleae Logic 8, Logic Pro 8, Logic Pro 16 | **untested** | timed, edge- and pulse-triggered and manual captures, digital and analog; edges, frequency, duty cycle, voltages; I2C, SPI and serial decoding. Needs Saleae's Logic 2 running |
 
 | Model | Supported | Through |
 | --- | --- | --- |
