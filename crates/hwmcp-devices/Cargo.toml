@@ -42,8 +42,16 @@ windows = { version = "0.62", features = [
 # The code that `windows::core::implement` generates names this crate.
 windows-core = "0.62"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# HANMATEK CO601: asks BlueZ, the Bluetooth service of Linux, over D-Bus.
+zbus = { version = "5", default-features = false, features = ["blocking-api", "tokio"] }
+
 [dev-dependencies]
 # The tests of a device run it through a whole session.
 hwmcp-driver.workspace = true
 hwmcp-session.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# HANMATEK CO601: the simulated BlueZ is at the other end of a socket, without a bus between.
+zbus = { version = "5", default-features = false, features = ["p2p"] }

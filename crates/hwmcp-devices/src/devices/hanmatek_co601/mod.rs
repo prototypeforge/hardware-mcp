@@ -11,10 +11,17 @@ use crate::{Adapter, Checked, OnDisconnect, Target};
 
 pub mod facade;
 pub mod link;
+#[cfg(target_os = "linux")]
+mod linux;
 pub mod meter;
 pub mod sim;
 #[cfg(windows)]
 mod windows;
+
+#[cfg(target_os = "linux")]
+use linux::LinuxLink as SystemLink;
+#[cfg(windows)]
+use windows::WindowsLink as SystemLink;
 
 pub struct HanmatekCo601;
 pub static ADAPTER: HanmatekCo601 = HanmatekCo601;
@@ -64,20 +71,20 @@ impl Adapter for HanmatekCo601 {
         OnDisconnect::Try
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     async fn open(&self, address: &DeviceAddress, _timeout: Duration) -> Result<Box<dyn Transport>> {
         let wanted = crate::given(&address.rest).map(String::from);
         let open = move || {
-            let link = windows::WindowsLink::open(wanted.as_deref())?;
+            let link = SystemLink::open(wanted.as_deref())?;
             Ok(Box::new(link) as Box<dyn link::Link>)
         };
         Ok(Box::new(facade::Facade::connect(open).await?))
     }
 
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     async fn open(&self, _address: &DeviceAddress, _timeout: Duration) -> Result<Box<dyn Transport>> {
         Err(hwmcp_core::Error::Unsupported(
-            "the HANMATEK CO601 is supported on Windows only so far; sim://hanmatek-co601 works everywhere"
+            "the HANMATEK CO601 is supported on Windows and Linux only so far; sim://hanmatek-co601 works everywhere"
                 .into(),
         ))
     }
