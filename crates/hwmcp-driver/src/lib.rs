@@ -669,7 +669,8 @@ impl WaveformCapture {
     }
 }
 
-/// Screenshot capability: one query returning an image as a binary block.
+/// Screenshot capability: one query returning an image as a binary block, of an
+/// instrument's display or of what a camera sees.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Screenshot {
@@ -845,9 +846,14 @@ impl Driver {
         }
 
         let protocol = raw.driver.protocol;
-        if protocol != Protocol::Scpi && (waveform.is_some() || raw.capability.screenshot.is_some()) {
+        if protocol != Protocol::Scpi && waveform.is_some() {
             return Err(err(
-                "waveform and screenshot capabilities need binary blocks, which only SCPI has".into(),
+                "the waveform capability needs binary blocks, which only SCPI has".into(),
+            ));
+        }
+        if matches!(protocol, Protocol::Modbus | Protocol::Shell) && raw.capability.screenshot.is_some() {
+            return Err(err(
+                "the screenshot capability needs a binary block, which only SCPI and adapters have".into(),
             ));
         }
         match (&raw.identify, protocol) {

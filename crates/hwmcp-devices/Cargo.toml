@@ -26,8 +26,16 @@ http.workspace = true
 prost.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-# FTDI FT4232H: loads FTDI's own library.
-windows-sys.workspace = true
+# FTDI FT4232H: loads FTDI's own library. EMEET PIXY: its HID reports.
+windows-sys = { workspace = true, features = ["Win32_Devices_HumanInterfaceDevice"] }
+# EMEET PIXY: video and camera controls are COM interfaces, which windows-sys does not have.
+windows = { version = "0.62", features = [
+  "Win32_Media_DirectShow",
+  "Win32_Media_MediaFoundation",
+  "Win32_System_Com",
+] }
+# The code that `windows::core::implement` generates names this crate.
+windows-core = "0.62"
 
 [dev-dependencies]
 # The tests of a device run it through a whole session.

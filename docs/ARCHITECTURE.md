@@ -132,7 +132,7 @@ is what lets the actor's "write, then read the error queue" discipline work for 
 
 The trade-off is deliberate: the alternative, a typed operation interface per protocol, would have
 multiplied the policy, recording and test machinery by the number of protocols. The cost is that binary
-block data (waveforms, screenshots) is only available over SCPI.
+waveforms are only available over SCPI, and screenshots over SCPI or from an adapter.
 
 Modbus and serial shells are shared by many instruments and live in `hwmcp-protocol`. The adapter of a
 single device lives in `hwmcp-devices`, in a folder of its own, behind the `Adapter` trait. The trait is
@@ -190,6 +190,7 @@ the spirit of the IVI instrument classes:
 | `electronic_load` | mode (CC/CV/CR/CP), level, input state |
 | `logic_analyzer` | channels, sample rate, trigger, edges, protocol decoding (as device commands so far; no portable tool) |
 | `label_printer` | labels with text and QR codes drawn to the tape, preview, status |
+| `camera` | pictures through `screenshot`; aim, zoom, focus and light as device commands |
 
 The portable tools (`measure`, `capture`, `sweep`, `spectrum`, `screenshot`, `print_label`) are implemented once per class against these
 capabilities. A device may belong to several classes (a scope with a built-in generator).

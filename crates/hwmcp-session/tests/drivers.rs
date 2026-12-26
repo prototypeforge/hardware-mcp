@@ -313,7 +313,11 @@ async fn simulators_implement_everything_their_drivers_declare() {
             }
         }
         if info.can_screenshot {
-            assert!(manager.screenshot("sim").await.unwrap().starts_with(PNG_MAGIC));
+            let image = manager.screenshot("sim").await.unwrap();
+            assert!(
+                image.starts_with(PNG_MAGIC) || image.starts_with(&[0xFF, 0xD8, 0xFF]),
+                "neither PNG nor JPEG"
+            );
         }
         if let Some(sweep) = &driver.sweep {
             let result = manager

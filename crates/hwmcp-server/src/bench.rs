@@ -336,6 +336,7 @@ const KINDS: &[(DeviceClass, &[&str])] = &[
         DeviceClass::LabelPrinter,
         &["label printer", "printer", "labeler", "labeller", "label maker"],
     ),
+    (DeviceClass::Camera, &["camera", "webcam", "cam"]),
     (
         DeviceClass::LogicAnalyzer,
         &[

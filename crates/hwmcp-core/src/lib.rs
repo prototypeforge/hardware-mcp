@@ -116,6 +116,8 @@ pub enum DeviceClass {
     LogicAnalyzer,
     /// Prints labels: the `print_label` tool.
     LabelPrinter,
+    /// Takes pictures: the `screenshot` tool.
+    Camera,
     /// No class capabilities; raw access only.
     Generic,
 }

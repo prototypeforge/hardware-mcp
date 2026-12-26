@@ -1371,7 +1371,7 @@ impl SessionManager {
         self.observe(alias, "print_label", request, summary, work).await
     }
 
-    /// Grab the instrument's display as an image file (usually PNG or BMP).
+    /// Grab the instrument's display, or what a camera sees, as an image file (PNG, BMP or JPEG).
     pub async fn screenshot(&self, alias: &str) -> Result<Vec<u8>> {
         let work = async {
             let driver = self.driver(alias).await?;
