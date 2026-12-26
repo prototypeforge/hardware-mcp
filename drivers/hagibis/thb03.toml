@@ -1,0 +1,112 @@
+# HAGiBiS THB03: an HDMI input for the computer, with the HDMI signal passed on to a monitor.
+[driver]
+id       = "hagibis.thb03"
+name     = "HAGiBiS THB03 HDMI capture stick"
+class    = ["camera"]
+protocol = "hagibis-thb03"
+status   = "verified"
+coverage = "partial"
+idn_examples = ["HAGiBiS,THB03,,31.00"]
+notes = """
+Connect with hagibis-thb03:// , or hagibis-thb03://<usb-serial> to pick one of
+several. Windows only so far; nothing has to be installed there. Connecting
+leaves the video off.
+The `screenshot` tool takes a picture of whatever is on the HDMI input: the screen
+of an oscilloscope, of a single-board computer, of a machine that does not start.
+If the video is off it switches it on, waits 1.5 s, and switches it off again. For
+several pictures in a row switch video.enabled on first. No other program can use
+the video meanwhile; if another program has it, pictures fail saying so.
+Whether there is a signal on the input cannot be read. A black or single-coloured
+picture may mean that nothing is connected or that the source sleeps.
+A picture over 1 MB is only saved, not shown to the model. Take 2560x1440 only to
+read small print.
+Every command was run on one stick on Windows 11, with a 1080p oscilloscope on its
+input. An input without a signal was not tried. Other sticks with the same chip, a
+MacroSilicon MS2131, have the same USB ids and are opened too; none was tried.
+Not mapped: sound, and anything about the input signal.
+"""
+
+[identify]
+manufacturer = "HAGiBiS"
+model        = "MODEL?"
+serial       = "SERIAL?"
+firmware     = "FW?"
+
+[[match]]
+idn = { manufacturer = "HAGiBiS", model = "THB03" }
+
+[capability.screenshot]
+query = "SNAP?"
+
+[[command]]
+id     = "status.all"
+doc    = "The name the stick gives itself, whether the video is on, the size of pictures and the picture settings, as JSON. Whether there is a signal on the input is not known; take a picture."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id     = "status.formats"
+doc    = "Every encoding, size and frame rate the stick can send, as JSON. Pictures are taken from MJPG."
+safety = "read"
+get    = "FORMATS?"
+
+[[command]]
+id     = "status.ranges"
+doc    = "The picture settings as JSON, each with its value, limits and default."
+safety = "read"
+get    = "RANGES?"
+
+[[command]]
+id     = "video.size"
+doc    = "Size of the pictures; the stick scales its input to it. 1920x1080 for most things."
+safety = "configure"
+args   = [{ name = "size", type = "enum", values = ["640X480", "720X480", "720X576", "800X600", "1024X768", "1280X720", "1280X960", "1280X1024", "1360X768", "1920X1080", "2560X1440"] }]
+set    = "SIZE {size}"
+get    = "SIZE?"
+
+[[command]]
+id        = "video.enabled"
+dashboard = "Video on"
+doc       = "Keep the video on, so that pictures come at once. Other programs cannot use the stick meanwhile. Switched off on disconnect. A single picture does not need it."
+safety    = "configure"
+args      = [{ name = "state", type = "bool" }]
+set       = "VIDEO {state}"
+get       = "VIDEO?"
+
+[[command]]
+id     = "picture.brightness"
+doc    = "Brightness, 0 to 100; 50 leaves the picture as it came in."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 100 }]
+set    = "BRIGHTNESS {value}"
+get    = "BRIGHTNESS?"
+
+[[command]]
+id     = "picture.contrast"
+doc    = "Contrast, 0 to 100; 50 leaves the picture as it came in."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 100 }]
+set    = "CONTRAST {value}"
+get    = "CONTRAST?"
+
+[[command]]
+id     = "picture.hue"
+doc    = "Hue, 0 to 100; 50 leaves the picture as it came in."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 100 }]
+set    = "HUE {value}"
+get    = "HUE?"
+
+[[command]]
+id     = "picture.saturation"
+doc    = "Colour saturation, 0 to 100; 50 leaves the picture as it came in."
+safety = "configure"
+args   = [{ name = "value", type = "int", min = 0, max = 100 }]
+set    = "SATURATION {value}"
+get    = "SATURATION?"
+
+[[command]]
+id     = "picture.reset"
+doc    = "Brightness, contrast, hue and saturation back to their defaults."
+safety = "configure"
+action = "PICTURE:RESET"
