@@ -18,7 +18,7 @@ instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators
 > discovery, a typed command model, measurements, waveform capture, frequency sweeps, spectrum scans, screenshots, an
 > operator safety policy with confirmations, session record / replay, driver lint and coverage tools, and
 > a daemon that shares the bench between several clients over HTTP, with a live view in the browser.
-> **Maintainer-verified hardware includes the LiteVNA and NanoVNA.** A contributor also tested all four
+> **Verified on the real device: LiteVNA, NanoVNA and FNIRSI DPS-150.** A contributor also tested all four
 > [Bus Pirate 5 status commands](docs/devices/buspirate.5.md) on a REV10 board.
 > [Add or request your instrument](#contributing). See [what works today](#what-works-today) and the
 > [roadmap](#roadmap); parts of this page marked *planned* describe the design being built towards.
@@ -175,7 +175,7 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `cypress.fx2_logic8` | 8-channel, 24 MHz USB logic analyzers with a Cypress FX2LP | simulator only | timed, edge- and pulse-triggered captures; edges, frequency, duty cycle; I2C, SPI and serial decoding |
 | `dymo.labelmanager` | DYMO LabelManager 280 and LabelManager PnP (USB), 12 mm D1 tape | untested on hardware | text and QR labels through `print_label`, status, tape colours, feed |
 | `fichero.d11s` | Fichero D11s Bluetooth label printer (AiYin D11s), 12 mm tape | untested on hardware | text and QR labels through `print_label`, status, battery, density, kind of labels, shutdown time, feed |
-| `fnirsi.dps150` | FNIRSI DPS-150 USB-C power supply | contributor-tested on Windows x64 | setpoints, output, CV/CC mode, protection levels and trip state, input voltage, temperature, measurements; every setting is read back |
+| `fnirsi.dps150` | FNIRSI DPS-150 USB-C power supply | **verified** on a DPS-150 (V1.0 / V1.2, Windows x64) without a load | setpoints, output, CV/CC mode, protection levels and trip state, input voltage, temperature, measurements; every setting is read back |
 | `fnirsi.fnb58` | FNIRSI FNB58 USB tester | written and simulated; the hardware run is still to come | VBUS voltage, current, power, D+ and D-, temperature, charge and energy counted from the samples, the last 10 s of samples at 100/s |
 | `ftdi.ft4232h` | FTDI FT4232H, one channel at a time (Windows only) | contributor-tested on Windows x64: connect, pin levels, internal loopback, all pins inputs; the buses on the simulator only | I2C, SPI modes 0 and 2, JTAG, UART and single pins |
 | `greatscott.ubertooth_one` | Great Scott Gadgets Ubertooth One (USB) | untested on hardware | **receive only**: 2.4 GHz spectrum scan (1 MHz steps, **uncalibrated** levels), channel, modulation, squelch, high-gain mode, lights, firmware and board information. Nothing that transmits is mapped |
@@ -200,7 +200,7 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 
 The rows come from the [device pages](docs/devices); a device added since the last release has its page there first.
 
-"Verified" means the maintainer has run the driver against the real instrument. "Untested on hardware" means written from the manufacturer's programming guide (for the Riden, NanoVNA and
+"Verified" means the driver has run on the real instrument, whoever ran it; the device page says what was tried and what was not. "Untested on hardware" means written from the manufacturer's programming guide (for the Riden, NanoVNA and
 Ubertooth drivers: from open-source register maps and firmware sources) and checked for internal consistency, but
 never run against the real instrument. Each descriptor's `notes` say what it was written from and what it
 leaves out. Reports and recorded sessions are very welcome.

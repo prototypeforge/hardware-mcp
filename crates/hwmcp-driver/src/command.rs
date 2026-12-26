@@ -364,7 +364,7 @@ impl Command {
             return Err(err("returns is only meaningful with get".into()));
         }
         if DashboardTag::shown(&raw.dashboard) {
-            DashboardTag::check(&raw.dashboard).map_err(&err)?;
+            DashboardTag::check(&raw.dashboard).map_err(err)?;
             let Some(get) = &get else {
                 return Err(err(
                     "dashboard needs a get: the virtual bench shows values it can read".into(),

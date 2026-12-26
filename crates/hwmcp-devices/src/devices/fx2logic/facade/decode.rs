@@ -89,7 +89,7 @@ impl Stats {
 
     /// In percent.
     pub fn duty(&self) -> Option<f64> {
-        (self.periods > 0).then(|| 100.0 * self.high_time as f64 / self.period_time as f64)
+        (self.periods > 0).then_some(100.0 * self.high_time as f64 / self.period_time as f64)
     }
 }
 

@@ -4,7 +4,7 @@ id       = "fnirsi.dps150"
 name     = "FNIRSI DPS-150 power supply"
 class    = ["power_supply"]
 protocol = "dps150"
-status   = "untested"
+status   = "verified"
 coverage = "partial"
 idn_examples = ["FNIRSI,DPS-150,,V1.2"]
 notes = """
@@ -21,6 +21,9 @@ A setpoint above the input voltage is kept, but the output stops about 0.15 V
 below the input (output.max_voltage reports the input less 0.2 V). The
 supply's limits are 5.1 A and 150 W.
 Disconnecting closes the session and leaves the output as it is.
+Verified on that supply without a load: every command, and every setting read back
+and restored. CC mode, a protection that trips, and the measurements of power,
+charge and energy were not tried with a current flowing.
 Not mapped: the six stored presets, brightness, volume, the energy meter switch,
 and the over-temperature limit, which is read only here.
 """
