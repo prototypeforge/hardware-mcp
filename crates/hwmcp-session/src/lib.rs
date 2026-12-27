@@ -14,16 +14,16 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 
 use hwmcp_core::{DeviceClass, Error, Identity, Reading, Result, Spectrum, Sweep, Waveform};
-use hwmcp_driver::{Driver, Operation, Plan, Protocol, Registry, Status};
+use hwmcp_devices::{parse_address, OnDisconnect};
+use hwmcp_driver::{Driver, LeadingEdge, Operation, Plan, Protocol, Registry, Status};
+pub use hwmcp_label::{Bitmap, Label};
 use hwmcp_protocol::modbus::{Framing, ModbusClient, ModbusFacade};
-use hwmcp_protocol::nanovna2::V2Facade;
 use hwmcp_protocol::scpi::{self, ScpiClient};
 use hwmcp_protocol::shell::{ShellFacade, ShellSettings};
-use hwmcp_protocol::ubertooth::UbertoothFacade;
 use hwmcp_sim::SimTransport;
 use hwmcp_transport::{
-    open_serial, open_tcp, Address, BoxStream, HislipTransport, SerialTransport, TcpTransport, Transport,
-    VendorUsb, Vxi11Transport,
+    open_serial, open_tcp, Address, BoxStream, DeviceAddress, DevicePlace, HislipTransport, SerialTransport,
+    TcpTransport, Transport, Vxi11Transport,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -92,7 +92,21 @@ pub struct DeviceInfo {
     pub can_sweep: bool,
     /// Whether `spectrum` works on this device (spectrum analyzers, scanning receivers).
     pub can_scan_spectrum: bool,
+    /// Whether `print_label` works on this device (label printers).
+    pub can_print_labels: bool,
     pub policy: PolicySummary,
+}
+
+/// A label as a printer will print it, or has printed it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnLabel {
+    /// The label the way it is read.
+    pub image: Bitmap,
+    /// Its length along the tape and its width across, in millimetres.
+    pub length_mm: u32,
+    pub width_mm: u32,
+    /// How many were printed; 0 for a preview.
+    pub copies: u32,
 }
 
 /// One reading for the virtual bench; see [`SessionManager::watch`].
@@ -153,6 +167,10 @@ enum Request {
         command: String,
         reply: oneshot::Sender<Result<Option<String>>>,
     },
+    /// End the session, after switching the device off where the adapter does that.
+    ShutDown {
+        reply: oneshot::Sender<Result<()>>,
+    },
 }
 
 impl Request {
@@ -176,6 +194,7 @@ impl Request {
                 start, stop, passes, ..
             } => json!({ "op": "spectrum", "start": start, "stop": stop, "passes": passes }),
             Self::Raw { command, .. } => json!({ "op": "raw", "command": command }),
+            Self::ShutDown { .. } => json!({ "op": "shut_down" }),
         }
     }
 }
@@ -292,7 +311,7 @@ pub struct SessionManager {
     settle: bool,
     /// Bridge programs the operator configured, by the name used in `plugin://name`.
     plugins: BTreeMap<String, Vec<String>>,
-    bpio_connect: Mutex<()>,
+    making_safe: Mutex<()>,
     sessions: Mutex<HashMap<String, Session>>,
     /// Places being connected to right now.
     connecting: std::sync::Mutex<Vec<Place>>,
@@ -314,7 +333,7 @@ impl SessionManager {
             sequence: AtomicU32::new(1),
             settle: true,
             plugins: BTreeMap::new(),
-            bpio_connect: Mutex::default(),
+            making_safe: Mutex::default(),
             sessions: Mutex::default(),
             connecting: std::sync::Mutex::default(),
             next_session: AtomicU64::new(1),
@@ -326,7 +345,7 @@ impl SessionManager {
     /// on. For addresses that did not come from the model: discovery results,
     /// saved devices, the operator's configuration.
     pub fn trust(&self, address: &str) {
-        if let Ok(address) = Address::parse(address) {
+        if let Ok(address) = parse_address(address) {
             self.reach.trust(&address);
         }
     }
@@ -392,17 +411,15 @@ impl SessionManager {
 
     /// Open a device, identify it, attach the matching driver and start its actor.
     pub async fn connect(&self, address: &str, alias: Option<&str>) -> Result<DeviceInfo> {
-        let address = Address::parse(address)?;
+        let address = parse_address(address)?;
         if let Some(alias) = alias {
             validate_alias(alias)?;
         }
         // Keep duplicate detection and registration atomic across the handshake.
-        let _guard = if matches!(&address, Address::Bpio2 { .. })
-            || matches!(&address, Address::Sim { model } if model == "bp5")
-        {
-            Some(self.bpio_connect.lock().await)
-        } else {
-            None
+        let adapter = hwmcp_devices::at(&address);
+        let _guard = match adapter.map(|a| a.on_disconnect()) {
+            Some(OnDisconnect::MakeSafe { .. }) => Some(self.making_safe.lock().await),
+            _ => None,
         };
         // Before anything is resolved or opened: may this address be reached at all?
         {
@@ -439,6 +456,14 @@ impl SessionManager {
 
         let mut known = None;
         let transport: Box<dyn Transport> = match &address {
+            Address::Device(device) => {
+                let adapter =
+                    adapter.ok_or_else(|| Error::Unsupported(format!("no adapter opens {address}")))?;
+                let transport = adapter.open(device, self.timeout).await?;
+                let (transport, found) = self.recognize(adapter, transport, &address).await?;
+                known = Some(found);
+                transport
+            }
             Address::Tcp { host, port } => Box::new(TcpTransport::connect(host, *port).await?),
             Address::Hislip {
                 host,
@@ -494,44 +519,23 @@ impl SessionManager {
                 transport
             }
             Address::Shell { .. } => unreachable!("handled by the guard above"),
-            Address::Bpio2 { path } => {
-                let link = open_bpio_link(path).await?;
-                let (transport, found) = self.open_bpio(link).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "bp5" => {
-                let (transport, found) = self.open_bpio(hwmcp_sim::bpio::connect().into()).await?;
-                known = Some(found);
-                transport
-            }
-            Address::NanovnaV2 { path, baud } => {
-                let (transport, found) = self
-                    .open_v2(Box::new(open_serial(path, *baud)?), &address)
-                    .await?;
-                known = Some(found);
-                transport
-            }
-            Address::Ubertooth { serial } => {
-                let (transport, found) = self
-                    .open_ubertooth(open_ubertooth_usb(serial.clone()).await?, &address)
-                    .await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "ubertooth" => {
-                let (transport, found) = self
-                    .open_ubertooth(hwmcp_sim::ubertooth::connect(), &address)
-                    .await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } if model == "vna2" => {
-                let (transport, found) = self.open_v2(hwmcp_sim::vna2::connect(), &address).await?;
-                known = Some(found);
-                transport
-            }
-            Address::Sim { model } => Box::new(SimTransport::new(hwmcp_sim::create(model)?)),
+            Address::Sim { model } => match adapter {
+                Some(adapter) => {
+                    let transport = adapter.simulate(model, self.timeout).await?;
+                    let (transport, found) = self.recognize(adapter, transport, &address).await?;
+                    known = Some(found);
+                    transport
+                }
+                None if hwmcp_sim::MODELS.contains(&model.as_str()) => {
+                    Box::new(SimTransport::new(hwmcp_sim::create(model)?))
+                }
+                None => {
+                    return Err(Error::NotFound(format!(
+                        "simulated instrument {model:?} (available: {})",
+                        hwmcp_devices::models().join(", ")
+                    )))
+                }
+            },
         };
         let recorder = self.recorder(&address.to_string())?;
         self.attach(&address.to_string(), transport, alias, recorder, known)
@@ -599,53 +603,22 @@ impl SessionManager {
             .unwrap_or_else(|| Error::Driver(format!("{address} has a shell, but no driver recognizes it"))))
     }
 
-    /// Take over an Ubertooth on USB and find the driver that recognizes it.
-    async fn open_ubertooth(
+    /// Find the driver that recognizes a device its adapter has opened.
+    async fn recognize(
         &self,
-        usb: Box<dyn VendorUsb>,
+        adapter: &dyn hwmcp_devices::Adapter,
+        facade: Box<dyn Transport>,
         address: &Address,
     ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = UbertoothFacade::connect(usb, self.timeout).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Ubertooth) {
+        let mut client = ScpiClient::new(facade).with_timeout(self.timeout);
+        for driver in self.registry.speaking(Protocol::Device(adapter.protocol())) {
             if let Some(identity) = identify_as(&mut client, &driver).await? {
                 return Ok((client.into_transport(), (driver, identity)));
             }
         }
         Err(Error::Driver(format!(
-            "{address} answers like an Ubertooth, but no driver recognizes it"
-        )))
-    }
-
-    async fn open_bpio(
-        &self,
-        link: hwmcp_protocol::bpio::Link,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = hwmcp_protocol::bpio::Facade::connect(link, self.timeout).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::Bpio2) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver("no matching Bus Pirate 5 descriptor".into()))
-    }
-
-    /// Wrap a serial line to a NanoVNA V2 family analyzer and find the driver that recognizes it.
-    async fn open_v2(
-        &self,
-        stream: BoxStream,
-        address: &Address,
-    ) -> Result<(Box<dyn Transport>, (Arc<Driver>, Identity))> {
-        let facade = V2Facade::connect(stream, self.timeout).await?;
-        let mut client = ScpiClient::new(Box::new(facade)).with_timeout(self.timeout);
-        for driver in self.registry.speaking(Protocol::NanovnaV2) {
-            if let Some(identity) = identify_as(&mut client, &driver).await? {
-                return Ok((client.into_transport(), (driver, identity)));
-            }
-        }
-        Err(Error::Driver(format!(
-            "{address} speaks the NanoVNA V2 protocol, but no driver recognizes it"
+            "{address} answers like a device of the {} kind, but no driver recognizes it",
+            adapter.name()
         )))
     }
 
@@ -750,7 +723,8 @@ impl SessionManager {
             .await?
         };
         let mut policy = policy?;
-        if driver.protocol == Protocol::Bpio2 {
+        // Most façades have no raw form a policy could classify.
+        if adapter_of(&driver).is_some_and(|a| !a.raw()) {
             policy.raw = RawPolicy::Deny;
         }
 
@@ -777,6 +751,7 @@ impl SessionManager {
             can_screenshot: driver.screenshot.is_some(),
             can_sweep: driver.sweep.is_some(),
             can_scan_spectrum: driver.spectrum.is_some(),
+            can_print_labels: driver.print.is_some(),
             policy: PolicySummary {
                 raw: policy.raw,
                 actuate: policy.actuate,
@@ -816,6 +791,7 @@ impl SessionManager {
     }
 
     /// Close a session. Dropping the request channel stops the actor and closes the transport.
+    /// An error means the session is closed but the device was not left in its safe state.
     pub async fn disconnect(&self, alias: &str) -> Result<DeviceInfo> {
         let session = self
             .sessions
@@ -823,22 +799,94 @@ impl SessionManager {
             .await
             .remove(alias)
             .ok_or_else(|| not_connected(alias))?;
+        let info = session.info.clone();
+        let left_safe = self.shut_down(session).await;
+        self.events.publish(alias, EventKind::Disconnected);
+        left_safe.map(|()| info)
+    }
+
+    /// Close every session, for a server that is about to exit. Returns what went wrong, by device.
+    pub async fn disconnect_all(&self) -> Vec<(String, Error)> {
+        let aliases: Vec<String> = self.sessions.lock().await.keys().cloned().collect();
+        let mut failed = Vec::new();
+        for alias in aliases {
+            match self.disconnect(&alias).await {
+                Ok(_) | Err(Error::NotFound(_)) => {}
+                Err(e) => failed.push((alias, e)),
+            }
+        }
+        failed
+    }
+
+    /// End a session's task. A device that has to be made safe is, on the way out,
+    /// and only that is waited for.
+    async fn shut_down(&self, session: Session) -> Result<()> {
         let Session {
             info,
+            driver,
             requests,
             mut actor,
             ..
         } = session;
+        let on_disconnect = adapter_of(&driver).map_or(OnDisconnect::Nothing, |a| a.on_disconnect());
+        let left_safe = match on_disconnect {
+            OnDisconnect::MakeSafe { warning } => {
+                // Nobody may open the port again before it is free.
+                let _guard = self.making_safe.lock().await;
+                let (reply, done) = oneshot::channel();
+                let closing = async {
+                    // Without an actor there is no link to switch anything off through.
+                    let gone = |_| {
+                        Error::Transport(format!(
+                            "the session of {:?} ended before the device was made safe; {warning}",
+                            info.alias
+                        ))
+                    };
+                    requests
+                        .send(Request::ShutDown { reply })
+                        .await
+                        .map_err(|_| gone(()))?;
+                    done.await.map_err(|_| gone(()))?
+                };
+                // An operation in progress is finished first.
+                tokio::time::timeout(CLOSE_GRACE, closing)
+                    .await
+                    .unwrap_or_else(|_| {
+                        Err(Error::Transport(format!(
+                            "{:?} is still busy with an earlier operation; {warning}",
+                            info.alias
+                        )))
+                    })
+            }
+            OnDisconnect::Try => {
+                let (reply, done) = oneshot::channel();
+                if requests.send(Request::ShutDown { reply }).await.is_ok() {
+                    let _ = tokio::time::timeout(CLOSE_GRACE, done).await;
+                }
+                Ok(())
+            }
+            OnDisconnect::Nothing => Ok(()),
+        };
         // With its channel closed the task ends by itself once it is idle. One that is
         // stuck in an exchange is stopped, which closes the port or socket it holds.
+        // A serial port or USB device is waited for: it cannot be opened again while it is held.
+        let holds_device = parse_address(&info.address).is_ok_and(|a| {
+            let here = |d: &DeviceAddress| !matches!(d.place, DevicePlace::Host(_));
+            a.port_path().is_some() || matches!(&a, Address::Device(d) if here(d))
+        });
         drop(requests);
-        tokio::spawn(async move {
+        let closing = async move {
             if tokio::time::timeout(CLOSE_GRACE, &mut actor).await.is_err() {
                 actor.abort();
+                let _ = actor.await;
             }
-        });
-        self.events.publish(alias, EventKind::Disconnected);
-        Ok(info)
+        };
+        if holds_device {
+            closing.await;
+        } else {
+            tokio::spawn(closing);
+        }
+        left_safe
     }
 
     /// Give a connected device another name. Everything about the session stays as it is.
@@ -1252,7 +1300,78 @@ impl SessionManager {
         self.observe(alias, "spectrum", request, summary, work).await
     }
 
-    /// Grab the instrument's display as an image file (usually PNG or BMP).
+    /// Draw a label the way the device would print it. Nothing is sent to the device.
+    pub async fn draw_label(&self, alias: &str, label: &Label, length_mm: Option<u32>) -> Result<DrawnLabel> {
+        let driver = self.driver(alias).await?;
+        draw_label(print_capability(&driver)?, label, length_mm)
+    }
+
+    /// Print a label, `copies` times. Printing is classed `actuate`: under a policy that
+    /// asks, `confirmer` is shown what the label says before anything is sent.
+    pub async fn print_label(
+        &self,
+        alias: &str,
+        label: &Label,
+        length_mm: Option<u32>,
+        copies: Option<u32>,
+        confirmer: Option<&dyn Confirmer>,
+    ) -> Result<DrawnLabel> {
+        let work = async {
+            let held = self.session(alias).await?;
+            let capability = print_capability(&held.driver)?;
+            let copies = capability.copies(copies)?;
+            let mut drawn = draw_label(capability, label, length_mm)?;
+            let leading = match capability.leading {
+                LeadingEdge::Left => hwmcp_label::Leading::Left,
+                LeadingEdge::Right => hwmcp_label::Leading::Right,
+            };
+            let rows: String = drawn
+                .image
+                .head_rows(leading)
+                .iter()
+                .map(|b| format!("{b:02X}"))
+                .collect();
+            let mut args = Map::new();
+            args.insert(capability.argument.clone(), json!(rows));
+            let plan = held.driver.plan(&capability.command, &args)?;
+            let decision = match held.policy.check(&plan) {
+                Ok(Decision::Confirm(_)) => Decision::Confirm(print_question(label, &drawn, copies)),
+                Err(Error::PolicyDenied(_)) if held.policy.actuate == ActuatePolicy::Deny => {
+                    return Err(Error::PolicyDenied(
+                        "printing uses up labels and is disabled by the operator's policy; the operator \
+                         can start the server with --allow-actuate=confirm to be asked before each \
+                         print, or with --allow-actuate to allow printing. A preview needs neither"
+                            .into(),
+                    ));
+                }
+                other => other?,
+            };
+            settle_decision(decision, confirmer, &held.info).await?;
+            for done in 0..copies {
+                let (plan, args) = (plan.clone(), args.clone());
+                let sent = self
+                    .request_on(&held, |reply| Request::Invoke { plan, args, reply })
+                    .await;
+                match sent {
+                    Ok(_) => drawn.copies = done + 1,
+                    Err(e) if done == 0 => return Err(e),
+                    Err(e) => {
+                        return Err(Error::Transport(format!(
+                            "{done} of {copies} copies were printed, then: {e}"
+                        )))
+                    }
+                }
+            }
+            Ok(drawn)
+        };
+        let request = json!({
+            "text": label.text, "qr": label.qr, "length_mm": length_mm, "copies": copies,
+        });
+        let summary = |d: &DrawnLabel| format!("printed {} of {} x {} mm", d.copies, d.length_mm, d.width_mm);
+        self.observe(alias, "print_label", request, summary, work).await
+    }
+
+    /// Grab the instrument's display, or what a camera sees, as an image file (PNG, BMP or JPEG).
     pub async fn screenshot(&self, alias: &str) -> Result<Vec<u8>> {
         let work = async {
             let driver = self.driver(alias).await?;
@@ -1546,6 +1665,48 @@ fn is_shell(address: &Address) -> bool {
     }
 }
 
+fn print_capability(driver: &Driver) -> Result<&hwmcp_driver::PrintCapability> {
+    driver.print.as_ref().ok_or_else(|| {
+        Error::Unsupported(format!(
+            "driver {:?} cannot print labels; that is for label printers",
+            driver.id
+        ))
+    })
+}
+
+fn draw_label(
+    capability: &hwmcp_driver::PrintCapability,
+    label: &Label,
+    length_mm: Option<u32>,
+) -> Result<DrawnLabel> {
+    let (length, height) = capability.dots(length_mm)?;
+    Ok(DrawnLabel {
+        image: hwmcp_label::render(label, length, height)?,
+        length_mm: length_mm.unwrap_or(capability.default_length_mm),
+        width_mm: capability.head_dots / capability.dots_per_mm,
+        copies: 0,
+    })
+}
+
+/// What the user is asked before a label is printed. The text is what was asked
+/// for, quoted, so that nothing in it reads as part of the question.
+fn print_question(label: &Label, drawn: &DrawnLabel, copies: u32) -> String {
+    let mut question = format!(
+        "This prints {copies} label{} of {} x {} mm",
+        if copies == 1 { "" } else { "s" },
+        drawn.length_mm,
+        drawn.width_mm
+    );
+    if !label.text.trim().is_empty() {
+        question.push_str(&format!(" with the text {:?}", label.text.trim()));
+    }
+    if let Some(code) = label.qr.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+        question.push_str(&format!(" and a QR code for {code:?}"));
+    }
+    question.push('.');
+    question
+}
+
 fn spectrum_capability(driver: &Driver) -> Result<&hwmcp_driver::SpectrumCapability> {
     driver.spectrum.as_ref().ok_or_else(|| {
         Error::Unsupported(format!(
@@ -1564,15 +1725,16 @@ fn sweep_capability(driver: &Driver) -> Result<&hwmcp_driver::SweepCapability> {
     })
 }
 
-/// Ask an instrument the questions a driver's [identify] section lists.
-/// `Ok(None)` means it answered, but not as a device this driver is for.
-async fn open_ubertooth_usb(serial: Option<String>) -> Result<Box<dyn VendorUsb>> {
-    let id = hwmcp_protocol::ubertooth::usb_id(serial);
-    Ok(Box::new(
-        hwmcp_transport::usb::open_vendor(&id, "Ubertooth").await?,
-    ))
+/// The adapter whose protocol a driver speaks, if it is one device's own.
+fn adapter_of(driver: &Driver) -> Option<&'static dyn hwmcp_devices::Adapter> {
+    match driver.protocol {
+        Protocol::Device(name) => hwmcp_devices::speaking(name),
+        _ => None,
+    }
 }
 
+/// Ask an instrument the questions a driver's [identify] section lists.
+/// `Ok(None)` means it answered, but not as a device this driver is for.
 async fn identify_as(client: &mut ScpiClient, driver: &Driver) -> Result<Option<Identity>> {
     let Some(identify) = &driver.identify else {
         return Ok(None);
@@ -1677,11 +1839,18 @@ async fn run_actor(
         }
         let _ = reply.send(result);
     }
+    let mut closing = None;
     while let Some(request) = inbox.recv().await {
+        // Not an operation, so not part of a transcript.
+        if let Request::ShutDown { reply } = request {
+            closing = Some(reply);
+            break;
+        }
         if let Some(recorder) = &recorder {
             recorder.entry(&Entry::Op(request.describe()));
         }
         match request {
+            Request::ShutDown { .. } => unreachable!("handled above"),
             Request::Measure {
                 query,
                 quantity,
@@ -1749,6 +1918,13 @@ async fn run_actor(
                 finish(&recorder, reply, result, |r| json!(r));
             }
         }
+    }
+    let mut transport = client.into_transport();
+    let result = transport.shut_down().await;
+    // Free the port before saying so: the caller may connect again at once.
+    drop(transport);
+    if let Some(reply) = closing {
+        let _ = reply.send(result);
     }
 }
 
@@ -1860,25 +2036,6 @@ async fn check_errors(client: &mut ScpiClient) -> Result<()> {
     } else {
         Err(Error::Instrument(errors))
     }
-}
-
-/// The Bus Pirate answers in 2 to 4 ms. Blocking reads keep that on Windows,
-/// where the asynchronous port adds about 30 ms to every reply.
-#[cfg(windows)]
-async fn open_bpio_link(path: &str) -> Result<hwmcp_protocol::bpio::Link> {
-    let path = path.to_string();
-    let port = tokio::task::spawn_blocking(move || {
-        hwmcp_transport::open_blocking_serial(&path, hwmcp_transport::DEFAULT_USB_BAUD)
-    })
-    .await
-    .map_err(|e| Error::Transport(format!("serial port task failed: {e}")))??;
-    Ok(port.into())
-}
-
-#[cfg(not(windows))]
-async fn open_bpio_link(path: &str) -> Result<hwmcp_protocol::bpio::Link> {
-    let stream: BoxStream = Box::new(open_serial(path, hwmcp_transport::DEFAULT_USB_BAUD)?);
-    Ok(stream.into())
 }
 
 #[cfg(test)]

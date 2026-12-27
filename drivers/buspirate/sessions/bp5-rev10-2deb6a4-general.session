@@ -1,0 +1,226 @@
+# hardware-mcp session transcript v1
+# address: bpio2://COM1
+# driver: buspirate.5
+# identity: Dangerous Prototypes,Bus Pirate 5 REV10,,2deb6a4
+@ {"args":{},"command":"status.device","op":"invoke"}
+> DEVICE?
+< {"build_date":"Dec 16 2026 05:37:49","firmware":"2deb6a4","mode":"HiZ","model":"Bus Pirate 5 REV10","pins":{"adc_mv":[40,43,64,61,69,70,74,72],"direction_mask":0,"labels":["OFF","","","","","","","","","GND"],"pullups":false,"value_mask":0},"power":{"enabled":false,"error":false,"measured_ma":4,"measured_mv":41,"set_ma":50,"set_mv":3299},"protocol":"2.0"}
+= {"ok":"{\"build_date\":\"Dec 16 2026 05:37:49\",\"firmware\":\"2deb6a4\",\"mode\":\"HiZ\",\"model\":\"Bus Pirate 5 REV10\",\"pins\":{\"adc_mv\":[40,43,64,61,69,70,74,72],\"direction_mask\":0,\"labels\":[\"OFF\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":0},\"power\":{\"enabled\":false,\"error\":false,\"measured_ma\":4,\"measured_mv\":41,\"set_ma\":50,\"set_mv\":3299},\"protocol\":\"2.0\"}"}
+@ {"args":{"current":0.05,"voltage":3.3},"command":"power.set","op":"invoke"}
+> PSU:SET 3.3 0.05
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.power","op":"invoke"}
+> POWER?
+< {"enabled":true,"error":false,"measured_ma":3,"measured_mv":3390,"set_ma":50,"set_mv":3299}
+= {"ok":"{\"enabled\":true,\"error\":false,\"measured_ma\":3,\"measured_mv\":3390,\"set_ma\":50,\"set_mv\":3299}"}
+@ {"args":{"speed":400},"command":"i2c.begin","op":"invoke"}
+> I2C:BEGIN 400
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"i2c.scan","op":"invoke"}
+> I2C:SCAN?
+< [41]
+= {"ok":"[41]"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"address":41,"count":3,"write":"C0"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 41 C0 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","written":"C0"}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"written\":\"C0\"}"}
+@ {"args":{"address":41,"count":3,"write":"C0"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 41 C0 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","written":"C0"}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"written\":\"C0\"}"}
+@ {"args":{"address":41,"count":3,"write":"C0"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 41 C0 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","written":"C0"}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"written\":\"C0\"}"}
+@ {"args":{"address":41,"count":3,"write":"C0"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 41 C0 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","written":"C0"}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"written\":\"C0\"}"}
+@ {"args":{"address":41,"count":3,"write":"C0"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 41 C0 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","written":"C0"}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"written\":\"C0\"}"}
+@ {"args":{"address":41,"count":3,"write":"C0"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 41 C0 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","written":"C0"}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"written\":\"C0\"}"}
+@ {"args":{"address":41,"count":3,"write":"C0"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 41 C0 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","written":"C0"}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"written\":\"C0\"}"}
+@ {"args":{"address":41,"count":3,"write":"C0"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 41 C0 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","written":"C0"}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"written\":\"C0\"}"}
+@ {"args":{"address":41,"count":3,"write":"C0"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 41 C0 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","written":"C0"}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"written\":\"C0\"}"}
+@ {"args":{"address":41,"count":3,"write":"C0"},"command":"i2c.transfer","op":"invoke"}
+> I2C:TRANSFER? 41 C0 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","written":"C0"}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"written\":\"C0\"}"}
+@ {"args":{"address":41,"data":"C1"},"command":"i2c.write","op":"invoke"}
+> I2C:WRITE 41 C1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"address":41,"count":1},"command":"i2c.receive","op":"invoke"}
+> I2C:RECEIVE? 41 1
+< {"address":41,"data":[170],"hex":"AA"}
+= {"ok":"{\"address\":41,\"data\":[170],\"hex\":\"AA\"}"}
+@ {"args":{"address":41,"count":4,"register":4},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 4 4
+< {"address":41,"data":[0,0,0,0],"hex":"00000000","register":4}
+= {"ok":"{\"address\":41,\"data\":[0,0,0,0],\"hex\":\"00000000\",\"register\":4}"}
+@ {"args":{"address":41,"data":"04 00 00 01 F4"},"command":"i2c.write","op":"invoke"}
+> I2C:WRITE 41 04000001F4
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"address":41,"count":4,"register":4},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 4 4
+< {"address":41,"data":[0,0,1,244],"hex":"000001F4","register":4}
+= {"ok":"{\"address\":41,\"data\":[0,0,1,244],\"hex\":\"000001F4\",\"register\":4}"}
+@ {"args":{"address":41,"data":"0400000000"},"command":"i2c.write","op":"invoke"}
+> I2C:WRITE 41 0400000000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"address":41,"count":4,"register":4},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 4 4
+< {"address":41,"data":[0,0,0,0],"hex":"00000000","register":4}
+= {"ok":"{\"address\":41,\"data\":[0,0,0,0],\"hex\":\"00000000\",\"register\":4}"}
+@ {"args":{"address":48,"data":"00 01"},"command":"i2c.write","op":"invoke"}
+> I2C:WRITE 48 0001
+> SYSTem:ERRor?
+< -240,"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed; some bytes may have been written"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -240 \"Hardware error; transfer with I2C address 0x30 failed: Protocol request failed; some bytes may have been written\""}
+@ {"args":{"address":41,"count":3,"register":192},"command":"i2c.read","op":"invoke"}
+> I2C:READ? 41 192 3
+< {"address":41,"data":[238,170,16],"hex":"EEAA10","register":192}
+= {"ok":"{\"address\":41,\"data\":[238,170,16],\"hex\":\"EEAA10\",\"register\":192}"}
+@ {"args":{"high":true,"pin":1},"command":"pins.output","op":"invoke"}
+> PIN:OUT 1 ON
+> SYSTem:ERRor?
+< -221,"Settings conflict; IO1 belongs to the current mode, I2C"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; IO1 belongs to the current mode, I2C\""}
+@ {"args":{"high":true,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[3366,3361,3393,66,58,67,74,72],"direction_mask":4,"labels":["ON","SDA","SCL","","","","","","","GND"],"pullups":false,"value_mask":7}
+= {"ok":"{\"adc_mv\":[3366,3361,3393,66,58,67,74,72],\"direction_mask\":4,\"labels\":[\"ON\",\"SDA\",\"SCL\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":7}"}
+@ {"args":{"high":false,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[3361,3348,43,67,67,67,74,74],"direction_mask":4,"labels":["ON","SDA","SCL","","","","","","","GND"],"pullups":false,"value_mask":3}
+= {"ok":"{\"adc_mv\":[3361,3348,43,67,67,67,74,74],\"direction_mask\":4,\"labels\":[\"ON\",\"SDA\",\"SCL\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":3}"}
+@ {"args":{"high":true,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[3370,3361,3391,58,59,70,69,74],"direction_mask":4,"labels":["ON","SDA","SCL","","","","","","","GND"],"pullups":false,"value_mask":7}
+= {"ok":"{\"adc_mv\":[3370,3361,3391,58,59,70,69,74],\"direction_mask\":4,\"labels\":[\"ON\",\"SDA\",\"SCL\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":7}"}
+@ {"args":{"pin":2},"command":"pins.input","op":"invoke"}
+> PIN:IN 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.pins","op":"invoke"}
+> PINS?
+< {"adc_mv":[3348,3343,67,61,70,67,74,85],"direction_mask":0,"labels":["ON","SDA","SCL","","","","","","","GND"],"pullups":false,"value_mask":3}
+= {"ok":"{\"adc_mv\":[3348,3343,67,61,70,67,74,85],\"direction_mask\":0,\"labels\":[\"ON\",\"SDA\",\"SCL\",\"\",\"\",\"\",\"\",\"\",\"\",\"GND\"],\"pullups\":false,\"value_mask\":3}"}
+@ {"args":{},"command":"ranging.start","op":"invoke"}
+> TOF:START
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":97,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":97,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":92,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":92,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":86,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":86,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":70,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":70,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.distance","op":"invoke"}
+> TOF:DISTANCE?
+< {"distance_mm":55,"range_status":11,"valid":true}
+= {"ok":"{\"distance_mm\":55,\"range_status\":11,\"valid\":true}"}
+@ {"args":{},"command":"ranging.stop","op":"invoke"}
+> TOF:STOP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"high":true,"pin":2},"command":"pins.output","op":"invoke"}
+> PIN:OUT 2 ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}

@@ -1,0 +1,47 @@
+# hardware-mcp session transcript v1
+# address: robotell://COM1?baud=115200
+# driver: robotell.usb_can
+# identity: Robotell,USB-CAN,53494D000000000000000001,
+@ {"args":{},"command":"status.adapter","op":"invoke"}
+> STATUS?
+< {"bitrate":500000,"damaged":0,"dropped":0,"received":0,"recovery":false,"retransmit":false,"waiting":0}
+= {"ok":"{\"bitrate\":500000,\"damaged\":0,\"dropped\":0,\"received\":0,\"recovery\":false,\"retransmit\":false,\"waiting\":0}"}
+@ {"args":{},"command":"filter.list","op":"invoke"}
+> FILTER?
+< [{"filter":0,"format":"STD","id":0,"mask":0,"on":true},{"filter":1,"format":"EXT","id":0,"mask":0,"on":true},{"filter":2,"on":false},{"filter":3,"on":false},{"filter":4,"on":false},{"filter":5,"on":false},{"filter":6,"on":false},{"filter":7,"on":false},{"filter":8,"on":false},{"filter":9,"on":false},{"filter":10,"on":false},{"filter":11,"on":false},{"filter":12,"on":false},{"filter":13,"on":false}]
+= {"ok":"[{\"filter\":0,\"format\":\"STD\",\"id\":0,\"mask\":0,\"on\":true},{\"filter\":1,\"format\":\"EXT\",\"id\":0,\"mask\":0,\"on\":true},{\"filter\":2,\"on\":false},{\"filter\":3,\"on\":false},{\"filter\":4,\"on\":false},{\"filter\":5,\"on\":false},{\"filter\":6,\"on\":false},{\"filter\":7,\"on\":false},{\"filter\":8,\"on\":false},{\"filter\":9,\"on\":false},{\"filter\":10,\"on\":false},{\"filter\":11,\"on\":false},{\"filter\":12,\"on\":false},{\"filter\":13,\"on\":false}]"}
+@ {"args":{"bitrate":"500000"},"command":"can.set_bitrate","op":"invoke"}
+> BITRATE 500000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.adapter","op":"invoke"}
+> STATUS?
+< {"bitrate":500000,"damaged":0,"dropped":0,"received":0,"recovery":false,"retransmit":false,"waiting":0}
+= {"ok":"{\"bitrate\":500000,\"damaged\":0,\"dropped\":0,\"received\":0,\"recovery\":false,\"retransmit\":false,\"waiting\":0}"}
+@ {"args":{"state":true},"command":"can.set_retransmit","op":"invoke"}
+> RETRANSMIT ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.adapter","op":"invoke"}
+> STATUS?
+< {"bitrate":500000,"damaged":0,"dropped":0,"received":0,"recovery":false,"retransmit":true,"waiting":0}
+= {"ok":"{\"bitrate\":500000,\"damaged\":0,\"dropped\":0,\"received\":0,\"recovery\":false,\"retransmit\":true,\"waiting\":0}"}
+@ {"args":{"state":false},"command":"can.set_retransmit","op":"invoke"}
+> RETRANSMIT OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.adapter","op":"invoke"}
+> STATUS?
+< {"bitrate":500000,"damaged":0,"dropped":0,"received":0,"recovery":false,"retransmit":false,"waiting":0}
+= {"ok":"{\"bitrate\":500000,\"damaged\":0,\"dropped\":0,\"received\":0,\"recovery\":false,\"retransmit\":false,\"waiting\":0}"}
+@ {"args":{},"command":"filter.list","op":"invoke"}
+> FILTER?
+< [{"filter":0,"format":"STD","id":0,"mask":0,"on":true},{"filter":1,"format":"EXT","id":0,"mask":0,"on":true},{"filter":2,"on":false},{"filter":3,"on":false},{"filter":4,"on":false},{"filter":5,"on":false},{"filter":6,"on":false},{"filter":7,"on":false},{"filter":8,"on":false},{"filter":9,"on":false},{"filter":10,"on":false},{"filter":11,"on":false},{"filter":12,"on":false},{"filter":13,"on":false}]
+= {"ok":"[{\"filter\":0,\"format\":\"STD\",\"id\":0,\"mask\":0,\"on\":true},{\"filter\":1,\"format\":\"EXT\",\"id\":0,\"mask\":0,\"on\":true},{\"filter\":2,\"on\":false},{\"filter\":3,\"on\":false},{\"filter\":4,\"on\":false},{\"filter\":5,\"on\":false},{\"filter\":6,\"on\":false},{\"filter\":7,\"on\":false},{\"filter\":8,\"on\":false},{\"filter\":9,\"on\":false},{\"filter\":10,\"on\":false},{\"filter\":11,\"on\":false},{\"filter\":12,\"on\":false},{\"filter\":13,\"on\":false}]"}
+@ {"args":{"count":10,"wait_ms":1000},"command":"can.receive","op":"invoke"}
+> RECEIVE? 10 1000
+< {"dropped":0,"frames":[],"waiting":0}
+= {"ok":"{\"dropped\":0,\"frames\":[],\"waiting\":0}"}

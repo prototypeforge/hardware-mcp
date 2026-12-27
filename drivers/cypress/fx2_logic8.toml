@@ -1,0 +1,193 @@
+# Inexpensive 8-channel, 24 MHz logic analyzers with a Cypress FX2LP (CY7C68013A).
+[driver]
+id       = "cypress.fx2_logic8"
+name     = "8-channel 24 MHz USB logic analyzer (Cypress FX2LP)"
+class    = ["logic_analyzer"]
+protocol = "fx2_logic"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["Cypress,FX2 Logic 8,,0001"]
+notes = """
+The small analyzers sold as "24MHz 8CH" or "Saleae compatible", with USB ID
+0925 3881, and bare FX2LP boards (04B4 8613). Channel 0 is the input printed CH0,
+or CH1 on boards that count from 1. The inputs are the chip's own pins: digital
+only, 3.3 V logic that takes 5 V, never more, with the ground connected first.
+How to work: set rate.digital, capture (timed or on a trigger), then read the
+capture: edges.* and decode.*. All eight channels are always recorded. One
+capture is kept until the next. Sample at least 4 times as fast as the fastest
+signal, better 10 times. inputs.read shows the levels right now.
+Measurements (frequency, duty cycle) make a short capture of their own and leave
+the kept one alone.
+Samples go straight to the computer. If it cannot keep up, the capture fails and
+says so: lower the rate.
+"""
+
+[identify]
+manufacturer = "Cypress"
+model        = "MODEL?"
+firmware     = "VERS?"
+
+[[match]]
+idn = { manufacturer = "Cypress", model = "FX2 Logic 8" }
+
+[[capability.measure]]
+quantity  = "frequency"
+dashboard = "Frequency"
+unit      = "Hz"
+query     = "MEAS:FREQ?"
+doc       = "Frequency on the watched channel (measure.channel), from whole periods in a fresh short capture. An error if the signal does not move."
+
+[[capability.measure]]
+quantity  = "duty_cycle"
+dashboard = "Duty cycle"
+unit      = "%"
+query     = "MEAS:DUTY?"
+doc       = "Share of the time the watched channel is high, over whole periods of a fresh short capture."
+
+[[command]]
+id     = "status.all"
+doc    = "The rate, the rates there are, and what the current capture holds, as JSON."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id     = "inputs.read"
+doc    = "Level of the channels 0 to 7 now, as a JSON list: 0, 1, or moving if it changed within 10 ms."
+safety = "read"
+get    = "LEV?"
+
+[[command]]
+id     = "rate.digital"
+doc    = "Samples per second for captures and measurements: 50, 100, 200, 250 or 500 kHz, or 1, 2, 3, 4, 6, 8, 12, 16 or 24 MHz. The kept capture stays as it is."
+safety = "configure"
+args   = [
+  { name = "rate", type = "quantity", unit = "Hz", min = "50kHz", max = "24MHz", doc = "Samples per second" },
+]
+set    = "RATE {rate}"
+get    = "RATE?"
+
+[[command]]
+id     = "capture.timed"
+doc    = "Record all channels for a time, and wait for it. It replaces the capture before it. At most 67 million samples: 2.7 s at 24 MHz, 60 s at 1 MHz."
+safety = "configure"
+args   = [
+  { name = "seconds", type = "quantity", unit = "s", min = "1us", max = "60s", doc = "How long" },
+]
+get    = "CAP:TIME? {seconds}"
+
+[[command]]
+id     = "capture.on_edge"
+doc    = "Record around an edge on a channel, and wait for it; the edge is time 0. Gives up with an error if it does not come. It replaces the capture before it."
+safety = "configure"
+args   = [
+  { name = "edge", type = "enum", values = ["RISING", "FALLING"], doc = "Which edge" },
+  { name = "channel", type = "int", min = 0, max = 7, doc = "Channel to watch" },
+  { name = "before", type = "quantity", unit = "s", min = "0s", max = "60s", doc = "Time kept from before the trigger; less if it comes early" },
+  { name = "after", type = "quantity", unit = "s", min = "1us", max = "60s", doc = "Time recorded after it" },
+  { name = "wait", type = "quantity", unit = "s", min = "1ms", max = "60s", doc = "How long to wait for the trigger" },
+]
+get    = "CAP:EDGE? {edge},{channel},{before},{after},{wait}"
+
+[[command]]
+id     = "capture.on_pulse"
+doc    = "Record around a pulse of a certain length on a channel, and wait for it: to catch glitches or timeouts. The end of the pulse is time 0. It replaces the capture before it."
+safety = "configure"
+args   = [
+  { name = "level", type = "enum", values = ["HIGH", "LOW"], doc = "Level during the pulse" },
+  { name = "channel", type = "int", min = 0, max = 7, doc = "Channel to watch" },
+  { name = "min", type = "quantity", unit = "s", min = "0s", max = "60s", doc = "Shortest pulse that counts" },
+  { name = "max", type = "quantity", unit = "s", min = "2us", max = "60s", doc = "Longest pulse that counts" },
+  { name = "before", type = "quantity", unit = "s", min = "0s", max = "60s", doc = "Time kept from before the trigger; less if it comes early" },
+  { name = "after", type = "quantity", unit = "s", min = "1us", max = "60s", doc = "Time recorded after it" },
+  { name = "wait", type = "quantity", unit = "s", min = "1ms", max = "60s", doc = "How long to wait for the trigger" },
+]
+get    = "CAP:PULS? {level},{channel},{min},{max},{before},{after},{wait}"
+
+[[command]]
+id     = "edges.stats"
+doc    = "What a channel did in the capture, as JSON: edges, frequency, duty cycle, shortest pulses. Start here before listing edges."
+safety = "read"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 7, doc = "Channel" },
+]
+get    = "EDGE:STAT? {channel}"
+
+[[command]]
+id     = "edges.list"
+doc    = "When a channel changed in the capture: pairs of time in seconds and the level from then on (0 or 1), as JSON."
+safety = "read"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 7, doc = "Channel" },
+  { name = "from", type = "int", min = 0, max = 2000000000, doc = "First item to return, from 0; page with it" },
+  { name = "count", type = "int", min = 1, max = 2000, doc = "How many to return" },
+]
+get    = "EDGE:LIST? {channel},{from},{count}"
+
+[[command]]
+id     = "decode.i2c"
+doc    = "Decode I2C from the capture: starts, addresses, data bytes, acknowledges and stops as a table, in JSON with columns, rows and total_rows. Values are hexadecimal, addresses have 7 bits."
+safety = "read"
+args   = [
+  { name = "sda", type = "int", min = 0, max = 7, doc = "Data line" },
+  { name = "scl", type = "int", min = 0, max = 7, doc = "Clock line" },
+  { name = "from", type = "int", min = 0, max = 2000000000, doc = "First item to return, from 0; page with it" },
+  { name = "count", type = "int", min = 1, max = 2000, doc = "How many to return" },
+]
+get    = "DEC:I2C? {sda},{scl},{from},{count}"
+
+[[command]]
+id     = "decode.spi"
+doc    = "Decode SPI from the capture as a table, in JSON. Most significant bit first, enable active low."
+safety = "read"
+args   = [
+  { name = "clock", type = "int", min = 0, max = 7, doc = "Clock line" },
+  { name = "mosi", type = "int", min = -1, max = 7, doc = "Controller to device; -1 if not connected" },
+  { name = "miso", type = "int", min = -1, max = 7, doc = "Device to controller; -1 if not connected" },
+  { name = "enable", type = "int", min = -1, max = 7, doc = "Chip select; -1 if not connected" },
+  { name = "mode", type = "int", min = 0, max = 3, doc = "SPI mode: 2 x CPOL + CPHA" },
+  { name = "bits", type = "int", min = 1, max = 64, doc = "Bits per transfer, usually 8" },
+  { name = "from", type = "int", min = 0, max = 2000000000, doc = "First item to return, from 0; page with it" },
+  { name = "count", type = "int", min = 1, max = 2000, doc = "How many to return" },
+]
+get    = "DEC:SPI? {clock},{mosi},{miso},{enable},{mode},{bits},{from},{count}"
+
+[[command]]
+id     = "decode.serial"
+doc    = "Decode asynchronous serial (UART) from the capture as a table, in JSON. One stop bit, least significant bit first. The capture needs 4 samples a bit."
+safety = "read"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 7, doc = "The line" },
+  { name = "baud", type = "int", min = 1, max = 6000000, doc = "Bits per second" },
+  { name = "bits", type = "int", min = 1, max = 64, doc = "Data bits, usually 8" },
+  { name = "parity", type = "enum", values = ["NONE", "EVEN", "ODD"], doc = "Parity" },
+  { name = "inverted", type = "bool", doc = "The line idles low, as with RS-232 levels" },
+  { name = "from", type = "int", min = 0, max = 2000000000, doc = "First item to return, from 0; page with it" },
+  { name = "count", type = "int", min = 1, max = 2000, doc = "How many to return" },
+]
+get    = "DEC:SER? {channel},{baud},{bits},{parity},{inverted},{from},{count}"
+
+[[command]]
+id     = "measure.channel"
+doc    = "The channel the measurements look at."
+safety = "configure"
+args   = [
+  { name = "channel", type = "int", min = 0, max = 7, doc = "Channel, from 0" },
+]
+set    = "WATCH {channel}"
+get    = "WATCH?"
+
+[[command]]
+id     = "measure.window"
+doc    = "How long each measurement captures. Longer for slow signals: a frequency needs at least one full period."
+safety = "configure"
+args   = [
+  { name = "seconds", type = "quantity", unit = "s", min = "1ms", max = "5s", doc = "Window" },
+]
+set    = "WIND {seconds}"
+get    = "WIND?"
+
+[[command]]
+id     = "capture.discard"
+doc    = "Drop the current capture and free its memory."
+safety = "configure"
+action = "CAP:DISC"

@@ -121,13 +121,6 @@ pub fn from_services(services: &[mdns::Service]) -> Vec<Found> {
         .collect()
 }
 
-/// USB ids of devices that are not Test & Measurement Class but have their own adapter:
-/// (vendor, product, address scheme, what it is).
-const KNOWN_USB: &[(u16, u16, &str, &str)] = &[
-    (0x1d50, 0x6002, "ubertooth", "Ubertooth One"),
-    (0x1d50, 0x6000, "ubertooth", "Ubertooth Zero"),
-];
-
 /// The address one USB device is reached at, and a description when its own is missing.
 /// `None`: not an instrument this program can talk to.
 pub fn usb_address(
@@ -137,10 +130,13 @@ pub fn usb_address(
     serial: Option<&str>,
 ) -> Option<(String, &'static str)> {
     let serial = serial.filter(|s| !s.is_empty());
-    if let Some((_, _, scheme, what)) = KNOWN_USB.iter().find(|k| (k.0, k.1) == (vendor, product)) {
-        // Only letters and digits survive in such an address; anything else selects "the only one".
-        let serial = serial.filter(|s| s.chars().all(|c| c.is_ascii_alphanumeric()));
-        return Some((format!("{scheme}://{}", serial.unwrap_or("")), what));
+    for adapter in hwmcp_devices::ADAPTERS {
+        let ids = |d: &&hwmcp_devices::UsbDevice| (d.vendor, d.product) == (vendor, product);
+        if let Some(device) = adapter.usb().iter().find(ids) {
+            // Only letters and digits survive in such an address; anything else selects "the only one".
+            let serial = serial.filter(|s| device.by_serial && s.chars().all(|c| c.is_ascii_alphanumeric()));
+            return Some((adapter.usb_address(serial), device.what));
+        }
     }
     test_and_measurement.then(|| {
         let address = format!("usbtmc://{vendor:04x}:{product:04x}");
@@ -183,6 +179,22 @@ async fn usb_devices() -> Result<Vec<Found>, String> {
     Err("this build has no USB support".into())
 }
 
+/// What to suggest for a serial port, given the USB ids of the adapter or device behind it.
+pub fn serial_address(port: &str, usb: Option<(u16, u16)>) -> (String, String) {
+    let suggested = usb.and_then(|(vendor, product)| {
+        hwmcp_devices::ADAPTERS
+            .iter()
+            .find_map(|a| a.serial_port(vendor, product, port))
+    });
+    if let Some(suggestion) = suggested {
+        return (suggestion.address, suggestion.note);
+    }
+    (
+        format!("serial://{port}?baud=9600"),
+        "the baud rate is a guess; use the one set on the instrument".into(),
+    )
+}
+
 /// Serial ports. Whether an instrument is attached, and at what speed, cannot
 /// be known without talking to it.
 fn serial_ports() -> Result<Vec<Found>, String> {
@@ -191,8 +203,10 @@ fn serial_ports() -> Result<Vec<Found>, String> {
     Ok(ports
         .into_iter()
         .filter_map(|port| {
+            let mut ids = None;
             let description = match port.port_type {
                 SerialPortType::UsbPort(usb) => {
+                    ids = Some((usb.vid, usb.pid));
                     let name = [usb.manufacturer, usb.product]
                         .into_iter()
                         .flatten()
@@ -206,12 +220,13 @@ fn serial_ports() -> Result<Vec<Found>, String> {
                 SerialPortType::PciPort | SerialPortType::Unknown => return None,
                 SerialPortType::BluetoothPort => "Bluetooth serial port".into(),
             };
+            let (address, note) = serial_address(&port.port_name, ids);
             Some(Found {
                 source: Source::Serial,
                 host: None,
-                address: Some(format!("serial://{}?baud=9600", port.port_name)),
+                address: Some(address),
                 description,
-                note: "the baud rate is a guess; use the one set on the instrument".into(),
+                note,
             })
         })
         .collect())
@@ -221,4 +236,31 @@ fn serial_ports() -> Result<Vec<Found>, String> {
 #[doc(hidden)]
 pub async fn discover_network(target: SocketAddr, wait: Duration) -> std::io::Result<Vec<Found>> {
     Ok(from_services(&mdns::browse(target, wait).await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dps150_is_suggested_with_a_caution() {
+        let (address, note) = serial_address("COM12", Some((0x2e3c, 0x5740)));
+        assert_eq!(address, "dps150://COM12");
+        assert!(note.contains("another device"), "{note}");
+        let (address, note) = serial_address("COM13", Some((0x2e3c, 0x5558)));
+        assert_eq!(address, "fnb58://");
+        assert!(note.contains("HID"), "{note}");
+        let (address, what) = usb_address(0x2e3c, 0x5558, false, Some("0C9D66AD3C64")).unwrap();
+        assert_eq!(
+            (address.as_str(), what),
+            ("fnb58://0C9D66AD3C64", "FNIRSI FNB58 USB tester")
+        );
+        let (address, what) = usb_address(0x21a9, 0x1006, false, Some("123")).unwrap();
+        assert!(
+            address == "saleae://" && what.contains("Logic 2"),
+            "{address} {what}"
+        );
+        let (address, _) = serial_address("COM8", Some((0x1209, 0x7331)));
+        assert_eq!(address, "serial://COM8?baud=9600");
+    }
 }

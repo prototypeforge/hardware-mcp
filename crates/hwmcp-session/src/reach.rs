@@ -148,13 +148,14 @@ impl Reach {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hwmcp_devices::parse_address;
 
     fn reach(entries: &[&str]) -> Reach {
         Reach::new(&entries.iter().map(|e| e.to_string()).collect::<Vec<_>>()).unwrap()
     }
 
     fn permits(reach: &Reach, address: &str) -> bool {
-        reach.permits(&Address::parse(address).unwrap()).is_ok()
+        reach.permits(&parse_address(address).unwrap()).is_ok()
     }
 
     #[test]
@@ -181,7 +182,7 @@ mod tests {
             "modbus-tcp://printer.lan",
             "tcp://[::1]:5025",
         ] {
-            let refused = nothing.permits(&Address::parse(address).unwrap()).unwrap_err();
+            let refused = nothing.permits(&parse_address(address).unwrap()).unwrap_err();
             assert!(
                 matches!(&refused, Error::PolicyDenied(why) if why.contains("--allow-connect")),
                 "{refused}"
@@ -232,10 +233,10 @@ mod tests {
     #[test]
     fn what_was_discovered_or_saved_becomes_reachable_on_any_port() {
         let nothing = reach(&[]);
-        nothing.trust(&Address::parse("tcp://192.168.1.77:5025").unwrap());
+        nothing.trust(&parse_address("tcp://192.168.1.77:5025").unwrap());
         assert!(permits(&nothing, "hislip://192.168.1.77"));
         assert!(!permits(&nothing, "tcp://192.168.1.78:5025"));
-        nothing.trust(&Address::parse("serial:///dev/ttyS9").unwrap());
+        nothing.trust(&parse_address("serial:///dev/ttyS9").unwrap());
         assert!(permits(&nothing, "modbus:///dev/ttyS9?unit=2"));
     }
 

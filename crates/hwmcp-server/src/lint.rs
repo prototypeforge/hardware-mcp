@@ -75,21 +75,9 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
                 Ok(None) => Some("is not in the register dialect (REG, REG?, IREG?)".to_string()),
                 Err(why) => Some(why),
             },
-            Protocol::Bpio2 => (!hwmcp_protocol::bpio::allowed(&message))
-                .then(|| "is not in the Bus Pirate 5 facade dialect".to_string()),
-            Protocol::NanovnaV2 => match hwmcp_protocol::nanovna2::Command::parse(&message) {
-                Ok(Some(_)) => None,
-                Ok(None) => {
-                    Some("is not in the NanoVNA V2 dialect (MODEL?, FW?, REG, REG?, SWEEP?)".to_string())
-                }
-                Err(why) => Some(why),
-            },
-            Protocol::Ubertooth => match hwmcp_protocol::ubertooth::Command::parse(&message) {
-                Ok(Some(_)) => None,
-                Ok(None) => Some(
-                    "is not in the Ubertooth adapter's dialect (see hwmcp_protocol::ubertooth)".to_string(),
-                ),
-                Err(why) => Some(why),
+            Protocol::Device(name) => match hwmcp_devices::speaking(name) {
+                Some(adapter) => adapter.check(&message).err(),
+                None => Some(format!("has no adapter for {name:?}")),
             },
             // A second line would be a second command the driver never declared.
             Protocol::Scpi | Protocol::Shell => message
@@ -116,7 +104,7 @@ pub fn lint_driver(driver: &Driver) -> Vec<Finding> {
     for command in &driver.commands {
         if matches!(command.safety, SafetyClass::Actuate | SafetyClass::Dangerous) {
             for arg in &command.args {
-                let numeric = matches!(arg.spec.kind, Kind::Quantity | Kind::Int);
+                let numeric = matches!(arg.spec.kind, Kind::Quantity | Kind::Int | Kind::Bytes);
                 if numeric && (arg.spec.min.is_none() || arg.spec.max.is_none()) {
                     add(
                         Severity::Warning,
@@ -293,15 +281,15 @@ fn share(part: usize, whole: usize) -> String {
 /// One line per driver: what it declares and what recorded sessions exercise.
 pub fn coverage_table(registry: &Registry, usage: &Usage) -> String {
     let mut out = format!(
-        "{:<22} {:<10} {:<8} {:>8} {:>10} {:>9}\n",
+        "{:<22} {:<15} {:<8} {:>8} {:>10} {:>9}\n",
         "driver", "status", "declared", "sessions", "commands", "measures"
     );
     for driver in registry.drivers() {
         let (commands, quantities) = usage.exercised(driver);
         out.push_str(&format!(
-            "{:<22} {:<10} {:<8} {:>8} {:>10} {:>9}\n",
+            "{:<22} {:<15} {:<8} {:>8} {:>10} {:>9}\n",
             driver.id,
-            format!("{:?}", driver.status).to_lowercase(),
+            driver.status.name(),
             format!("{:?}", driver.coverage).to_lowercase(),
             usage.sessions.get(&driver.id).copied().unwrap_or(0),
             share(commands.len(), driver.commands.len()),
@@ -355,7 +343,7 @@ pub fn coverage_detail(driver: &Driver, usage: &Usage, reference: Option<&str>) 
         "{} ({})\n  status: {}, declared coverage: {}\n  recorded sessions: {}\n",
         driver.id,
         driver.name,
-        format!("{:?}", driver.status).to_lowercase(),
+        driver.status.name(),
         format!("{:?}", driver.coverage).to_lowercase(),
         usage.sessions.get(&driver.id).copied().unwrap_or(0),
     );
@@ -454,6 +442,17 @@ mod tests {
             .filter(|f| f.severity == severity)
             .map(|f| f.message.as_str())
             .collect()
+    }
+
+    #[test]
+    fn a_message_a_device_does_not_understand_is_an_error() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../drivers/fnirsi/dps150.toml");
+        let source = std::fs::read_to_string(path).unwrap();
+        assert!(source.contains("\"OUTP?\""));
+        let driver = Driver::from_toml(&source.replace("\"OUTP?\"", "\"BOGUS?\""), path).unwrap();
+        let findings = lint_driver(&driver);
+        let errors = messages(&findings, Severity::Error);
+        assert!(errors.iter().any(|e| e.contains("dialect")), "{errors:?}");
     }
 
     #[test]

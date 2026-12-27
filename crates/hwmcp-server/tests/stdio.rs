@@ -153,6 +153,7 @@ fn lists_the_tool_surface() {
             "forget",
             "invoke",
             "measure",
+            "print_label",
             "raw",
             "remember",
             "restore",
@@ -1559,4 +1560,194 @@ fn saved_files_beyond_the_limit_make_room_oldest_first() {
         data.join("my-notes.txt").exists(),
         "files the server did not save are left alone"
     );
+}
+
+/// The size of a PNG, from its header.
+fn png_size(file: &[u8]) -> (u32, u32) {
+    assert_eq!(&file[..8], b"\x89PNG\r\n\x1a\n");
+    let field = |at: usize| u32::from_be_bytes(file[at..at + 4].try_into().unwrap());
+    (field(16), field(20))
+}
+
+#[test]
+fn previews_a_label_and_prints_it_only_when_the_operator_allows() {
+    use base64::Engine;
+    let data = DataDir::new("label");
+    let mut client = Client::start(&["serve", "--sim", "d11s,dmm", "--data-dir", data.arg()]);
+    let listed = client.call("devices", json!({}));
+    let devices = listed["structuredContent"]["devices"].as_array().unwrap();
+    let printer = devices.iter().find(|d| d["driver"] == "fichero.d11s").unwrap();
+    assert_eq!(printer["can_print_labels"], true);
+    assert_eq!(printer["classes"], json!(["label_printer"]));
+    let name = printer["alias"].as_str().unwrap().to_string();
+    let overview = client.call("describe", json!({ "device": "label printer" }));
+    assert_eq!(
+        overview["structuredContent"]["capabilities"]["print_label"],
+        json!({ "tape_width_mm": 12.0, "default_length_mm": 30, "min_length_mm": 10, "max_length_mm": 100, "max_copies": 10 })
+    );
+
+    // A preview is an image of the label, four pixels a dot with a border, and a file.
+    let label =
+        json!({ "device": "label printer", "text": "PSU-07\n5 V 3 A", "qr": "https://example.com/i/7" });
+    let mut preview = label.clone();
+    preview["preview"] = json!(true);
+    let result = client.call("print_label", preview);
+    assert_ne!(result["isError"], true, "{result}");
+    let summary: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(summary["device"], name.as_str());
+    assert_eq!(
+        (&summary["printed"], &summary["length_mm"], &summary["width_mm"]),
+        (&json!(0), &json!(30), &json!(12))
+    );
+    assert!(summary["note"].as_str().unwrap().contains("nothing was printed"));
+    assert_eq!(result["content"][1]["mimeType"], "image/png");
+    let image = base64::engine::general_purpose::STANDARD
+        .decode(result["content"][1]["data"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(png_size(&image), (240 * 4 + 16, 96 * 4 + 16));
+    let path = summary["file"].as_str().unwrap();
+    assert!(path.ends_with(&format!("-{name}-label.png")), "{path}");
+    assert_eq!(std::fs::read(path).unwrap(), image);
+    let longer = client.call(
+        "print_label",
+        json!({ "device": name, "text": "Rack 3 patch panel", "length_mm": 50, "preview": true }),
+    );
+    let image = base64::engine::general_purpose::STANDARD
+        .decode(longer["content"][1]["data"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(png_size(&image), (400 * 4 + 16, 96 * 4 + 16));
+
+    // Printing uses up a label: not without the operator's word.
+    let refused = client.call("print_label", label.clone());
+    assert_eq!(refused["isError"], true);
+    let why = refused["content"][0]["text"].as_str().unwrap();
+    assert!(
+        why.contains("printing uses up labels") && why.contains("--allow-actuate=confirm"),
+        "{why}"
+    );
+
+    // What cannot be printed is explained, preview or not.
+    for (arguments, expected) in [
+        (json!({ "device": name, "preview": true }), "needs text"),
+        (
+            json!({ "device": name, "text": "x", "length_mm": 5, "preview": true }),
+            "10 to 100 mm",
+        ),
+        (
+            json!({ "device": name, "text": "a very long line that cannot fit on this label", "preview": true }),
+            "does not fit",
+        ),
+        (
+            json!({ "device": name, "text": "x", "copies": 11 }),
+            "1 to 10 copies",
+        ),
+        (
+            json!({ "device": "sim-dmm", "text": "x", "preview": true }),
+            "cannot print labels",
+        ),
+    ] {
+        let result = client.call("print_label", arguments.clone());
+        assert_eq!(result["isError"], true, "{arguments}");
+        let why = result["content"][0]["text"].as_str().unwrap();
+        assert!(why.contains(expected), "{arguments}: {why}");
+    }
+
+    // With the operator's word, it prints, and says how many.
+    let mut client = Client::start(&[
+        "serve",
+        "--sim",
+        "d11s",
+        "--allow-actuate",
+        "--data-dir",
+        data.arg(),
+    ]);
+    let mut two = label.clone();
+    two["copies"] = json!(2);
+    let result = client.call("print_label", two);
+    assert_ne!(result["isError"], true, "{result}");
+    let summary: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(summary["printed"], 2);
+    assert!(summary["note"].as_str().unwrap().contains("finished"));
+    let state = client.call(
+        "invoke",
+        json!({ "device": "label printer", "command": "status.state" }),
+    );
+    assert_eq!(state["structuredContent"]["value"], "ready");
+}
+
+#[test]
+fn asks_before_printing_a_label_and_says_what_it_prints() {
+    let mut client = Client::start_with(
+        &["serve", "--sim", "d11s", "--allow-actuate=confirm"],
+        json!({ "elicitation": {} }),
+    );
+    let arguments = json!({ "device": "label printer", "text": "Fragile", "qr": "INV-0042" });
+    client.answer = "decline";
+    let result = client.call("print_label", arguments.clone());
+    let question = client.asked.last().unwrap().clone();
+    assert!(
+        question.contains("This prints 1 label of 30 x 12 mm"),
+        "{question}"
+    );
+    assert!(
+        question.contains("with the text \"Fragile\" and a QR code for \"INV-0042\""),
+        "{question}"
+    );
+    assert!(
+        !question.contains("PRINT "),
+        "the user is not asked about rows of dots: {question}"
+    );
+    assert_eq!(result["isError"], true);
+    assert!(error_text(&result).contains("declined"));
+    // A preview asks nothing.
+    let mut preview = arguments.clone();
+    preview["preview"] = json!(true);
+    assert_ne!(client.call("print_label", preview)["isError"], true);
+    assert_eq!(client.asked.len(), 1);
+    client.answer = "accept";
+    let result = client.call("print_label", arguments);
+    assert_ne!(result["isError"], true, "{result}");
+    assert_eq!(client.asked.len(), 2);
+}
+
+#[test]
+fn a_label_is_drawn_to_the_printer_it_is_for() {
+    use base64::Engine;
+    let data = DataDir::new("labels-two");
+    let mut client = Client::start(&[
+        "serve",
+        "--sim",
+        "lm280,d11s",
+        "--allow-actuate",
+        "--data-dir",
+        data.arg(),
+    ]);
+    // Two printers: "label printer" alone does not say which.
+    let unclear = client.call(
+        "print_label",
+        json!({ "device": "label printer", "text": "x", "preview": true }),
+    );
+    assert_eq!(unclear["isError"], true);
+    let listed = client.call("devices", json!({}));
+    let devices = listed["structuredContent"]["devices"].as_array().unwrap();
+    let name_of = |driver: &str| {
+        let device = devices.iter().find(|d| d["driver"] == driver).unwrap();
+        device["alias"].as_str().unwrap().to_string()
+    };
+    for (driver, size) in [
+        ("dymo.labelmanager", (210 * 4 + 16, 64 * 4 + 16)),
+        ("fichero.d11s", (240 * 4 + 16, 96 * 4 + 16)),
+    ] {
+        let result = client.call(
+            "print_label",
+            json!({ "device": name_of(driver), "text": "HDMI 2" }),
+        );
+        assert_ne!(result["isError"], true, "{result}");
+        let summary: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(summary["printed"], 1, "{driver}");
+        let image = base64::engine::general_purpose::STANDARD
+            .decode(result["content"][1]["data"].as_str().unwrap())
+            .unwrap();
+        assert_eq!(png_size(&image), size, "{driver}");
+    }
 }

@@ -90,8 +90,8 @@ fn type_spec(
         _ if !values.is_empty() => return fail("`values` is only valid for type = \"enum\""),
         _ => {}
     }
-    if !matches!(kind, Kind::Quantity | Kind::Int) && (min.is_some() || max.is_some()) {
-        return fail("`min` / `max` are only valid for quantities and integers");
+    if !matches!(kind, Kind::Quantity | Kind::Int | Kind::Bytes) && (min.is_some() || max.is_some()) {
+        return fail("`min` / `max` are only valid for quantities, integers and bytes");
     }
     if kind != Kind::Quantity && !unit.is_empty() {
         return fail("`unit` is only valid for type = \"quantity\"");
@@ -364,7 +364,7 @@ impl Command {
             return Err(err("returns is only meaningful with get".into()));
         }
         if DashboardTag::shown(&raw.dashboard) {
-            DashboardTag::check(&raw.dashboard).map_err(&err)?;
+            DashboardTag::check(&raw.dashboard).map_err(err)?;
             let Some(get) = &get else {
                 return Err(err(
                     "dashboard needs a get: the virtual bench shows values it can read".into(),

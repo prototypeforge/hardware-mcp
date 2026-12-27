@@ -1,0 +1,53 @@
+[package]
+name = "hwmcp-devices"
+description = "Adapters for instruments that need code of their own, one folder each, for hardware-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+hwmcp-core.workspace = true
+hwmcp-transport.workspace = true
+hwmcp-protocol.workspace = true
+hwmcp-sim.workspace = true
+async-trait.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+# Bus Pirate 5
+bpio2.workspace = true
+cobs.workspace = true
+flatbuffers.workspace = true
+# Saleae
+bytes.workspace = true
+h2.workspace = true
+http.workspace = true
+prost.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# FTDI FT4232H: loads FTDI's own library. EMEET PIXY: its HID reports.
+windows-sys = { workspace = true, features = ["Win32_Devices_HumanInterfaceDevice"] }
+# EMEET PIXY: video and camera controls are COM interfaces, which windows-sys does not have.
+# HANMATEK CO601: so is Bluetooth Low Energy.
+windows = { version = "0.62", features = [
+  "Devices_Bluetooth_Advertisement",
+  "Devices_Bluetooth_GenericAttributeProfile",
+  "Foundation_Collections",
+  "Storage_Streams",
+  "Win32_Media_DirectShow",
+  "Win32_Media_MediaFoundation",
+  "Win32_System_Com",
+] }
+# The code that `windows::core::implement` generates names this crate.
+windows-core = "0.62"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# EMEET PIXY: Video4Linux is used through ioctl, mmap and poll, which the standard library does not have.
+libc = "0.2"
+
+[dev-dependencies]
+# The tests of a device run it through a whole session.
+hwmcp-driver.workspace = true
+hwmcp-session.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }

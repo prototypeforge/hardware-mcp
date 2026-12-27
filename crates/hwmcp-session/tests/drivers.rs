@@ -29,6 +29,7 @@ fn response(spec: &TypeSpec) -> String {
         Kind::Bool => "1".into(),
         Kind::Enum => spec.keywords[0].name.to_ascii_uppercase(),
         Kind::String => "\"TEXT\"".into(),
+        Kind::Bytes => "0AFF".into(),
         Kind::Channel => "1".into(),
     }
 }
@@ -198,6 +199,7 @@ async fn every_command_can_be_invoked_in_every_form() {
                     Kind::Bool => *value == json!(true),
                     Kind::Enum => *value == json!(spec.keywords[0].name),
                     Kind::String => *value == json!("TEXT"),
+                    Kind::Bytes => *value == json!("0AFF"),
                     Kind::Channel => *value == json!(1),
                 };
                 assert!(typed, "{}: {id}: unexpected value {value}", driver.id);
@@ -265,7 +267,7 @@ async fn every_capture_capability_runs_its_declared_sequence() {
 #[tokio::test]
 async fn simulators_implement_everything_their_drivers_declare() {
     // Each simulator and its descriptor are maintained separately; keep them in step.
-    for model in hwmcp_sim::MODELS {
+    for model in hwmcp_devices::models() {
         let manager = manager();
         let info = manager
             .connect(&format!("sim://{model}"), Some("sim"))
@@ -278,17 +280,16 @@ async fn simulators_implement_everything_their_drivers_declare() {
             .find(|d| d.id == info.driver)
             .unwrap()
             .clone();
-        if *model == "bp5" {
-            // Exercise the real status descriptor against a simulated binary endpoint.
-            assert_eq!(driver.id, "buspirate.5");
-        } else {
-            assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id);
+        // A device's simulator is recognized by a descriptor that speaks its adapter's protocol.
+        let adapter = hwmcp_devices::simulating(model);
+        match adapter {
+            Some(adapter) => assert_eq!(driver.protocol.name(), adapter.protocol(), "{model}"),
+            None => assert!(driver.id.starts_with("sim."), "{model} resolved to {}", driver.id),
         }
 
         for (id, mut args, operation) in invocations(&driver) {
-            if *model == "bp5" && id == "i2c.read" {
-                // The simulated bus has one device; the lowest address is empty.
-                args.insert("address".into(), json!(hwmcp_sim::bpio::SENSOR));
+            if adapter.is_some_and(|a| !a.rehearse(model, &id, &mut args)) {
+                continue;
             }
             manager
                 .invoke("sim", &id, &args)
@@ -299,20 +300,29 @@ async fn simulators_implement_everything_their_drivers_declare() {
         if driver.command("system.reset").is_ok() {
             manager.invoke("sim", "system.reset", &Map::new()).await.unwrap();
         }
+        let mut measured = driver.measures.is_empty();
         for channel in 1..=info.channels.unwrap_or(1) {
             for measure in &driver.measures {
                 let channel = measure.needs_channel().then_some(channel);
-                manager
-                    .measure_channel("sim", &measure.quantity, channel)
-                    .await
-                    .unwrap_or_else(|e| panic!("{model}: {}: {e}", measure.quantity));
+                let reading = manager.measure_channel("sim", &measure.quantity, channel).await;
+                match reading {
+                    Ok(_) => measured = true,
+                    // A handheld meter measures only what it is set to: "Settings conflict".
+                    Err(e) if e.to_string().contains("-221 \"Settings conflict") => {}
+                    Err(e) => panic!("{model}: {}: {e}", measure.quantity),
+                }
             }
             if info.can_capture_waveform {
                 assert!(!manager.capture("sim", channel).await.unwrap().samples.is_empty());
             }
         }
+        assert!(measured, "{model} measures nothing");
         if info.can_screenshot {
-            assert!(manager.screenshot("sim").await.unwrap().starts_with(PNG_MAGIC));
+            let image = manager.screenshot("sim").await.unwrap();
+            assert!(
+                image.starts_with(PNG_MAGIC) || image.starts_with(&[0xFF, 0xD8, 0xFF]),
+                "neither PNG nor JPEG"
+            );
         }
         if let Some(sweep) = &driver.sweep {
             let result = manager

@@ -143,6 +143,6 @@ fn usb_devices_get_the_address_of_the_adapter_that_can_talk_to_them() {
         usb_address(0x1d50, 0x6002, false, None).unwrap(),
         usb_address(0x1ab1, 0x04ce, true, Some("DS1ZA1")).unwrap(),
     ] {
-        hwmcp_transport::Address::parse(&address).unwrap_or_else(|e| panic!("{address}: {e}"));
+        hwmcp_devices::parse_address(&address).unwrap_or_else(|e| panic!("{address}: {e}"));
     }
 }

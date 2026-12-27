@@ -1,0 +1,112 @@
+# FNIRSI FNB58 USB tester, over the HID reports it sends to a computer.
+[driver]
+id       = "fnirsi.fnb58"
+name     = "FNIRSI FNB58 USB tester"
+class    = ["multimeter"]
+protocol = "fnb58"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["FNIRSI,FNB58,0C9D66AD3C64,"]
+notes = """
+Connect with fnb58:// (the only one plugged in) or fnb58://<USB serial
+number>; discovery suggests it. It sits between a USB source and a load and
+measures what flows: 100 samples per second of voltage, current, D+ and D-, and
+its temperature. Readings are the mean of the latest four samples (40 ms).
+The meter does not count energy or charge over USB: they are added up here,
+10 ms per sample, from connecting or from counter.reset, and are not the
+counters on its screen. trace.recent gives up to the last 10 s of samples.
+Its other USB interfaces (a serial port and a small disk) are not used. Nothing
+is known over USB that changes its settings or triggers a fast-charge protocol:
+those stay on its buttons. Disconnecting stops the readings; the meter goes on
+measuring on its screen.
+"""
+
+[identify]
+manufacturer = "FNIRSI"
+model        = "MODEL?"
+serial       = "SN?"
+
+[[match]]
+idn = { manufacturer = "FNIRSI", model = "FNB58" }
+
+[[capability.measure]]
+quantity  = "voltage_dc"
+dashboard = "USB voltage"
+unit      = "V"
+query     = "MEAS:VOLT?"
+doc       = "VBUS voltage, mean of the latest 40 ms."
+
+[[capability.measure]]
+quantity  = "current_dc"
+dashboard = "USB current"
+unit      = "A"
+query     = "MEAS:CURR?"
+doc       = "Current from the source to the load, mean of the latest 40 ms."
+
+[[capability.measure]]
+quantity  = "power"
+dashboard = "USB power"
+unit      = "W"
+query     = "MEAS:POW?"
+doc       = "Power delivered to the load, mean of the latest 40 ms."
+
+[[capability.measure]]
+quantity  = "dplus_voltage"
+dashboard = "D+"
+unit      = "V"
+query     = "MEAS:DP?"
+doc       = "Voltage on D+. With D-, it shows which charging protocol the source offers (2.7 V on both: Apple)."
+
+[[capability.measure]]
+quantity  = "dminus_voltage"
+dashboard = "D-"
+unit      = "V"
+query     = "MEAS:DN?"
+doc       = "Voltage on D-."
+
+[[capability.measure]]
+quantity  = "temperature"
+dashboard = "Temperature"
+unit      = "°C"
+query     = "MEAS:TEMP?"
+doc       = "The meter's temperature."
+
+[[capability.measure]]
+quantity  = "charge"
+dashboard = "Charge"
+unit      = "Ah"
+query     = "MEAS:CHAR?"
+doc       = "Charge delivered since connecting or counter.reset, added up from the samples."
+
+[[capability.measure]]
+quantity  = "energy"
+dashboard = "Energy"
+unit      = "Wh"
+query     = "MEAS:ENER?"
+doc       = "Energy delivered since connecting or counter.reset, added up from the samples."
+
+[[command]]
+id     = "status.all"
+doc    = "The latest readings, charge, energy and how long they were counted, and how many samples came and how many reports were bad, as JSON."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id      = "counter.time"
+doc     = "How long charge and energy have been counted, in seconds of samples."
+safety  = "read"
+get     = "MEAS:TIME?"
+returns = { type = "quantity", unit = "s" }
+
+[[command]]
+id     = "counter.reset"
+doc    = "Count charge and energy from zero again. Only the counts kept here; the meter's own are not touched."
+safety = "configure"
+action = "ACC:RES"
+
+[[command]]
+id     = "trace.recent"
+doc    = "The last samples, 100 per second, as JSON: rate_hz and the arrays volts, amps, dplus_v and dminus_v, oldest first. Up to 10 s; fewer right after connecting."
+safety = "read"
+args   = [{ name = "seconds", type = "quantity", unit = "s", min = "10ms", max = "10s", doc = "How far back." }]
+get    = "TRACE? {seconds}"

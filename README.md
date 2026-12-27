@@ -18,8 +18,8 @@ instruments: oscilloscopes, multimeters, VNAs, power supplies, signal generators
 > discovery, a typed command model, measurements, waveform capture, frequency sweeps, spectrum scans, screenshots, an
 > operator safety policy with confirmations, session record / replay, driver lint and coverage tools, and
 > a daemon that shares the bench between several clients over HTTP, with a live view in the browser.
-> **Maintainer-verified hardware includes the LiteVNA and NanoVNA.** A contributor also tested all four
-> [Bus Pirate 5 status commands](docs/DRIVERS.md#bus-pirate-5-bpio2) on a REV10 board.
+> **Verified on the real device: LiteVNA, NanoVNA and FNIRSI DPS-150.** A contributor also tested all four
+> [Bus Pirate 5 status commands](docs/devices/buspirate.5.md) on a REV10 board.
 > [Add or request your instrument](#contributing). See [what works today](#what-works-today) and the
 > [roadmap](#roadmap); parts of this page marked *planned* describe the design being built towards.
 
@@ -108,7 +108,8 @@ scale, so the surface is layered:
 | `capture` | Acquire a waveform. Saves all samples to a CSV file, returns statistics and a short preview |
 | `sweep` | Run a frequency sweep on a network analyzer. Saves a Touchstone file, returns per-parameter extremes and the best match |
 | `spectrum` | Scan a band with a spectrum analyzer or scanning receiver. Saves every bin as CSV, returns the level range, a noise floor estimate and the strongest peaks |
-| `screenshot` | Grab the instrument display as an image |
+| `screenshot` | Grab the instrument display as an image, or take a picture with a camera |
+| `print_label` | Print a label with text, a QR code or both on a label printer, drawn to fit the tape. With `preview` it only returns the image |
 | `snapshot` / `restore` | Save every setting the driver can read and write, and write them back later |
 | `raw` | Escape hatch, policy-gated |
 
@@ -127,7 +128,7 @@ id       = "rigol.ds1000z"
 name     = "Rigol DS1000Z / MSO1000Z oscilloscope"
 class    = ["oscilloscope"]
 protocol = "scpi"
-status   = "untested"            # verified | untested | simulated
+status   = "untested"            # verified | partly_verified | untested | simulated
 coverage = "partial"             # how much of the command set is mapped
 idn_examples = ["RIGOL TECHNOLOGIES,DS1054Z,DS1ZA170000000,00.04.04.SP3"]
 
@@ -156,7 +157,7 @@ safety = "configure"             # read | configure | actuate | dangerous
 ```
 
 From this the server derives input validation, search, documentation and response parsing. Argument
-types are `quantity`, `int`, `bool`, `enum`, `string` and `channel`. Which arguments a call supplies
+types are `quantity`, `int`, `bool`, `enum`, `string`, `bytes` and `channel`. Which arguments a call supplies
 decides the operation: all of `set`'s placeholders set the value, only `get`'s read it back.
 The loader rejects inconsistent descriptors, and every command of every descriptor is exercised by the
 test suite against a scripted instrument.
@@ -167,22 +168,39 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 
 ### Device support
 
+<!-- support table: written by scripts/support-table.sh at each release; do not edit -->
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `rigol.ds1000z` | Rigol DS1054Z, DS1074Z, DS1104Z, -S, Plus, MSO1000Z | untested on hardware | channels, timebase, edge trigger, acquisition, 18 measurements, waveform capture, screenshot |
-| `keysight.truevolt` | Keysight 34460A, 34461A, 34465A, 34470A | untested on hardware | 9 measurement functions, DC voltage configuration, ranges, triggering, display text |
-| `rigol.dp800` | Rigol DP831, DP832 power supplies | untested on hardware | per-channel voltage, current, output, CV/CC mode, over-voltage and over-current protection, measurements |
-| `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | untested on hardware | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
-| `riden.rd6006` | Riden RD6006 (Modbus) | untested on hardware | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
-| `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | untested on hardware | as the RD6006, with their current scaling |
-| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | contributor-tested on Windows x64 | BPIO2 2.0 read-only device, protocol, pins and power status; I2C scan and register reads at 3.3 V, VL53L0X ranging |
-| `nanovna.v2` | NanoVNA V2 family and LiteVNA 62 / 64 (binary protocol) | **verified** on a LiteVNA | S11 / S21 sweeps, **uncalibrated**; sweep settings, battery voltage (LiteVNA), hand the screen back |
+| `buspirate.5` | Bus Pirate 5 REV10, firmware `2deb6a4` | **partly verified** on a REV10 board (Windows x64) | BPIO2 2.0 device, protocol, pins and power status; supply from 1.8 to 5 V without a load, all IO pins, pull-ups, I2C scan and transfers up to 400 kHz, VL53L0X ranging |
+| `cypress.fx2_logic8` | 8-channel, 24 MHz USB logic analyzers with a Cypress FX2LP | **untested**, simulator only | timed, edge- and pulse-triggered captures; edges, frequency, duty cycle; I2C, SPI and serial decoding |
+| `dymo.labelmanager` | DYMO LabelManager 280 and LabelManager PnP (USB), 12 mm D1 tape | **untested** | text and QR labels through `print_label`, status, tape colours, feed |
+| `fichero.d11s` | Fichero D11s Bluetooth label printer (AiYin D11s), 12 mm tape | **untested** | text and QR labels through `print_label`, status, battery, density, kind of labels, shutdown time, feed |
+| `fnirsi.dps150` | FNIRSI DPS-150 USB-C power supply | **verified** on a DPS-150 (V1.0 / V1.2, Windows x64) without a load | setpoints, output, CV/CC mode, protection levels and trip state, input voltage, temperature, measurements; every setting is read back |
+| `fnirsi.fnb58` | FNIRSI FNB58 USB tester | **untested**, simulator only | VBUS voltage, current, power, D+ and D-, temperature, charge and energy counted from the samples, the last 10 s of samples at 100/s |
+| `ftdi.ft4232h` | FTDI FT4232H, one channel at a time (Windows only) | **partly verified** on one board (Windows x64): connect, pin levels, internal loopback, all pins inputs | I2C, SPI modes 0 and 2, JTAG, UART and single pins |
+| `greatscott.ubertooth_one` | Great Scott Gadgets Ubertooth One (USB) | **untested** | **receive only**: 2.4 GHz spectrum scan (1 MHz steps, **uncalibrated** levels), channel, modulation, squelch, high-gain mode, lights, firmware and board information. Nothing that transmits is mapped |
+| `keysight.truevolt` | Keysight 34460A, 34461A, 34465A, 34470A | **untested** | 9 measurement functions, DC voltage configuration, ranges, triggering, display text |
 | `nanovna.nanovna` | NanoVNA-H / -H4 (serial shell; not the V2 or LiteVNA) | **verified** on a NanoVNA | S11 / S21 sweeps, continuous sweep range, pause / resume, version |
-| `greatscott.ubertooth_one` | Great Scott Gadgets Ubertooth One (USB) | untested on hardware | **receive only**: 2.4 GHz spectrum scan (1 MHz steps, **uncalibrated** levels), channel, modulation, squelch, high-gain mode, lights, firmware and board information. Nothing that transmits is mapped |
+| `nanovna.v2` | NanoVNA V2 family and LiteVNA 62 / 64 (binary protocol) | **verified** on a LiteVNA | S11 / S21 sweeps, **uncalibrated**; sweep settings, battery voltage (LiteVNA), hand the screen back |
+| `realtek.rtlsdr_r820t` | RTL-SDR sticks (RTL2832U with R820T / R820T2) | **untested**, simulator only | receive only: spectrum 24 to 1766 MHz and signal level, **uncalibrated**; frequency, gain, sample rate, correction, short I/Q captures |
+| `riden.rd6006` | Riden RD6006 (Modbus) | **untested** | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
+| `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | **untested** | as the RD6006, with their current scaling |
+| `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | **untested** | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
+| `rigol.dp800` | Rigol DP831, DP832 power supplies | **untested** | per-channel voltage, current, output, CV/CC mode, over-voltage and over-current protection, measurements |
+| `rigol.ds1000z` | Rigol DS1054Z, DS1074Z, DS1104Z, -S, Plus, MSO1000Z | **untested** | channels, timebase, edge trigger, acquisition, 18 measurements, waveform capture, screenshot |
+| `robotell.usb_can` | Robotell USB-CAN adapter | **partly verified** on one adapter (Windows x64): connect, settings, filters | send and receive CAN frames, bit rate, fourteen filters, retransmission and recovery |
+| `saleae.logic` | Saleae Logic 8, Logic Pro 8, Logic Pro 16 | **untested** | timed, edge- and pulse-triggered and manual captures, digital and analog; edges, frequency, duty cycle, voltages; I2C, SPI and serial decoding. Needs Saleae's Logic 2 running |
+| `saleae.mso` | Saleae Logic MSO | **untested** | as `saleae.logic`, on its probes and scope channels, plus input ranges and level triggers. Needs Saleae's headless server |
+| `ti.cc_debugger` | TI CC Debugger, for the CC253x, CC254x and other 8051 radio chips | **untested**, simulator only | halt, step, memory; flash read, page erase, verified write and full erase on the CC253x and CC254x |
+| `wch.ch9143` | WCH CH9143 USB / UART / BLE bridge (WeAct Studio board) | **partly verified** on one board (Windows x64), with its AT switch off | send and receive over the UART and Bluetooth; with its AT switch on, addresses, power, connection interval and UART settings |
+| `weact.power_monitor_mini` | WeAct Studio Power Monitor Mini V1 | **partly verified** on one meter (Windows x64), DC input | voltage, current, power and their peaks, charge and energy, uptime, input kind, shunt; USB-PD source steps and requests, on the simulator only |
 | `generic.scpi` | anything that answers `*IDN?` | n/a | identification and policy-gated `raw` only |
-| `sim.dmm`, `sim.scope`, `sim.psu`, `sim.vna`, `sim.vna2`, `sim.ubertooth` | built-in simulators | simulated | everything their descriptors declare |
+| `sim.*` | built-in simulators | simulated | everything their descriptors declare |
+<!-- end of support table -->
 
-"Verified" means the maintainer has run the driver against the real instrument. "Untested on hardware" means written from the manufacturer's programming guide (for the Riden, NanoVNA and
+The rows come from the [device pages](docs/devices); a device added since the last release has its page there first.
+
+"Verified" means every command of the driver has run on the real instrument, and "partly verified" that some have, whoever ran them; the device page says what was tried and what was not. "Untested" means written from the manufacturer's programming guide (for the Riden, NanoVNA and
 Ubertooth drivers: from open-source register maps and firmware sources) and checked for internal consistency, but
 never run against the real instrument. Each descriptor's `notes` say what it was written from and what it
 leaves out. Reports and recorded sessions are very welcome.
@@ -390,11 +408,9 @@ you will [not need the address again](#name-your-devices):
 | `modbus:///dev/ttyUSB0?baud=115200&unit=1` | Modbus RTU on a serial port. `unit` is the device's Modbus address (default 1) |
 | `modbus-tcp://192.168.1.70?unit=1` | Modbus TCP, port 502 unless given |
 | `shell:///dev/ttyACM0` | A text shell on a serial port (classic NanoVNA: -H, -H4) |
-| `bpio2://COM7`, `bpio2:///dev/ttyACM1`, `sim://bp5` | [Bus Pirate 5](docs/DRIVERS.md#bus-pirate-5-bpio2), status, I2C reads and VL53L0X ranging on the binary USB port or a simulated endpoint |
-| `nanovna2:///dev/ttyACM0` | NanoVNA V2 family or LiteVNA, binary protocol on a serial port |
-| `ubertooth://` | An Ubertooth One on USB. `ubertooth://<usb-serial>` picks one of several |
+| `dps150://COM12`, `ubertooth://`, `saleae://` and others | A device with a protocol of its own. How to write its address is on [its page](docs/devices) |
 | `plugin://oven` | A bridge program defined in the config file |
-| `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna`, `sim://vna2`, `sim://ubertooth` | Built-in simulators: multimeter, oscilloscope, Modbus power supply, shell network analyzer, NanoVNA V2 protocol network analyzer, Ubertooth One |
+| `sim://dmm`, `sim://scope`, `sim://psu`, `sim://vna` | Built-in simulators: multimeter, oscilloscope, Modbus power supply, shell network analyzer. Devices with [a page](docs/devices) of their own name theirs there |
 
 On Linux, USB access needs permission to open the device; add a udev rule for your instrument or you will
 get "permission denied". On Windows, an Ubertooth needs the WinUSB driver (not verified here).
@@ -405,7 +421,7 @@ to connect to.
 
 | Option | Meaning |
 |---|---|
-| `--sim dmm,scope,psu,vna,vna2,ubertooth,bp5` | Pre-connect simulated instruments |
+| `--sim dmm,scope,psu,vna` | Pre-connect simulated instruments |
 | `--config <file>` | Policy, startup connections and bridge plugins, see [Safety](#safety) |
 | `--allow-raw deny\|queries\|confirm\|all` | What the `raw` tool may send. Overrides the config file's default |
 | `--allow-actuate[=deny\|confirm\|allow]` | Commands that energize or switch hardware. Bare flag means `allow`. Overrides the config file's default |
@@ -569,8 +585,8 @@ Who is let in:
 | Transports | TCP socket, HiSLIP, VXI-11, USBTMC, USB vendor requests (Ubertooth), serial port, simulator. Text messages and IEEE 488.2 binary blocks on all of them. Bridge plugins for everything else |
 | Discovery | mDNS for the LXI service types, USB test and measurement devices, Ubertooth on USB, USB serial adapters |
 | Protocol | SCPI: identification, queries, block data, error queue handling. Modbus RTU and TCP (holding and input registers). Serial shells |
-| Drivers | Descriptor format with identity matching (by `*IDN?` or by declared queries), channels, typed commands, measure / waveform / sweep / spectrum / screenshot capabilities |
-| Tools | `discover`, `connect`, `disconnect`, `devices`, `remember`, `forget`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `spectrum`, `screenshot`, `snapshot`, `restore`, `raw` |
+| Drivers | Descriptor format with identity matching (by `*IDN?` or by declared queries), channels, typed commands, measure / waveform / sweep / spectrum / screenshot / print capabilities |
+| Tools | `discover`, `connect`, `disconnect`, `devices`, `remember`, `forget`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `spectrum`, `screenshot`, `print_label`, `snapshot`, `restore`, `raw` |
 | Driver tools | `driver lint`, `driver coverage` |
 | Daemon | MCP over streamable HTTP for several clients sharing one bench; event stream; read-only live view; host, origin and token checks |
 | Resources | Saved captures, sweeps, spectrum scans, screenshots and snapshots, and the device list |
@@ -614,11 +630,13 @@ crates/
   hwmcp-protocol    SCPI / IEEE 488.2, Modbus RTU / TCP, serial shells
   hwmcp-driver      descriptor format, loader, registry, identity matching
   hwmcp-discovery   mDNS, USB and serial port discovery
+  hwmcp-devices     devices with a protocol of their own, one folder each: adapter, simulator, tests
   hwmcp-session     device actors, session manager, safety policy, transcripts, snapshot / restore, bridge plugins
   hwmcp-sim         simulated instruments, in-process and as TCP / HiSLIP / VXI-11 / Modbus TCP servers
   hwmcp-server      MCP frontend, driver lint and coverage, and the `hardware-mcp` binary
-drivers/            the driver library: descriptors and recorded sessions, one folder per vendor
-docs/               architecture, driver authoring guide
+drivers/            the driver library: one descriptor per product, and recorded sessions
+docs/               architecture and its decision records (adr/), driver guide, one page per device (devices/)
+changelog.d/        changelog entries, one file each, until a release collects them
 ```
 
 The core is a library; the MCP server is just one frontend on top of it. The daemon's live view is a
@@ -633,6 +651,8 @@ Everything runs without hardware, against simulated and scripted instruments.
 | `scripts/build.sh [--release]` | Build the workspace |
 | `scripts/test.sh [cargo test args]` | Run the test battery, e.g. `scripts/test.sh -p hwmcp-driver` or `scripts/test.sh overload` |
 | `scripts/smoke.sh` | Build the release binary, then through the real MCP stdio interface: read a voltage, capture a waveform, drive the Modbus supply, sweep the analyzer, use a bridge plugin, hit the policy, list resources, replay the recorded sessions and lint the driver library. Then start the daemon and share a device between two HTTP clients (needs `curl`) |
+| `scripts/fmt.sh [--check]` | Format all Rust code. `cargo fmt` alone misses the device adapters |
+| `scripts/changelog.sh collect`, `scripts/support-table.sh` | Before a release: collect `changelog.d/` into the changelog, and the device pages into the support table |
 | `scripts/check.sh` | Format check, clippy, tests and smoke test. This is exactly what CI runs |
 | `scripts/package.sh [target]` | Build a release binary for one target and pack it into `dist/`, as the `Release` workflow does for every platform |
 
@@ -650,8 +670,10 @@ The tests are layered like the code:
 | `hwmcp-protocol/tests/client.rs` | SCPI client against a scripted transport: queries, blocks, identification, error queue |
 | `hwmcp-driver/tests/library.rs` | Every descriptor in `drivers/`: valid, built in, unique ids, no two drivers claiming one instrument |
 | `hwmcp-driver/tests/protocols.rs` | Descriptors for non-SCPI instruments: identification rules, shell settings, sweep limits and decoding |
-| `hwmcp-sim/tests/nanovna2.rs` | The NanoVNA V2 / LiteVNA adapter on the wire: handshake, exact opcodes, records out of order, batched reads, incomplete sweeps, a classic NanoVNA on the port |
-| `hwmcp-protocol/src/ubertooth.rs` (unit tests) | The Ubertooth adapter against a scripted USB device: request numbers and value fields, big-endian scan packets, whole passes only, keep-alives, a scan that dies or is refused is still stopped, and that no transmit request can be sent |
+| `hwmcp-devices/tests/adapters.rs` | What must hold for every adapter: unique schemes, protocols, models and USB ids, a simulator, a descriptor, addresses that read back the same |
+| `hwmcp-devices/tests/<device>.rs` | Each device through a whole session, against its simulator: addresses, commands, policy, record and replay |
+| `hwmcp-devices/tests/nanovna_v2_protocol.rs` | The NanoVNA V2 / LiteVNA adapter on the wire: handshake, exact opcodes, records out of order, batched reads, incomplete sweeps, a classic NanoVNA on the port |
+| `hwmcp-devices/src/devices/ubertooth/facade.rs` (unit tests) | The Ubertooth adapter against a scripted USB device: request numbers and value fields, big-endian scan packets, whole passes only, keep-alives, a scan that dies or is refused is still stopped, and that no transmit request can be sent |
 | `hwmcp-sim/tests/facades.rs` | Modbus and shell adapters on the wire: frames, damaged, late and misdirected responses, exceptions, devices that are not the expected shell |
 | `hwmcp-driver/tests/commands.rs` | Command model: argument validation, rendering, response parsing, search, descriptor mistakes |
 | `hwmcp-session/tests/drivers.rs` | Conformance: every measurement, every command in every form and every capture sequence of every driver, checking the exact messages sent; simulators against their descriptors |
@@ -707,6 +729,10 @@ keep it working without the hardware. Three ways to help, easiest first:
   wrong and then becomes its permanent test.
 - **Add a definition.** The [driver authoring guide](docs/DRIVERS.md) walks through writing a descriptor and
   checking it with `hardware-mcp driver lint`. A partial driver that says what it leaves out is welcome.
+
+A device is a set of new files; adding one edits neither the core nor another device.
+[CONTRIBUTING.md](CONTRIBUTING.md) lists the files, and the
+[architecture decision records](docs/adr/README.md) say why.
 
 ## Prior art
 

@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 step() { printf '\n==> %s\n' "$*"; }
 
 step "format"
-cargo fmt --all --check
+scripts/fmt.sh --check
 
 step "lint"
 cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -23,6 +23,7 @@ step "changelog"
 # The version in Cargo.toml must have its notes: the release workflow publishes them.
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 scripts/release-notes.sh "$version" >/dev/null
-echo "CHANGELOG.md has notes for $version"
+scripts/changelog.sh --check
+echo "CHANGELOG.md has notes for $version; the entries in changelog.d/ are well formed"
 
 printf '\nAll checks passed.\n'

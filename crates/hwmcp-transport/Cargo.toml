@@ -19,6 +19,10 @@ tokio.workspace = true
 tokio-serial.workspace = true
 nusb = { workspace = true, optional = true }
 
+[target.'cfg(windows)'.dependencies]
+# HID devices, through the class driver's interface.
+windows-sys.workspace = true
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
 tokio-serial.workspace = true

@@ -1,0 +1,107 @@
+# DVB-T sticks with an RTL2832U and an R820T or R820T2 tuner, as a receiver.
+[driver]
+id       = "realtek.rtlsdr_r820t"
+name     = "RTL-SDR receiver (RTL2832U with R820T / R820T2)"
+class    = ["spectrum_analyzer"]
+protocol = "rtlsdr"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["Realtek,RTL2832U R820T,,"]
+notes = """
+Connect with rtlsdr:// (or rtlsdr://<usb-serial> when several are plugged in).
+On Windows interface 0 of the stick needs the WinUSB driver; on Linux the user
+needs access to the USB device. The R820T and R820T2 cannot be told apart.
+Receive only; the hardware cannot transmit. 24 to 1766 MHz.
+LEVELS ARE NOT CALIBRATED: they are dB of the converter's full scale, not dBm,
+although a spectrum's traces are labelled so. They move with the gain, which is
+fixed at about 30 dB after connecting, so compare levels at one gain only and
+say so. With automatic gain levels cannot be compared at all.
+Steps of a scan: 10 kHz up to 20 MHz wide, 100 kHz up to 200 MHz, else 1 MHz;
+each is the power within half a step on both sides. The whole range takes about
+a minute. Each pass looks at 3 ms per 2 MHz, so short transmissions are missed
+now and then: use more passes and read the peak trace.
+The crystal of cheap sticks is off by up to about 100 ppm; compare with a known
+station and set tuner.correction. Strong signals show at wrong places too,
+mostly at too high a gain; signals that move with the gain are not real.
+Not mapped: long recordings and demodulated sound, reception below 24 MHz, the
+supply for an antenna amplifier, other tuners, writing the EEPROM.
+"""
+
+[identify]
+manufacturer = "Realtek"
+model        = "MODEL?"
+
+[[match]]
+idn = { manufacturer = "Realtek", model = "RTL2832U R820T" }
+
+[capability.spectrum]
+query          = "SPECAN? {start} {stop} {passes}"
+decoder        = "frequency_levels"
+traces         = ["peak", "average"]
+min_frequency  = 24e6
+max_frequency  = 1766e6
+resolution     = 1e6
+default_passes = 2
+max_passes     = 100
+calibrated     = false
+timeout_ms     = 300000
+
+[[capability.measure]]
+quantity  = "signal_level"
+dashboard = "Signal level"
+unit      = "dB"
+query     = "LEVEL?"
+doc       = "Mean power over the whole bandwidth at the tuned frequency, in dB of full scale: 0 is the most the converter can show, about -45 its noise. Not calibrated."
+
+[[command]]
+id     = "status.tuner"
+doc    = "Frequency, sample rate, gain, correction and whether the tuner is locked, as JSON."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id      = "tuner.frequency"
+doc     = "Centre frequency for signal_level and iq.capture. A spectrum scan returns to it."
+safety  = "configure"
+args    = [{ name = "frequency", type = "quantity", unit = "Hz", min = 24e6, max = 1766e6 }]
+set     = "FREQ {frequency}"
+get     = "FREQ?"
+returns = { type = "quantity", unit = "Hz" }
+
+[[command]]
+id      = "tuner.sample_rate"
+doc     = "Samples per second, which is also the bandwidth received: 225001 to 300000 or 900001 to 2560000."
+safety  = "configure"
+args    = [{ name = "rate", type = "int", min = 225001, max = 2560000 }]
+set     = "RATE {rate}"
+get     = "RATE?"
+returns = { type = "int" }
+
+[[command]]
+id     = "tuner.gain"
+doc    = "Tuner gain; the next step the tuner has is used, up to about 50 dB. Less if strong signals overload it, more for weak ones."
+safety = "configure"
+args   = [{ name = "gain", type = "quantity", unit = "dB", min = 0, max = 50 }]
+set    = "GAIN {gain}"
+
+[[command]]
+id     = "tuner.gain_auto"
+doc    = "Let the tuner set its gain. Levels cannot be compared then. See status.tuner for the gain in use."
+safety = "configure"
+action = "GAIN AUTO"
+
+[[command]]
+id      = "tuner.correction"
+doc     = "Correction of the stick's crystal in parts per million. If a station shows too low, lower it; too high, raise it."
+safety  = "configure"
+args    = [{ name = "ppm", type = "int", min = -200, max = 200 }]
+set     = "PPM {ppm}"
+get     = "PPM?"
+returns = { type = "int" }
+
+[[command]]
+id     = "iq.capture"
+doc    = "Samples in a row at the tuned frequency, as JSON with their hex: unsigned 8 bit, I then Q, 127.5 is zero. clipped counts values at the converter's ends."
+safety = "read"
+args   = [{ name = "samples", type = "int", min = 1, max = 4096 }]
+get    = "IQ? {samples}"

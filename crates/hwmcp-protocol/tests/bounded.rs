@@ -4,16 +4,15 @@ use std::time::Duration;
 
 use hwmcp_core::Error;
 use hwmcp_protocol::modbus::{Framing, ModbusClient};
-use hwmcp_protocol::nanovna2::V2Facade;
 use tokio::io::AsyncWriteExt;
 
-/// The far end of a line that sends a few bytes every 5 ms, whatever it is asked.
+/// The far end of a line that never stops sending, whatever it is asked.
 fn chatty_line() -> tokio::io::DuplexStream {
-    let (ours, mut theirs) = tokio::io::duplex(1 << 16);
+    let (ours, mut theirs) = tokio::io::duplex(1 << 10);
     tokio::spawn(async move {
-        while theirs.write_all(b"noise").await.is_ok() {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        // Without a pause: a sleep, however short, can last long enough on a busy computer
+        // to pass for a line gone quiet. The full pipe holds the writer back.
+        while theirs.write_all(b"noise").await.is_ok() {}
     });
     ours
 }
@@ -31,17 +30,4 @@ async fn modbus_gives_up_on_a_line_that_is_never_quiet() {
         matches!(&second, Err(Error::Protocol(why)) if why.contains("not quiet")),
         "{second:?}"
     );
-}
-
-#[tokio::test]
-async fn nanovna_v2_connect_gives_up_on_a_device_that_never_stops_sending() {
-    let connect = V2Facade::connect(Box::new(chatty_line()), Duration::from_millis(200));
-    let outcome = tokio::time::timeout(Duration::from_secs(3), connect)
-        .await
-        .expect("the connect ends instead of draining for ever");
-    match outcome {
-        Err(Error::Protocol(why)) => assert!(why.contains("keeps sending"), "{why}"),
-        Err(other) => panic!("expected a protocol error, got {other}"),
-        Ok(_) => panic!("noise is not a NanoVNA"),
-    }
 }

@@ -1,0 +1,226 @@
+# hardware-mcp session transcript v1
+# address: weact://COM1
+# driver: weact.power_monitor_mini
+# identity: WeAct Studio,Power Monitor Mini V1,0123456789ab,V1.0.0.1_d846b9ad
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"current_dc"}
+> MEAS:CURR?
+< 0.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"current_dc","unit":"A","value":0.0}}
+@ {"channel":null,"op":"measure","quantity":"power"}
+> MEAS:POW?
+< 0.002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"power","unit":"W","value":0.002}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"amps":0.0,"charge_ah":0.0,"energy_wh":0.0,"input":"DC","peak_amps":0.0005,"peak_volts":5.15,"peak_watts":0.005,"uptime_s":2865,"volts":5.148,"watts":0.0}
+= {"ok":"{\"amps\":0.0,\"charge_ah\":0.0,\"energy_wh\":0.0,\"input\":\"DC\",\"peak_amps\":0.0005,\"peak_volts\":5.15,\"peak_watts\":0.005,\"uptime_s\":2865,\"volts\":5.148,\"watts\":0.0}"}
+@ {"args":{},"command":"input.kind","op":"invoke"}
+> INPUT?
+< DC
+= {"ok":"DC"}
+@ {"args":{},"command":"system.uptime","op":"invoke"}
+> UPTIME?
+< 2865
+= {"ok":"2865"}
+@ {"args":{},"command":"system.uptime","op":"invoke"}
+> UPTIME?
+< 2865
+= {"ok":"2865"}
+@ {"args":{},"command":"system.shunt","op":"invoke"}
+> SHUNT?
+< 0.005
+= {"ok":"0.005"}
+@ {"args":{},"command":"system.shunt","op":"invoke"}
+> SHUNT?
+< 0.005
+= {"ok":"0.005"}
+@ {"args":{},"command":"system.shunt","op":"invoke"}
+> SHUNT?
+< 0.005
+= {"ok":"0.005"}
+@ {"args":{},"command":"counter.reset","op":"invoke"}
+> ACC:RES
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"charge"}
+> MEAS:CHAR?
+< 0.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"charge","unit":"Ah","value":0.0}}
+@ {"channel":null,"op":"measure","quantity":"energy"}
+> MEAS:ENER?
+< 0.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"energy","unit":"Wh","value":0.0}}
+@ {"channel":null,"op":"measure","quantity":"charge"}
+> MEAS:CHAR?
+< 0.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"charge","unit":"Ah","value":0.0}}
+@ {"channel":null,"op":"measure","quantity":"energy"}
+> MEAS:ENER?
+< 0.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"energy","unit":"Wh","value":0.0}}
+@ {"args":{},"command":"pd.sources","op":"invoke"}
+> PD:PDOS?
+<! timeout 5000
+> SYSTem:ERRor?
+< -200,"Execution error; the Power Monitor did not answer query 8C; its firmware V1.0.0.1_d846b9ad may not have it"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Execution error; the Power Monitor did not answer query 8C; its firmware V1.0.0.1_d846b9ad may not have it\""}
+@ {"args":{"step":2,"voltage":9},"command":"pd.request","op":"invoke"}
+> PD:REQ 2 9
+> SYSTem:ERRor?
+< -221,"Settings conflict; the input is DC, not a USB-PD source"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; the input is DC, not a USB-PD source\""}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.148
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.148}}

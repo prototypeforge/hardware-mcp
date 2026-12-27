@@ -117,7 +117,7 @@ pub async fn run(
         .map(std::path::Path::to_path_buf)
         .unwrap_or_default();
     let app = router(
-        manager,
+        Arc::clone(&manager),
         data_dir,
         bench,
         config_dir,
@@ -137,7 +137,15 @@ pub async fn run(
         served = axum::serve(listener, app) => served?,
         () = interrupted() => eprintln!("hardware-mcp: shutting down"),
     }
+    close_devices(&manager).await;
     Ok(())
+}
+
+/// Disconnect everything before the process exits, and say what may still be on.
+pub async fn close_devices(manager: &SessionManager) {
+    for (alias, e) in manager.disconnect_all().await {
+        eprintln!("hardware-mcp: {alias}: {e}");
+    }
 }
 
 async fn interrupted() {

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use hwmcp_core::Identity;
-use hwmcp_driver::{Driver, Registry};
+use hwmcp_driver::{Driver, Registry, Status};
 
 fn library_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../drivers")
@@ -49,8 +49,46 @@ fn every_descriptor_is_compiled_into_the_binary() {
         .collect();
     assert_eq!(
         on_disk, builtin,
-        "add new descriptors to BUILTIN in hwmcp-driver/src/lib.rs"
+        "the build script compiles in every descriptor below drivers/"
     );
+}
+
+/// `docs/devices/<id>.md` begins with the driver's row of the README's support table.
+#[test]
+fn every_driver_for_real_hardware_has_its_page() {
+    let pages = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/devices");
+    let mut expected = BTreeSet::new();
+    for (_, driver) in library() {
+        if driver.fallback || driver.status == Status::Simulated {
+            continue;
+        }
+        let page = pages.join(format!("{}.md", driver.id));
+        let text = std::fs::read_to_string(&page).unwrap_or_else(|e| panic!("{}: {e}", page.display()));
+        let row = text
+            .lines()
+            .find(|line| line.starts_with(&format!("| `{}` |", driver.id)))
+            .unwrap_or_else(|| panic!("{}: no row for the support table", page.display()));
+        let status = format!("**{}**", driver.status.name().replace('_', " "));
+        assert!(
+            row.split(" | ")
+                .nth(2)
+                .is_some_and(|cell| cell.starts_with(&status)),
+            "{}: the status in the row must begin with {status}, as the descriptor says",
+            driver.id
+        );
+        assert_eq!(
+            text.lines().any(|line| line == "## Tested on hardware"),
+            driver.status != Status::Untested,
+            "{}: a page says what was \"Tested on hardware\" if anything was, and only then",
+            driver.id
+        );
+        expected.insert(page.file_name().unwrap().to_owned());
+    }
+    let present: BTreeSet<_> = std::fs::read_dir(&pages)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(present, expected, "one page per driver in docs/devices");
 }
 
 #[test]

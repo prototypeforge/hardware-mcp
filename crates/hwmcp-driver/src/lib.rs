@@ -7,7 +7,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use hwmcp_core::{DeviceClass, Error, Identity, PowerTrace, Result, SParameter, Spectrum, Sweep, Waveform};
+use hwmcp_core::{
+    DeviceClass, Error, Identity, PowerTrace, Result, SParameter, SafetyClass, Spectrum, Sweep, Waveform,
+};
 use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -18,73 +20,34 @@ pub mod value;
 pub use command::{Command, Operation, Plan, Template};
 pub use value::{Channels, DashboardTag};
 
-/// Descriptors compiled into the binary. Extra ones can be loaded from a directory.
-const BUILTIN: &[(&str, &str)] = &[
-    (
-        "generic/scpi.toml",
-        include_str!("../../../drivers/generic/scpi.toml"),
-    ),
-    (
-        "keysight/truevolt.toml",
-        include_str!("../../../drivers/keysight/truevolt.toml"),
-    ),
-    (
-        "rigol/ds1000z.toml",
-        include_str!("../../../drivers/rigol/ds1000z.toml"),
-    ),
-    (
-        "nanovna/nanovna.toml",
-        include_str!("../../../drivers/nanovna/nanovna.toml"),
-    ),
-    (
-        "riden/rd6006.toml",
-        include_str!("../../../drivers/riden/rd6006.toml"),
-    ),
-    (
-        "riden/rd6012-18-24.toml",
-        include_str!("../../../drivers/riden/rd6012-18-24.toml"),
-    ),
-    (
-        "rigol/dg1000z.toml",
-        include_str!("../../../drivers/rigol/dg1000z.toml"),
-    ),
-    (
-        "rigol/dp800.toml",
-        include_str!("../../../drivers/rigol/dp800.toml"),
-    ),
-    ("sim/dmm.toml", include_str!("../../../drivers/sim/dmm.toml")),
-    ("sim/psu.toml", include_str!("../../../drivers/sim/psu.toml")),
-    ("sim/scope.toml", include_str!("../../../drivers/sim/scope.toml")),
-    ("sim/vna.toml", include_str!("../../../drivers/sim/vna.toml")),
-    ("sim/vna2.toml", include_str!("../../../drivers/sim/vna2.toml")),
-    (
-        "nanovna/v2.toml",
-        include_str!("../../../drivers/nanovna/v2.toml"),
-    ),
-    (
-        "sim/ubertooth.toml",
-        include_str!("../../../drivers/sim/ubertooth.toml"),
-    ),
-    (
-        "greatscott/ubertooth_one.toml",
-        include_str!("../../../drivers/greatscott/ubertooth_one.toml"),
-    ),
-    (
-        "buspirate/5.toml",
-        include_str!("../../../drivers/buspirate/5.toml"),
-    ),
-];
+// `BUILTIN`: the descriptors compiled into the binary, every `*.toml` below
+// `drivers/`, found by the build script. More can be loaded from a directory.
+include!(concat!(env!("OUT_DIR"), "/library.rs"));
 
 /// How much a driver can be trusted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
-    /// Exercised against real hardware.
+    /// Every command has run on the real product.
     Verified,
-    /// Written from documentation only.
+    /// Some of its commands have run on the real product.
+    PartlyVerified,
+    /// Has not run on the real product.
     Untested,
     /// Targets a simulated instrument.
     Simulated,
+}
+
+impl Status {
+    /// As it is written in a descriptor.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Verified => "verified",
+            Self::PartlyVerified => "partly_verified",
+            Self::Untested => "untested",
+            Self::Simulated => "simulated",
+        }
+    }
 }
 
 /// How much of the instrument's command set the driver maps.
@@ -100,18 +63,14 @@ pub enum Coverage {
 
 /// The language the instrument speaks. It decides how templates are read:
 /// SCPI text, the Modbus register dialect (`REG? 10 x100`), or shell commands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(into = "String")]
 pub enum Protocol {
     Scpi,
     Modbus,
     Shell,
-    /// The binary register protocol of the NanoVNA V2 family, through its text façade.
-    NanovnaV2,
-    /// The USB vendor requests of the Ubertooth, through its receive-only text façade.
-    Ubertooth,
-    /// Bus Pirate 5 BPIO2 status queries, through a read-only text façade.
-    Bpio2,
+    /// The text façade of a device's adapter in `hwmcp-devices`, by its protocol name.
+    Device(&'static str),
 }
 
 impl Protocol {
@@ -121,10 +80,43 @@ impl Protocol {
             Self::Scpi => "scpi",
             Self::Modbus => "modbus",
             Self::Shell => "shell",
-            Self::NanovnaV2 => "nanovna_v2",
-            Self::Ubertooth => "ubertooth",
-            Self::Bpio2 => "bpio2",
+            Self::Device(name) => name,
         }
+    }
+}
+
+impl TryFrom<String> for Protocol {
+    type Error = String;
+
+    fn try_from(name: String) -> std::result::Result<Self, String> {
+        let general = [Self::Scpi, Self::Modbus, Self::Shell];
+        if let Some(protocol) = general.into_iter().find(|p| p.name() == name) {
+            return Ok(protocol);
+        }
+        if let Some(adapter) = hwmcp_devices::speaking(&name) {
+            return Ok(Self::Device(adapter.protocol()));
+        }
+        let known: Vec<_> = general
+            .iter()
+            .map(|p| p.name())
+            .chain(hwmcp_devices::ADAPTERS.iter().map(|a| a.protocol()))
+            .collect();
+        Err(format!(
+            "unknown protocol {name:?}, expected one of {}",
+            known.join(", ")
+        ))
+    }
+}
+
+impl<'de> Deserialize<'de> for Protocol {
+    fn deserialize<D: serde::Deserializer<'de>>(source: D) -> std::result::Result<Self, D::Error> {
+        Self::try_from(String::deserialize(source)?).map_err(serde::de::Error::custom)
+    }
+}
+
+impl From<Protocol> for String {
+    fn from(protocol: Protocol) -> Self {
+        protocol.name().into()
     }
 }
 
@@ -234,6 +226,83 @@ struct RawCapabilities {
     screenshot: Option<Screenshot>,
     sweep: Option<RawSweep>,
     spectrum: Option<RawSpectrum>,
+    print: Option<RawPrint>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawPrint {
+    /// The command that prints: an action with one `bytes` argument, which gets
+    /// the label as rows of dots across the head.
+    command: String,
+    /// Dots across the print head.
+    head_dots: u32,
+    dots_per_mm: u32,
+    /// The edge of the label, as it is read, that leaves the printer first.
+    #[serde(default)]
+    leading: LeadingEdge,
+    /// Label lengths along the feed, in millimetres.
+    default_length_mm: u32,
+    min_length_mm: u32,
+    max_length_mm: u32,
+    #[serde(default = "one")]
+    max_copies: u32,
+}
+
+fn one() -> u32 {
+    1
+}
+
+/// The edge of the label, as it is read, that leaves the printer first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeadingEdge {
+    #[default]
+    Left,
+    Right,
+}
+
+/// Label printing capability: the `print_label` tool.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrintCapability {
+    /// Id of the command that prints.
+    pub command: String,
+    /// Name of its one argument.
+    pub argument: String,
+    pub head_dots: u32,
+    pub dots_per_mm: u32,
+    pub leading: LeadingEdge,
+    pub default_length_mm: u32,
+    pub min_length_mm: u32,
+    pub max_length_mm: u32,
+    pub max_copies: u32,
+}
+
+impl PrintCapability {
+    /// The label's size in dots, along the feed and across the head, for a
+    /// length in millimetres; the default length if none is given.
+    pub fn dots(&self, length_mm: Option<u32>) -> Result<(usize, usize)> {
+        let length = length_mm.unwrap_or(self.default_length_mm);
+        if !(self.min_length_mm..=self.max_length_mm).contains(&length) {
+            return Err(Error::Unsupported(format!(
+                "this printer takes labels {} to {} mm long, got {length} mm",
+                self.min_length_mm, self.max_length_mm
+            )));
+        }
+        Ok(((length * self.dots_per_mm) as usize, self.head_dots as usize))
+    }
+
+    /// Check a number of copies; one if none is given.
+    pub fn copies(&self, copies: Option<u32>) -> Result<u32> {
+        let copies = copies.unwrap_or(1);
+        if !(1..=self.max_copies).contains(&copies) {
+            return Err(Error::Unsupported(format!(
+                "one call prints 1 to {} copies, got {copies}",
+                self.max_copies
+            )));
+        }
+        Ok(copies)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -600,7 +669,8 @@ impl WaveformCapture {
     }
 }
 
-/// Screenshot capability: one query returning an image as a binary block.
+/// Screenshot capability: one query returning an image as a binary block, of an
+/// instrument's display or of what a camera sees.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Screenshot {
@@ -630,6 +700,7 @@ pub struct Driver {
     pub screenshot: Option<Screenshot>,
     pub sweep: Option<SweepCapability>,
     pub spectrum: Option<SpectrumCapability>,
+    pub print: Option<PrintCapability>,
     pub commands: Vec<Command>,
     pub idn_examples: Vec<String>,
     /// How to identify the instrument when it has no `*IDN?`.
@@ -775,23 +846,21 @@ impl Driver {
         }
 
         let protocol = raw.driver.protocol;
-        if protocol != Protocol::Scpi && (waveform.is_some() || raw.capability.screenshot.is_some()) {
+        if protocol != Protocol::Scpi && waveform.is_some() {
             return Err(err(
-                "waveform and screenshot capabilities need binary blocks, which only SCPI has".into(),
+                "the waveform capability needs binary blocks, which only SCPI has".into(),
+            ));
+        }
+        if matches!(protocol, Protocol::Modbus | Protocol::Shell) && raw.capability.screenshot.is_some() {
+            return Err(err(
+                "the screenshot capability needs a binary block, which only SCPI and adapters have".into(),
             ));
         }
         match (&raw.identify, protocol) {
             (Some(_), Protocol::Scpi) => {
                 return Err(err("[identify] is for non-SCPI drivers; SCPI uses *IDN?".into()))
             }
-            (
-                None,
-                Protocol::Modbus
-                | Protocol::Shell
-                | Protocol::NanovnaV2
-                | Protocol::Ubertooth
-                | Protocol::Bpio2,
-            ) => {
+            (None, Protocol::Modbus | Protocol::Shell | Protocol::Device(_)) => {
                 return Err(err(
                     "a non-SCPI driver needs an [identify] section, as there is no *IDN?".into(),
                 ))
@@ -944,6 +1013,61 @@ impl Driver {
             commands.push(command);
         }
 
+        let print = match raw.capability.print {
+            None => None,
+            Some(p) => {
+                let wrong = |why: &str| err(format!("capability.print: {why}"));
+                let command = commands
+                    .iter()
+                    .find(|c| c.id == p.command)
+                    .ok_or_else(|| wrong(&format!("there is no command {:?}", p.command)))?;
+                let takes_rows = command.action.is_some()
+                    && command.set.is_none()
+                    && command.get.is_none()
+                    && matches!(command.args.as_slice(), [only] if only.spec.kind == value::Kind::Bytes);
+                if !takes_rows {
+                    return Err(wrong(
+                        "`command` must be an action with one argument of type \"bytes\", which gets the rows of dots",
+                    ));
+                }
+                // Printing uses up a label, which nothing takes back.
+                if command.safety < SafetyClass::Actuate {
+                    return Err(wrong("the command that prints must be classed \"actuate\""));
+                }
+                let sizes_ok = p.head_dots >= 16
+                    && p.head_dots <= 4096
+                    && (4..=48).contains(&p.dots_per_mm)
+                    && p.min_length_mm >= 1
+                    && p.max_length_mm <= 1000
+                    && (p.min_length_mm..=p.max_length_mm).contains(&p.default_length_mm)
+                    && (1..=100).contains(&p.max_copies);
+                if !sizes_ok {
+                    return Err(wrong(
+                        "the head, resolution, length or copy limits are inconsistent",
+                    ));
+                }
+                // The longest label must fit the command's argument.
+                let longest = f64::from(p.max_length_mm * p.dots_per_mm * p.head_dots.div_ceil(8));
+                if command.args[0].spec.max.is_some_and(|max| max < longest) {
+                    return Err(wrong(&format!(
+                        "a label of {} mm is {longest} bytes, more than the command's argument takes",
+                        p.max_length_mm
+                    )));
+                }
+                Some(PrintCapability {
+                    command: p.command,
+                    argument: command.args[0].name.clone(),
+                    head_dots: p.head_dots,
+                    dots_per_mm: p.dots_per_mm,
+                    leading: p.leading,
+                    default_length_mm: p.default_length_mm,
+                    min_length_mm: p.min_length_mm,
+                    max_length_mm: p.max_length_mm,
+                    max_copies: p.max_copies,
+                })
+            }
+        };
+
         let driver = Self {
             id: raw.driver.id,
             name: raw.driver.name,
@@ -959,6 +1083,7 @@ impl Driver {
             screenshot: raw.capability.screenshot,
             sweep,
             spectrum,
+            print,
             commands,
             idn_examples: raw.driver.idn_examples,
             identify: raw.identify,
@@ -1320,6 +1445,13 @@ impl Driver {
                     "default_passes": s.default_passes,
                     "max_passes": s.max_passes,
                     "calibrated": s.calibrated,
+                })),
+                "print_label": self.print.as_ref().map(|p| json!({
+                    "tape_width_mm": f64::from(p.head_dots) / f64::from(p.dots_per_mm),
+                    "default_length_mm": p.default_length_mm,
+                    "min_length_mm": p.min_length_mm,
+                    "max_length_mm": p.max_length_mm,
+                    "max_copies": p.max_copies,
                 })),
             },
             "command_count": self.commands.len(),

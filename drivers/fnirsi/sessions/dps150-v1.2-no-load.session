@@ -1,0 +1,258 @@
+# hardware-mcp session transcript v1
+# address: dps150://COM1
+# driver: fnirsi.dps150
+# identity: FNIRSI,DPS-150,,V1.2
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"charge_ah":0.0,"energy_wh":0.0002,"input_v":20.1084,"lvp_v":5.0,"max_a":5.1,"max_v":19.9084,"mode":"CV","ocp_a":5.1,"opp_w":150.0,"otp_c":80.0,"out_a":0.0,"out_v":12.0,"out_w":0.0,"output":true,"ovp_v":21.9,"protection":"NONE","set_a":1.0,"set_v":12.0,"temperature_c":33.0264}
+= {"ok":"{\"charge_ah\":0.0,\"energy_wh\":0.0002,\"input_v\":20.1084,\"lvp_v\":5.0,\"max_a\":5.1,\"max_v\":19.9084,\"mode\":\"CV\",\"ocp_a\":5.1,\"opp_w\":150.0,\"otp_c\":80.0,\"out_a\":0.0,\"out_v\":12.0,\"out_w\":0.0,\"output\":true,\"ovp_v\":21.9,\"protection\":\"NONE\",\"set_a\":1.0,\"set_v\":12.0,\"temperature_c\":33.0264}"}
+@ {"channel":null,"op":"measure","quantity":"input_voltage"}
+> MEAS:VIN?
+< 20.11
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"input_voltage","unit":"V","value":20.11}}
+@ {"channel":null,"op":"measure","quantity":"temperature"}
+> MEAS:TEMP?
+< 33.0264
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"temperature","unit":"°C","value":33.0264}}
+@ {"channel":null,"op":"measure","quantity":"temperature"}
+> MEAS:TEMP?
+< 33.0264
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"temperature","unit":"°C","value":33.0264}}
+@ {"args":{"state":false},"command":"output.enabled","op":"invoke"}
+> OUTP OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 0.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":0.0}}
+@ {"args":{},"command":"output.enabled","op":"invoke"}
+> OUTP?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{"value":5.0},"command":"output.voltage","op":"invoke"}
+> VOLT 5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":0.5},"command":"output.current_limit","op":"invoke"}
+> CURR 0.5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"output.voltage","op":"invoke"}
+> VOLT?
+< 5.0
+= {"ok":"5.0"}
+@ {"args":{},"command":"output.current_limit","op":"invoke"}
+> CURR?
+< 0.5
+= {"ok":"0.5"}
+@ {"args":{},"command":"output.voltage","op":"invoke"}
+> VOLT?
+< 5.0
+= {"ok":"5.0"}
+@ {"args":{},"command":"output.current_limit","op":"invoke"}
+> CURR?
+< 0.5
+= {"ok":"0.5"}
+@ {"args":{"state":true},"command":"output.enabled","op":"invoke"}
+> OUTP ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 5.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":5.0}}
+@ {"args":{},"command":"output.enabled","op":"invoke"}
+> OUTP?
+< ON
+= {"ok":"ON"}
+@ {"channel":null,"op":"measure","quantity":"current_dc"}
+> MEAS:CURR?
+< 0.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"current_dc","unit":"A","value":0.0}}
+@ {"args":{},"command":"output.mode","op":"invoke"}
+> MODE?
+< CV
+= {"ok":"CV"}
+@ {"args":{},"command":"protection.tripped","op":"invoke"}
+> PROT?
+< NONE
+= {"ok":"NONE"}
+@ {"args":{"value":3.3},"command":"output.voltage","op":"invoke"}
+> VOLT 3.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 3.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":3.3}}
+@ {"args":{},"command":"output.max_voltage","op":"invoke"}
+> VMAX?
+< 19.9128
+= {"ok":"19.9128"}
+@ {"args":{"value":20.9},"command":"output.voltage","op":"invoke"}
+> VOLT 20.9
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 19.9567
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":19.9567}}
+@ {"channel":null,"op":"measure","quantity":"input_voltage"}
+> MEAS:VIN?
+< 20.1068
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"input_voltage","unit":"V","value":20.1068}}
+@ {"args":{},"command":"output.voltage","op":"invoke"}
+> VOLT?
+< 20.9
+= {"ok":"20.9"}
+@ {"args":{"value":3.3},"command":"output.voltage","op":"invoke"}
+> VOLT 3.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"state":false},"command":"output.enabled","op":"invoke"}
+> OUTP OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 0.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":0.0}}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLT?
+< 0.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":0.0}}
+@ {"args":{"value":6.0},"command":"protection.over_voltage","op":"invoke"}
+> OVP 6
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"protection.over_voltage","op":"invoke"}
+> OVP?
+< 6.0
+= {"ok":"6.0"}
+@ {"args":{},"command":"protection.over_voltage","op":"invoke"}
+> OVP?
+< 6.0
+= {"ok":"6.0"}
+@ {"args":{"value":2.0},"command":"protection.over_current","op":"invoke"}
+> OCP 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"protection.over_current","op":"invoke"}
+> OCP?
+< 2.0
+= {"ok":"2.0"}
+@ {"args":{},"command":"protection.over_current","op":"invoke"}
+> OCP?
+< 2.0
+= {"ok":"2.0"}
+@ {"args":{"value":50.0},"command":"protection.over_power","op":"invoke"}
+> OPP 50
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"protection.over_power","op":"invoke"}
+> OPP?
+< 50.0
+= {"ok":"50.0"}
+@ {"args":{},"command":"protection.over_power","op":"invoke"}
+> OPP?
+< 50.0
+= {"ok":"50.0"}
+@ {"args":{"value":4.5},"command":"protection.low_input_voltage","op":"invoke"}
+> LVP 4.5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"protection.low_input_voltage","op":"invoke"}
+> LVP?
+< 4.5
+= {"ok":"4.5"}
+@ {"args":{},"command":"protection.low_input_voltage","op":"invoke"}
+> LVP?
+< 4.5
+= {"ok":"4.5"}
+@ {"args":{},"command":"protection.over_temperature","op":"invoke"}
+> OTP?
+< 80.0
+= {"ok":"80.0"}
+@ {"args":{},"command":"protection.over_temperature","op":"invoke"}
+> OTP?
+< 80.0
+= {"ok":"80.0"}
+@ {"args":{"state":false},"command":"output.enabled","op":"invoke"}
+> OUTP OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":21.9},"command":"protection.over_voltage","op":"invoke"}
+> OVP 21.9
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":5.1},"command":"protection.over_current","op":"invoke"}
+> OCP 5.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":150.0},"command":"protection.over_power","op":"invoke"}
+> OPP 150
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":5.0},"command":"protection.low_input_voltage","op":"invoke"}
+> LVP 5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":12.0},"command":"output.voltage","op":"invoke"}
+> VOLT 12
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":1.0},"command":"output.current_limit","op":"invoke"}
+> CURR 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"state":true},"command":"output.enabled","op":"invoke"}
+> OUTP ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"charge_ah":0.0,"energy_wh":0.0002,"input_v":20.1084,"lvp_v":5.0,"max_a":5.1,"max_v":19.9084,"mode":"CV","ocp_a":5.1,"opp_w":150.0,"otp_c":80.0,"out_a":0.0,"out_v":12.0,"out_w":0.0,"output":true,"ovp_v":21.9,"protection":"NONE","set_a":1.0,"set_v":12.0,"temperature_c":32.941}
+= {"ok":"{\"charge_ah\":0.0,\"energy_wh\":0.0002,\"input_v\":20.1084,\"lvp_v\":5.0,\"max_a\":5.1,\"max_v\":19.9084,\"mode\":\"CV\",\"ocp_a\":5.1,\"opp_w\":150.0,\"otp_c\":80.0,\"out_a\":0.0,\"out_v\":12.0,\"out_w\":0.0,\"output\":true,\"ovp_v\":21.9,\"protection\":\"NONE\",\"set_a\":1.0,\"set_v\":12.0,\"temperature_c\":32.941}"}

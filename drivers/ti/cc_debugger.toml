@@ -1,0 +1,129 @@
+# TI CC Debugger: programs and debugs TI's 8051 radio chips.
+[driver]
+id       = "ti.cc_debugger"
+name     = "TI CC Debugger (CC253x, CC254x and other 8051 radio chips)"
+class    = ["generic"]
+protocol = "cc_debugger"
+status   = "untested"
+coverage = "partial"
+idn_examples = ["Texas Instruments,CC Debugger,,05CC.0044"]
+notes = """
+Connect with ccdebugger:// (or ccdebugger://<usb-serial>). On Windows the
+debugger needs the WinUSB driver, which takes the place of TI's own: SmartRF
+Studio and SmartRF Flash Programmer do not find it then. On Linux the user needs
+access to the USB device. Written from TI's debug interface specification and
+the USB facts of the cc-tool project; never run against the hardware.
+Connecting to the debugger leaves the chip alone; target.connect resets it and
+halts it, and disconnecting resets it and lets it run.
+Flash commands are for the CC2530, CC2531, CC2533, CC2540, CC2541, CC2543, CC2544
+and CC2545. The CC1110, CC1111, CC2510 and CC2511 can be connected, halted and
+their memory read and written, but not their flash, except for erasing it all.
+Save the flash with flash.read before erasing: nothing brings it back. The last
+16 bytes of the flash are the lock bits; a cleared top bit in the last byte locks
+debugging, after which only flash.erase_chip gets in.
+Not mapped: breakpoints, the program counter, the serial and SPI bridge to the
+chip, programming from a file, the debugger's own firmware.
+"""
+
+[identify]
+manufacturer = "Texas Instruments"
+model        = "MODEL?"
+firmware     = "FW?"
+
+[[match]]
+idn = { manufacturer = "Texas Instruments", model = "CC Debugger" }
+
+[[command]]
+id     = "status.debugger"
+doc    = "The chip the debugger sees on its cable, or null, and whether it is in debug mode, as JSON. Does not touch the chip."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id     = "target.connect"
+doc    = "Reset the chip into debug mode and halt it. Whatever it was doing stops."
+safety = "actuate"
+action = "CONNECT"
+
+[[command]]
+id     = "target.info"
+doc    = "Chip, revision, flash and page size, and whether it is locked and halted, as JSON. Needs target.connect."
+safety = "read"
+get    = "TARGET?"
+
+[[command]]
+id     = "target.halt"
+doc    = "Stop the chip where it is. Needs target.connect."
+safety = "actuate"
+action = "HALT"
+
+[[command]]
+id     = "target.step"
+doc    = "Run one instruction of the halted chip."
+safety = "actuate"
+action = "STEP"
+
+[[command]]
+id     = "memory.read"
+doc    = "Read XDATA memory of the halted chip: RAM from 0, registers from 24576 (0x6000), the information page with the address of the radio at 30720 (0x7800). Reading some registers has side effects. JSON with data and hex."
+safety = "actuate"
+args   = [
+  { name = "address", type = "int", min = 0, max = 65535, doc = "In decimal." },
+  { name = "count", type = "int", min = 1, max = 1024 },
+]
+get    = "MEM:READ? {address} {count}"
+
+[[command]]
+id     = "memory.write"
+doc    = "Write XDATA memory of the halted chip: RAM or registers. Registers switch its pins, radio and flash; know what they do."
+safety = "actuate"
+args   = [
+  { name = "address", type = "int", min = 0, max = 65535, doc = "In decimal." },
+  { name = "data", type = "bytes", min = 1, max = 1024, doc = "Bytes in hex." },
+]
+action = "MEM:WRITE {address} {data}"
+
+[[command]]
+id     = "flash.read"
+doc    = "Read the flash of the halted chip. JSON with offset and hex. CC253x and CC254x."
+safety = "actuate"
+args   = [
+  { name = "offset", type = "int", min = 0, max = 262143, doc = "From the start of the flash, in decimal." },
+  { name = "count", type = "int", min = 1, max = 1024 },
+]
+get    = "FLASH:READ? {offset} {count}"
+
+[[command]]
+id     = "flash.erase_page"
+doc    = "Erase one page of the flash and check that it is blank. What it held is lost. target.info has the page size. CC253x and CC254x."
+safety = "actuate"
+args   = [{ name = "page", type = "int", min = 0, max = 127 }]
+action = "FLASH:ERASE {page}"
+
+[[command]]
+id     = "flash.write"
+doc    = "Write erased flash and read it back. Refused, with nothing written, where the flash is not erased. Uses the first 2 KiB of the chip's RAM. CC253x and CC254x."
+safety = "actuate"
+args   = [
+  { name = "offset", type = "int", min = 0, max = 262140, doc = "From the start of the flash, in decimal; must divide by 4." },
+  { name = "data", type = "bytes", min = 4, max = 1024, doc = "Bytes in hex; their number must divide by 4." },
+]
+action = "FLASH:WRITE {offset} {data}"
+
+[[command]]
+id     = "flash.erase_chip"
+doc    = "Erase ALL of the flash, the program and the lock bits with it, which opens a locked chip. Nothing brings the program back. Needs target.connect."
+safety = "actuate"
+action = "CHIP:ERASE"
+
+[[command]]
+id     = "target.resume"
+doc    = "Let the halted chip run on, still in debug mode."
+safety = "actuate"
+action = "RESUME"
+
+[[command]]
+id     = "target.release"
+doc    = "Reset the chip out of debug mode and let it run."
+safety = "actuate"
+action = "RELEASE"
