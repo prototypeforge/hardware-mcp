@@ -1,0 +1,145 @@
+# hardware-mcp session transcript v1
+# address: infiray-p2pro://
+# driver: infiray.p2pro
+# identity: InfiRay,P2 Pro,SERIAL,11.01
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"height":192,"marks":true,"name":"USB Camera","palette":"IRON","range":"AUTO","video":false,"width":256}
+= {"ok":"{\"height\":192,\"marks\":true,\"name\":\"USB Camera\",\"palette\":\"IRON\",\"range\":\"AUTO\",\"video\":false,\"width\":256}"}
+@ {"args":{},"command":"thermal.summary","op":"invoke"}
+> SUMMARY?
+< {"center":23.88,"max":35.6,"max_at":{"x":116,"y":137},"mean":24.91,"min":20.04,"min_at":{"x":39,"y":185},"unit":"C"}
+= {"ok":"{\"center\":23.88,\"max\":35.6,\"max_at\":{\"x\":116,\"y\":137},\"mean\":24.91,\"min\":20.04,\"min_at\":{\"x\":39,\"y\":185},\"unit\":\"C\"}"}
+@ {"args":{"state":true},"command":"video.enabled","op":"invoke"}
+> VIDEO ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"video.enabled","op":"invoke"}
+> VIDEO?
+< ON
+= {"ok":"ON"}
+@ {"channel":null,"op":"measure","quantity":"temperature"}
+> MEAS:CENTER?
+< 23.82
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"temperature","unit":"C","value":23.82}}
+@ {"channel":null,"op":"measure","quantity":"temperature_max"}
+> MEAS:MAX?
+< 35.60
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"temperature_max","unit":"C","value":35.6}}
+@ {"channel":null,"op":"measure","quantity":"temperature_min"}
+> MEAS:MIN?
+< 20.10
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"temperature_min","unit":"C","value":20.1}}
+@ {"channel":null,"op":"measure","quantity":"temperature_mean"}
+> MEAS:MEAN?
+< 24.96
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"temperature_mean","unit":"C","value":24.96}}
+@ {"args":{"x":128,"y":96},"command":"thermal.spot","op":"invoke"}
+> SPOT? 128 96
+< 23.83
+= {"ok":"23.83"}
+@ {"args":{"height":30,"width":40,"x":10,"y":10},"command":"thermal.area","op":"invoke"}
+> AREA? 10 10 40 30
+< {"max":23.98,"max_at":{"x":10,"y":10},"mean":23.48,"min":22.79,"min_at":{"x":38,"y":38},"unit":"C"}
+= {"ok":"{\"max\":23.98,\"max_at\":{\"x\":10,\"y\":10},\"mean\":23.48,\"min\":22.79,\"min_at\":{\"x\":38,\"y\":38},\"unit\":\"C\"}"}
+@ {"args":{"height":5,"width":20,"x":250,"y":0},"command":"thermal.area","op":"invoke"}
+> AREA? 250 0 20 5
+<! timeout 5000
+> SYSTem:ERRor?
+< -222,"Data out of range; the area ends outside the 256 by 192 pixels"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -222 \"Data out of range; the area ends outside the 256 by 192 pixels\""}
+@ {"args":{"name":"rainbow"},"command":"picture.palette","op":"invoke"}
+> PALETTE RAINBOW
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"picture.palette","op":"invoke"}
+> PALETTE?
+< RAINBOW
+= {"ok":"RAINBOW"}
+@ {"args":{"name":"white_hot"},"command":"picture.palette","op":"invoke"}
+> PALETTE WHITE_HOT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"picture.palette","op":"invoke"}
+> PALETTE?
+< WHITE_HOT
+= {"ok":"WHITE_HOT"}
+@ {"args":{"name":"black_hot"},"command":"picture.palette","op":"invoke"}
+> PALETTE BLACK_HOT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"picture.palette","op":"invoke"}
+> PALETTE?
+< BLACK_HOT
+= {"ok":"BLACK_HOT"}
+@ {"args":{"name":"iron"},"command":"picture.palette","op":"invoke"}
+> PALETTE IRON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"picture.palette","op":"invoke"}
+> PALETTE?
+< IRON
+= {"ok":"IRON"}
+@ {"args":{"high":45.5,"low":15},"command":"picture.range","op":"invoke"}
+> RANGE 15 45.5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"picture.range","op":"invoke"}
+> RANGE?
+< 15 45.5
+= {"ok":"15 45.5"}
+@ {"args":{"high":20,"low":40},"command":"picture.range","op":"invoke"}
+> RANGE 40 20
+> SYSTem:ERRor?
+< -222,"Data out of range; high has to be at least 0.5 above low"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -222 \"Data out of range; high has to be at least 0.5 above low\""}
+@ {"args":{},"command":"picture.autorange","op":"invoke"}
+> RANGE:AUTO
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"picture.range","op":"invoke"}
+> RANGE?
+< AUTO
+= {"ok":"AUTO"}
+@ {"args":{"state":false},"command":"picture.marks","op":"invoke"}
+> MARKS OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"picture.marks","op":"invoke"}
+> MARKS?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{"state":true},"command":"picture.marks","op":"invoke"}
+> MARKS ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"state":false},"command":"video.enabled","op":"invoke"}
+> VIDEO OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"height":192,"marks":true,"name":"USB Camera","palette":"IRON","range":"AUTO","video":false,"width":256}
+= {"ok":"{\"height\":192,\"marks\":true,\"name\":\"USB Camera\",\"palette\":\"IRON\",\"range\":\"AUTO\",\"video\":false,\"width\":256}"}

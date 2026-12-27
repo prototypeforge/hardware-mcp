@@ -1,0 +1,151 @@
+# InfiRay P2 Pro: a thermal camera of 256 by 192 pixels for phones and computers.
+[driver]
+id       = "infiray.p2pro"
+name     = "InfiRay P2 Pro thermal camera"
+class    = ["camera"]
+protocol = "infiray-p2pro"
+status   = "verified"
+coverage = "partial"
+idn_examples = ["InfiRay,P2 Pro,,11.01"]
+notes = """
+Connect with infiray-p2pro:// , or infiray-p2pro://<usb-serial> to pick one of
+several. Windows only so far; nothing has to be installed there. Connecting
+leaves the video off.
+Every reading switches the video on for about two seconds unless video.enabled is on.
+`screenshot` draws the temperatures in false colours with a scale; its x and y are
+three times those of the thermal commands.
+Shiny metal shows the temperature of what it reflects, not its own: put tape or
+paint on it, or compare parts of the same material. Glass is opaque.
+The camera calibrates itself with a shutter now and then, which clicks and stops the
+picture for half a second. Until it does, readings drift by a degree or two after
+switching on: for small differences leave the video on and compare within one frame.
+Every command was run on one camera on Windows 11, on a room and a person, 18 to
+36 °C. Nothing hotter was tried and no reading compared with a thermometer.
+Not mapped, because Windows' own camera driver does not let such commands through:
+emissivity, distance, the range for high temperatures, the shutter and the colours of
+the camera's own picture. The camera keeps what another program set.
+"""
+
+[identify]
+manufacturer = "InfiRay"
+model        = "MODEL?"
+serial       = "SERIAL?"
+firmware     = "FW?"
+
+[[match]]
+idn = { manufacturer = "InfiRay", model = "P2 Pro" }
+
+[capability.screenshot]
+query = "SNAP?"
+
+[[capability.measure]]
+quantity  = "temperature"
+dashboard = "Centre"
+unit      = "C"
+query     = "MEAS:CENTER?"
+doc       = "Temperature in the middle of the picture, a mean of 3 by 3 pixels."
+
+[[capability.measure]]
+quantity  = "temperature_max"
+dashboard = "Hottest point"
+unit      = "C"
+query     = "MEAS:MAX?"
+doc       = "Temperature of the hottest pixel; thermal.summary also says where it is."
+
+[[capability.measure]]
+quantity  = "temperature_min"
+dashboard = "Coldest point"
+unit      = "C"
+query     = "MEAS:MIN?"
+doc       = "Temperature of the coldest pixel."
+
+[[capability.measure]]
+quantity  = "temperature_mean"
+dashboard = "Mean"
+unit      = "C"
+query     = "MEAS:MEAN?"
+doc       = "Mean temperature of the whole picture."
+
+[[command]]
+id     = "status.all"
+doc    = "Whether the video is on, the size of the sensor, and palette, range and marks of the pictures, as JSON."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id     = "thermal.summary"
+doc    = "Hottest and coldest point with their x and y, mean and centre, all from one frame, as JSON in °C."
+safety = "read"
+get    = "SUMMARY?"
+
+[[command]]
+id     = "thermal.spot"
+doc    = "Temperature at a point in °C, a mean of 3 by 3 pixels. x and y count from the top left corner; in a screenshot three pixels are one here."
+safety = "read"
+args   = [
+  { name = "x", type = "int", min = 0, max = 255 },
+  { name = "y", type = "int", min = 0, max = 191 },
+]
+get    = "SPOT? {x} {y}"
+returns = { type = "quantity", unit = "C" }
+
+[[command]]
+id     = "thermal.area"
+doc    = "Hottest and coldest point and mean of a rectangle, as JSON in °C. x and y are its top left corner."
+safety = "read"
+args   = [
+  { name = "x", type = "int", min = 0, max = 255 },
+  { name = "y", type = "int", min = 0, max = 191 },
+  { name = "width", type = "int", min = 1, max = 256 },
+  { name = "height", type = "int", min = 1, max = 192 },
+]
+get    = "AREA? {x} {y} {width} {height}"
+
+[[command]]
+id     = "thermal.map"
+doc    = "The whole picture as a grid of mean temperatures in °C, rows from the top, as JSON. 32x24 for an overview."
+safety = "read"
+args   = [{ name = "size", type = "enum", values = ["16X12", "32X24", "64X48"] }]
+get    = "MAP? {size}"
+
+[[command]]
+id        = "video.enabled"
+dashboard = "Video on"
+doc       = "Keep the video on, so that readings come at once instead of after two seconds. Other programs cannot use the camera meanwhile. Switched off on disconnect."
+safety    = "configure"
+args      = [{ name = "state", type = "bool" }]
+set       = "VIDEO {state}"
+get       = "VIDEO?"
+
+[[command]]
+id     = "picture.palette"
+doc    = "Colours of the pictures, from cold to hot."
+safety = "configure"
+args   = [{ name = "name", type = "enum", values = ["IRON", "RAINBOW", "WHITE_HOT", "BLACK_HOT"] }]
+set    = "PALETTE {name}"
+get    = "PALETTE?"
+
+[[command]]
+id     = "picture.range"
+doc    = "Temperatures in °C at the two ends of the colours, to compare pictures with each other. Reads AUTO while they follow the picture."
+safety = "configure"
+args   = [
+  { name = "low", type = "quantity", unit = "C", min = -50, max = 1000 },
+  { name = "high", type = "quantity", unit = "C", min = -50, max = 1000 },
+]
+set    = "RANGE {low} {high}"
+get    = "RANGE?"
+
+[[command]]
+id     = "picture.autorange"
+doc    = "Let the colours run from the coldest to the hottest point of each picture. The default."
+safety = "configure"
+action = "RANGE:AUTO"
+
+[[command]]
+id     = "picture.marks"
+doc    = "Mark the hottest point with an upright cross and the coldest with a slanted one. On by default."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+set    = "MARKS {state}"
+get    = "MARKS?"
