@@ -29,7 +29,12 @@ prost.workspace = true
 # FTDI FT4232H: loads FTDI's own library. EMEET PIXY: its HID reports.
 windows-sys = { workspace = true, features = ["Win32_Devices_HumanInterfaceDevice"] }
 # EMEET PIXY: video and camera controls are COM interfaces, which windows-sys does not have.
+# HANMATEK CO601: so is Bluetooth Low Energy.
 windows = { version = "0.62", features = [
+  "Devices_Bluetooth_Advertisement",
+  "Devices_Bluetooth_GenericAttributeProfile",
+  "Foundation_Collections",
+  "Storage_Streams",
   "Win32_Media_DirectShow",
   "Win32_Media_MediaFoundation",
   "Win32_System_Com",

@@ -300,18 +300,23 @@ async fn simulators_implement_everything_their_drivers_declare() {
         if driver.command("system.reset").is_ok() {
             manager.invoke("sim", "system.reset", &Map::new()).await.unwrap();
         }
+        let mut measured = driver.measures.is_empty();
         for channel in 1..=info.channels.unwrap_or(1) {
             for measure in &driver.measures {
                 let channel = measure.needs_channel().then_some(channel);
-                manager
-                    .measure_channel("sim", &measure.quantity, channel)
-                    .await
-                    .unwrap_or_else(|e| panic!("{model}: {}: {e}", measure.quantity));
+                let reading = manager.measure_channel("sim", &measure.quantity, channel).await;
+                match reading {
+                    Ok(_) => measured = true,
+                    // A handheld meter measures only what it is set to: "Settings conflict".
+                    Err(e) if e.to_string().contains("-221 \"Settings conflict") => {}
+                    Err(e) => panic!("{model}: {}: {e}", measure.quantity),
+                }
             }
             if info.can_capture_waveform {
                 assert!(!manager.capture("sim", channel).await.unwrap().samples.is_empty());
             }
         }
+        assert!(measured, "{model} measures nothing");
         if info.can_screenshot {
             let image = manager.screenshot("sim").await.unwrap();
             assert!(
