@@ -622,6 +622,7 @@ dependencies = [
  "hwmcp-session",
  "hwmcp-sim",
  "hwmcp-transport",
+ "libc",
  "prost",
  "serde_json",
  "tokio",
