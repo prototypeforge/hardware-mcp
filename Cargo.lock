@@ -647,7 +647,6 @@ dependencies = [
  "serde_json",
  "tokio",
  "windows",
- "windows-core",
  "windows-sys 0.61.2",
 ]
 
@@ -759,6 +758,8 @@ dependencies = [
  "nusb",
  "tokio",
  "tokio-serial",
+ "windows",
+ "windows-core",
  "windows-sys 0.61.2",
 ]
 

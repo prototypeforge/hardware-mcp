@@ -15,6 +15,8 @@ mod stream;
 pub mod usb;
 pub mod usbtmc;
 pub mod vendor_usb;
+#[cfg(windows)]
+pub mod video;
 pub mod vxi11;
 
 pub use blocking::{open_blocking_serial, BlockingPort};
