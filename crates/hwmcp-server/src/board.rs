@@ -39,6 +39,8 @@ const PERIODS_MS: [u32; 5] = [500, 1000, 2000, 5000, 10000];
 /// The canvas is a grid this many cells wide.
 const COLUMNS: u32 = 24;
 const MAX_ROW: u32 = 500;
+/// The shortest and the longest time a tile's chart shows, in seconds.
+const SPAN_S: (u32, u32) = (10, 3600);
 
 type Key = (String, String, Option<u32>);
 type Latest = Arc<tokio::sync::Mutex<Option<(Instant, Watched)>>>;
@@ -70,6 +72,14 @@ pub struct Tile {
     pub h: u32,
     #[serde(default = "default_period")]
     pub period_ms: u32,
+    /// How many seconds the chart shows; absent leaves it to the page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span_s: Option<u32>,
+    /// The ends of the chart's value axis, in the value's unit; absent fits the readings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high: Option<f64>,
 }
 
 fn default_period() -> u32 {
@@ -104,6 +114,12 @@ impl Layout {
             if !PERIODS_MS.contains(&tile.period_ms) {
                 return Err(format!("a tile is read every {PERIODS_MS:?} ms"));
             }
+            match (tile.low, tile.high) {
+                (None, None) => {}
+                (Some(low), Some(high)) if low < high && (high - low).is_finite() => {}
+                _ => return Err("a tile's value axis runs from low to a greater high".into()),
+            }
+            tile.span_s = tile.span_s.map(|s| s.clamp(SPAN_S.0, SPAN_S.1));
             tile.w = tile.w.clamp(2, COLUMNS);
             tile.h = tile.h.clamp(2, 12);
             tile.x = tile.x.min(COLUMNS - tile.w);
@@ -260,7 +276,44 @@ mod tests {
             w: 4,
             h: 3,
             period_ms: 1000,
+            span_s: None,
+            low: None,
+            high: None,
         }
+    }
+
+    #[test]
+    fn the_axes_of_a_chart_are_kept_and_checked() {
+        let with = |span_s, low, high| {
+            let tile = Tile {
+                span_s,
+                low,
+                high,
+                ..tile()
+            };
+            Layout { tiles: vec![tile] }.checked()
+        };
+        let kept = with(Some(900), Some(-0.5), Some(5.0)).unwrap();
+        let t = &kept.tiles[0];
+        assert_eq!((t.span_s, t.low, t.high), (Some(900), Some(-0.5), Some(5.0)));
+        assert_eq!(with(Some(1), None, None).unwrap().tiles[0].span_s, Some(10));
+        assert_eq!(
+            with(Some(u32::MAX), None, None).unwrap().tiles[0].span_s,
+            Some(3600)
+        );
+        for (low, high) in [
+            (Some(1.0), None),
+            (None, Some(1.0)),
+            (Some(1.0), Some(1.0)),
+            (Some(2.0), Some(1.0)),
+            (Some(f64::NAN), Some(1.0)),
+            (Some(f64::MIN), Some(f64::MAX)),
+        ] {
+            assert!(with(None, low, high).is_err(), "{low:?} {high:?}");
+        }
+        // A layout saved before charts had axes reads as before and is written as before.
+        let stored = serde_json::to_string(&with(None, None, None).unwrap()).unwrap();
+        assert!(!stored.contains("span_s") && !stored.contains("low"), "{stored}");
     }
 
     #[test]

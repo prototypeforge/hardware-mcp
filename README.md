@@ -536,7 +536,7 @@ The live view only watches. It has no controls, and nothing a browser can reach 
 
 `http://127.0.0.1:7878/bench` is a canvas you build yourself. "Add values" lists every connected device
 with the values its driver offers; place the ones you want, and each becomes a tile showing the device,
-the value's name, the current reading with its unit and its recent history. Mix devices freely: a
+the value's name, the current reading with its unit and a chart of its recent history. Mix devices freely: a
 supply's output voltage next to a meter's reading and a scope's frequency.
 
 ![The virtual bench: tiles for a meter, a power supply and a scope, with the list of values to add on the left](docs/assets/virtual-bench.png)
@@ -544,9 +544,17 @@ supply's output voltage next to a meter's reading and a scope's frequency.
 - **Arrange:** drag a tile by its top bar, resize it at the corner, double-click its name to rename it,
   remove it with ✕. The arrow keys work too (Shift resizes, Delete removes).
 - **Rate:** each tile is read every 0.5, 1, 2, 5 or 10 seconds. A hidden browser tab reads nothing.
-- **Kept:** the layout is saved by the daemon next to your saved devices (`virtual-bench.json`), so it
-  is the same in every browser. A tile whose device is away stays and resumes when it is back.
-- **Data:** "CSV" on a tile downloads the readings it has collected.
+- **Axes:** a chart shows the last 2 minutes, on a scale that fits the readings and ends on round
+  numbers. The button under it sets the time shown (10 seconds to 1 hour) and the scale: a usual one
+  for the unit, such as 0 to 5 V, or your own.
+- **Zoom:** drag a chart sideways to look back, up or down to move its scale. Click a tile first and the
+  wheel zooms the time, with Shift or over the scale the values. A double-click returns to now and to
+  the automatic scale.
+- **Kept:** the layout, with the axes you set, is saved by the daemon next to your saved devices
+  (`virtual-bench.json`), so it is the same in every browser. A tile whose device is away stays and
+  resumes when it is back.
+- **Data:** "CSV" on a tile downloads the readings it has collected: those of the last hour, since the
+  page was opened. The daemon stores no readings, so a reloaded page starts anew.
 - **Read-only:** the bench reads values and sets nothing. It can read only what a driver marks
   `dashboard`, which its author has declared safe to read repeatedly; see
   [docs/DRIVERS.md](docs/DRIVERS.md#values-for-the-virtual-bench-dashboard). Bench reads do not appear
