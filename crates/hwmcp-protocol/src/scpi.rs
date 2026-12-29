@@ -9,6 +9,9 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Stop draining after this many entries so a misbehaving device cannot loop us forever.
 const MAX_ERROR_QUEUE: usize = 32;
 
+/// The longest reply of several lines that is read, in bytes.
+const MAX_LINES_BYTES: usize = 64 * 1024;
+
 /// How many stale lines to read past while looking for the sentinel's answer.
 const MAX_STALE_REPLIES: usize = 16;
 
@@ -30,6 +33,11 @@ impl ScpiClient {
             out_of_step: false,
             idn: None,
         }
+    }
+
+    /// How long an ordinary reply may take.
+    pub fn timeout(&self) -> Duration {
+        self.timeout
     }
 
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
@@ -121,6 +129,37 @@ impl ScpiClient {
         String::from_utf8(bytes)
             .map(|s| hwmcp_core::device_text(s.trim()))
             .map_err(|_| Error::Protocol("response is not valid text".into()))
+    }
+
+    /// Send a query whose response is several lines, ended by an empty one.
+    /// A transport with framing of its own hands them over as one message.
+    pub async fn query_lines(&mut self, command: &str) -> Result<String> {
+        self.write(command).await?;
+        let mut text = String::new();
+        loop {
+            let read = self.transport.read_message(self.timeout).await;
+            let part = self.after_read(read)?;
+            let part = String::from_utf8_lossy(&part);
+            let part = part.trim();
+            if part.is_empty() {
+                break;
+            }
+            if !text.is_empty() {
+                text.push('\n');
+            }
+            text.push_str(part);
+            if !self.transport.unframed() {
+                break;
+            }
+            if text.len() > MAX_LINES_BYTES {
+                // The rest is still coming and must not answer the next query.
+                self.out_of_step = true;
+                return Err(Error::Protocol(format!(
+                    "the reply did not end within {MAX_LINES_BYTES} bytes"
+                )));
+            }
+        }
+        Ok(hwmcp_core::device_text(&text))
     }
 
     /// Send a query whose response is a binary block; return the block's payload.
