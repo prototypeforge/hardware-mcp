@@ -1,6 +1,6 @@
 # 0006. Replies of several lines, text without quotes and two-byte samples
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 
 ## Context
