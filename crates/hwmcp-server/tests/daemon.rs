@@ -862,7 +862,7 @@ fn the_virtual_bench_keeps_its_layout_and_only_takes_it_from_its_own_page() {
     let daemon = Daemon::start_in("-layout", "127.0.0.1:0", &["--sim", "psu"]);
     let url = format!("{}/api/bench/layout", daemon.base);
     let layout = json!({ "tiles": [
-        { "device": "sim-psu", "value": "measure:voltage_dc", "title": "Rail", "x": 2, "y": 1, "w": 5, "h": 4, "period_ms": 2000 },
+        { "device": "sim-psu", "value": "measure:voltage_dc", "title": "Rail", "x": 2, "y": 1, "w": 5, "h": 4, "period_ms": 2000, "span_s": 900, "low": -0.5, "high": 5.0 },
         { "device": "scope", "value": "measure:frequency", "channel": 2, "x": 99, "y": 0, "w": 5, "h": 4, "junk": "<script>" },
     ] });
     let (status, body) = put(&url, &[JSON], &layout.to_string());

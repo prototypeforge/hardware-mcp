@@ -1,0 +1,154 @@
+# HANMATEK CO601 clamp meter with an oscilloscope, over Bluetooth Low Energy.
+[driver]
+id       = "hanmatek.co601"
+name     = "HANMATEK CO601 clamp meter"
+class    = ["multimeter"]
+protocol = "hanmatek-co601"
+status   = "verified"
+coverage = "partial"
+idn_examples = ["HANMATEK,CO601,,1.1.1"]
+notes = """
+Switch its Bluetooth on by holding the MENU/BLE key; it takes one connection at a time, so close the phone app first.
+It measures only what it is set to: ask status.all or function.current first, then use function.select within a group
+(voltage, current, resistance and so on) or ask the user to press Tab on the meter for another group.
+Readings wait until the meter has settled after a change. The oscilloscope sends nothing over Bluetooth.
+Windows only so far; it does not have to be paired. `discover` does not list it.
+Every command ran on one meter, measuring DC and AC current with an empty clamp and DC and AC voltage with open probes.
+No reading was compared with a known value. Resistance and capacitance were only seen on the display; continuity, diode,
+frequency, duty cycle and NCV were not tried.
+Not mapped: the relative and max/min modes, which only the meter's own keys start, renaming the meter, and the oscilloscope.
+"""
+
+[identify]
+manufacturer = "HANMATEK"
+model        = "MODEL?"
+firmware     = "FW?"
+
+[[match]]
+idn = { manufacturer = "HANMATEK", model = "CO601" }
+
+[[capability.measure]]
+quantity  = "voltage_dc"
+dashboard = "DC voltage"
+unit      = "V"
+query     = "MEAS:VOLTAGE_DC?"
+doc       = "DC voltage."
+
+[[capability.measure]]
+quantity  = "voltage_ac"
+dashboard = "AC voltage"
+unit      = "V"
+query     = "MEAS:VOLTAGE_AC?"
+doc       = "AC voltage, true RMS."
+
+[[capability.measure]]
+quantity  = "current_dc"
+dashboard = "DC current"
+unit      = "A"
+query     = "MEAS:CURRENT_DC?"
+doc       = "DC current through the clamp. A few tenths of an ampere without a conductor are the offset of the clamp."
+
+[[capability.measure]]
+quantity  = "current_ac"
+dashboard = "AC current"
+unit      = "A"
+query     = "MEAS:CURRENT_AC?"
+doc       = "AC current through the clamp, true RMS."
+
+[[capability.measure]]
+quantity  = "resistance"
+dashboard = "Resistance"
+unit      = "Ohm"
+query     = "MEAS:RESISTANCE?"
+doc       = "Resistance, of a circuit without voltage."
+
+[[capability.measure]]
+quantity  = "capacitance"
+dashboard = "Capacitance"
+unit      = "F"
+query     = "MEAS:CAPACITANCE?"
+doc       = "Capacitance."
+
+[[capability.measure]]
+quantity  = "frequency"
+dashboard = "Frequency"
+unit      = "Hz"
+query     = "MEAS:FREQUENCY?"
+doc       = "Frequency."
+
+[[capability.measure]]
+quantity  = "duty_cycle"
+dashboard = "Duty cycle"
+unit      = "%"
+query     = "MEAS:DUTY_CYCLE?"
+doc       = "Duty cycle, shown next to the frequency."
+
+[[capability.measure]]
+quantity  = "diode"
+dashboard = "Diode"
+unit      = "V"
+query     = "MEAS:DIODE?"
+doc       = "Forward voltage of a diode."
+
+[[capability.measure]]
+quantity  = "continuity"
+dashboard = "Continuity"
+unit      = "Ohm"
+query     = "MEAS:CONTINUITY?"
+doc       = "Resistance in the continuity test; the meter beeps at a low one."
+
+[[command]]
+id     = "status.all"
+doc    = "What the meter shows, as JSON: function, value, unit and display text, a second reading if there is one, and hold, relative, automatic range, max/min and inrush. The way to read the NCV level, and to find out what the meter is set to."
+safety = "read"
+get    = "STATUS?"
+
+[[command]]
+id        = "function.select"
+doc       = "What the meter measures. Setting it presses Select until the function is there, which works only within the group chosen with the Tab key on the meter; otherwise it says what the group has."
+safety    = "configure"
+args      = [{ name = "function", type = "enum", values = ["VOLTAGE_DC", "VOLTAGE_AC", "CURRENT_DC", "CURRENT_AC", "RESISTANCE", "CAPACITANCE", "FREQUENCY", "DUTY_CYCLE", "DIODE", "CONTINUITY", "NCV"] }]
+set       = "FUNCTION {function}"
+
+[[command]]
+id        = "function.current"
+dashboard = "Function"
+doc       = "What the meter is set to, or oscilloscope when it is not a meter now."
+safety    = "read"
+get       = "FUNCTION?"
+returns   = { type = "enum", values = ["VOLTAGE_DC", "VOLTAGE_AC", "CURRENT_DC", "CURRENT_AC", "RESISTANCE", "CAPACITANCE", "FREQUENCY", "DUTY_CYCLE", "DIODE", "CONTINUITY", "NCV", "OSCILLOSCOPE", "UNKNOWN"] }
+
+[[command]]
+id     = "range.auto"
+doc    = "Whether the meter chooses the range. Switching it off also goes to the next range."
+safety = "configure"
+args   = [{ name = "state", type = "bool" }]
+set    = "RANGE:AUTO {state}"
+get    = "RANGE:AUTO?"
+
+[[command]]
+id     = "range.next"
+doc    = "Go to the next range by hand; after the last one comes the first. range.auto gives the choice back to the meter."
+safety = "configure"
+action = "RANGE:NEXT"
+
+[[command]]
+id        = "hold.enabled"
+dashboard = "Hold"
+doc       = "Freeze the display. While it is on, measurements are refused, because they would only repeat the frozen value."
+safety    = "configure"
+args      = [{ name = "state", type = "bool" }]
+set       = "HOLD {state}"
+get       = "HOLD?"
+
+[[command]]
+id     = "system.name"
+doc    = "The name the meter has on Bluetooth."
+safety = "read"
+get    = "NAME?"
+
+[[command]]
+id     = "system.address"
+doc    = "The Bluetooth address of the meter, to pick it among several: hanmatek-co601://<address>."
+safety = "read"
+get    = "ADDRESS?"

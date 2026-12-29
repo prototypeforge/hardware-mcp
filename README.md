@@ -186,7 +186,6 @@ Rust driver implementing the same trait. See [docs/ARCHITECTURE.md](docs/ARCHITE
 | `riden.rd6006` | Riden RD6006 (Modbus) | **untested** | setpoints, output, CV/CC mode, protection levels and trip state, presets, measurements |
 | `riden.rd6012_18_24` | Riden RD6012, RD6018, RD6024 (Modbus) | **untested** | as the RD6006, with their current scaling |
 | `rigol.dg1000z` | Rigol DG1022Z, DG1032Z, DG1062Z generators | **untested** | waveform shape, frequency, amplitude and unit, offset, phase, duty cycle, output, load |
-| `rigol.dho900` | Rigol DHO914, DHO924 | **verified** | the programming guide without the generator: channels, digital channels, timebase, all triggers, 34 measurements, cursors, math and FFT, decoding, recording, mask test, 16-bit waveform capture, screenshot |
 | `rigol.dp800` | Rigol DP831, DP832 power supplies | **untested** | per-channel voltage, current, output, CV/CC mode, over-voltage and over-current protection, measurements |
 | `rigol.ds1000z` | Rigol DS1054Z, DS1074Z, DS1104Z, -S, Plus, MSO1000Z | **untested** | channels, timebase, edge trigger, acquisition, 18 measurements, waveform capture, screenshot |
 | `robotell.usb_can` | Robotell USB-CAN adapter | **partly verified** on one adapter (Windows x64): connect, settings, filters | send and receive CAN frames, bit rate, fourteen filters, retransmission and recovery |
@@ -537,7 +536,7 @@ The live view only watches. It has no controls, and nothing a browser can reach 
 
 `http://127.0.0.1:7878/bench` is a canvas you build yourself. "Add values" lists every connected device
 with the values its driver offers; place the ones you want, and each becomes a tile showing the device,
-the value's name, the current reading with its unit and its recent history. Mix devices freely: a
+the value's name, the current reading with its unit and a chart of its recent history. Mix devices freely: a
 supply's output voltage next to a meter's reading and a scope's frequency.
 
 ![The virtual bench: tiles for a meter, a power supply and a scope, with the list of values to add on the left](docs/assets/virtual-bench.png)
@@ -545,9 +544,17 @@ supply's output voltage next to a meter's reading and a scope's frequency.
 - **Arrange:** drag a tile by its top bar, resize it at the corner, double-click its name to rename it,
   remove it with ✕. The arrow keys work too (Shift resizes, Delete removes).
 - **Rate:** each tile is read every 0.5, 1, 2, 5 or 10 seconds. A hidden browser tab reads nothing.
-- **Kept:** the layout is saved by the daemon next to your saved devices (`virtual-bench.json`), so it
-  is the same in every browser. A tile whose device is away stays and resumes when it is back.
-- **Data:** "CSV" on a tile downloads the readings it has collected.
+- **Axes:** a chart shows the last 2 minutes, on a scale that fits the readings and ends on round
+  numbers. The button under it sets the time shown (10 seconds to 1 hour) and the scale: a usual one
+  for the unit, such as 0 to 5 V, or your own.
+- **Zoom:** drag a chart sideways to look back, up or down to move its scale. Click a tile first and the
+  wheel zooms the time, with Shift or over the scale the values. A double-click returns to now and to
+  the automatic scale.
+- **Kept:** the layout, with the axes you set, is saved by the daemon next to your saved devices
+  (`virtual-bench.json`), so it is the same in every browser. A tile whose device is away stays and
+  resumes when it is back.
+- **Data:** "CSV" on a tile downloads the readings it has collected: those of the last hour, since the
+  page was opened. The daemon stores no readings, so a reloaded page starts anew.
 - **Read-only:** the bench reads values and sets nothing. It can read only what a driver marks
   `dashboard`, which its author has declared safe to read repeatedly; see
   [docs/DRIVERS.md](docs/DRIVERS.md#values-for-the-virtual-bench-dashboard). Bench reads do not appear

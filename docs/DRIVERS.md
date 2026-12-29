@@ -101,7 +101,8 @@ measurements and marks none of them.
 
 Use the same quantity names as the other drivers of the class (`voltage_dc`, `resistance`, `frequency`,
 `voltage_pp`, ...), so a model's request works across instruments. `rigol` is the only waveform decoder
-so far (one or two bytes per sample, as the preamble says); another data format needs a small addition in `crates/hwmcp-driver`.
+so far, for one or two bytes per sample as the preamble says; another data format needs a small addition in
+`crates/hwmcp-driver`.
 
 ## 3. Commands
 

@@ -283,31 +283,61 @@ fn waveform_decoding_applies_the_preamble() {
     assert!(driver("keysight.truevolt").waveform_setup(1).is_err());
 }
 
-/// The table of decoded data has several lines, so it is read as a block.
+/// A reply of several lines is read as a block or as lines, and only a reply can be one.
 #[test]
 fn blocks_and_lines_are_types_of_reply_only() {
-    let scope = driver("rigol.dho900");
-    let bus = json!({ "bus": 1 });
-    let plan = scope.plan("bus.data", bus.as_object().unwrap()).unwrap();
-    assert!(plan.block);
-    assert!(!scope.plan("bus.type", bus.as_object().unwrap()).unwrap().block);
-    let argument = r#"id = "x.y"
-        doc = "Something."
-        args = [{ name = "value", type = "block" }]
-        action = "X {value}""#;
-    assert!(with_command(argument).is_err());
-    assert!(with_command(&argument.replace("block", "lines")).is_err());
+    for (kind, block, lines) in [
+        ("block", true, false),
+        ("lines", false, true),
+        ("string", false, false),
+    ] {
+        let table = with_command(&format!(
+            r#"id = "bus.data"
+            doc = "The table of decoded data."
+            get = "BUS:DATA?"
+            returns = {{ type = "{kind}" }}"#
+        ))
+        .unwrap();
+        let plan = table.plan("bus.data", &Default::default()).unwrap();
+        assert_eq!((plan.block, plan.lines), (block, lines), "{kind}");
+    }
+    for kind in ["block", "lines"] {
+        let argument = format!(
+            r#"id = "x.y"
+            doc = "Something."
+            args = [{{ name = "value", type = "{kind}" }}]
+            action = "X {{value}}""#
+        );
+        let error = with_command(&argument).unwrap_err().to_string();
+        assert!(error.contains("only types of reply"), "{error}");
+    }
+}
 
-    // The list of FFT peaks is plain lines, with an empty one at the end.
-    let math = json!({ "math": 1 });
-    let plan = scope.plan("math.fft.peaks", math.as_object().unwrap()).unwrap();
-    assert!(plan.lines && !plan.block);
+/// Some instruments take the quotes around a name as part of it.
+#[test]
+fn text_is_sent_without_quotes() {
+    let store = with_command(
+        r#"id = "save.image"
+        doc = "Save the display as a file."
+        safety = "configure"
+        args = [{ name = "path", type = "text" }]
+        action = "SAVE:IMAGE {path}""#,
+    )
+    .unwrap();
+    let path = |p: &str| json!({ "path": p });
+    let plan = store
+        .plan("save.image", path("C:/a.png").as_object().unwrap())
+        .unwrap();
+    assert_eq!(plan.message, "SAVE:IMAGE C:/a.png");
+    assert!(store
+        .plan("save.image", path("C:/a.png;*RST").as_object().unwrap())
+        .is_err());
 }
 
 /// Format 1 in the preamble means two bytes per sample, the low one first.
 #[test]
 fn waveform_decoding_reads_two_byte_samples() {
-    let scope = driver("rigol.dho900");
+    let scope = driver("rigol.ds1000z");
     let (capture, _) = scope.waveform_setup(1).unwrap();
     let preamble = "1,0,3,1,2.000000E-8,-1.000000E-5,0.000000,1.0000E-03,0,32768";
     let wave = capture
