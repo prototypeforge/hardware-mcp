@@ -29,7 +29,7 @@ prost.workspace = true
 # FTDI FT4232H: loads FTDI's own library. EMEET PIXY: its HID reports.
 windows-sys = { workspace = true, features = ["Win32_Devices_HumanInterfaceDevice"] }
 # HANMATEK CO601: Bluetooth Low Energy is a set of COM interfaces, which windows-sys does not have.
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
   "Devices_Bluetooth_Advertisement",
   "Devices_Bluetooth_GenericAttributeProfile",
   "Foundation_Collections",
