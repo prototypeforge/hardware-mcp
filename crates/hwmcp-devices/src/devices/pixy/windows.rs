@@ -129,12 +129,12 @@ impl Hid {
         about.Size = std::mem::size_of::<HIDD_ATTRIBUTES>() as u32;
         // SAFETY: the handle is open, the out pointers are valid, and the data is freed once.
         let known = unsafe {
-            if !HidD_GetPreparsedData(handle, &mut data) {
+            if HidD_GetPreparsedData(handle, &mut data) == 0 {
                 return Err(io::Error::last_os_error());
             }
             let known = HidP_GetCaps(data, &mut caps) == HIDP_STATUS_SUCCESS;
             HidD_FreePreparsedData(data);
-            known && HidD_GetAttributes(handle, &mut about)
+            known && HidD_GetAttributes(handle, &mut about) != 0
         };
         hid.lengths = (
             usize::from(caps.InputReportByteLength),
