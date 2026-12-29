@@ -1,0 +1,102 @@
+# hardware-mcp session transcript v1
+# address: hanmatek-co601://
+# driver: hanmatek.co601
+# identity: HANMATEK,CO601,,1.1.1
+@ {"args":{},"command":"system.name","op":"invoke"}
+> NAME?
+< BDM
+= {"ok":"BDM"}
+@ {"args":{},"command":"system.address","op":"invoke"}
+> ADDRESS?
+< A1:B2:C3:D4:E5:F6
+= {"ok":"A1:B2:C3:D4:E5:F6"}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":true,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"-0.58 A","function":"current_dc","overload":false,"unit":"A","value":-0.58},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":true,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"-0.58 A\",\"function\":\"current_dc\",\"overload\":false,\"unit\":\"A\",\"value\":-0.58},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"args":{},"command":"function.current","op":"invoke"}
+> FUNCTION?
+< CURRENT_DC
+= {"ok":"CURRENT_DC"}
+@ {"args":{},"command":"range.auto","op":"invoke"}
+> RANGE:AUTO?
+< ON
+= {"ok":"ON"}
+@ {"args":{},"command":"hold.enabled","op":"invoke"}
+> HOLD?
+< OFF
+= {"ok":"OFF"}
+@ {"channel":null,"op":"measure","quantity":"current_dc"}
+> MEAS:CURRENT_DC?
+< -5.8e-1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"current_dc","unit":"A","value":-0.58}}
+@ {"args":{},"command":"range.next","op":"invoke"}
+> RANGE:NEXT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":false,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"-0.2 A","function":"current_dc","overload":false,"unit":"A","value":-0.2},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":false,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"-0.2 A\",\"function\":\"current_dc\",\"overload\":false,\"unit\":\"A\",\"value\":-0.2},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"args":{"state":true},"command":"range.auto","op":"invoke"}
+> RANGE:AUTO ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"state":false},"command":"range.auto","op":"invoke"}
+> RANGE:AUTO OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"state":true},"command":"range.auto","op":"invoke"}
+> RANGE:AUTO ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"function":"CURRENT_AC"},"command":"function.select","op":"invoke"}
+> FUNCTION CURRENT_AC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"current_ac"}
+> MEAS:CURRENT_AC?
+< 0e0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"current_ac","unit":"A","value":0.0}}
+@ {"args":{"function":"CURRENT_DC"},"command":"function.select","op":"invoke"}
+> FUNCTION CURRENT_DC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"state":true},"command":"hold.enabled","op":"invoke"}
+> HOLD ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":false,"hold":true,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"-0.57 A","function":"current_dc","overload":false,"unit":"A","value":-0.57},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":false,\"hold\":true,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"-0.57 A\",\"function\":\"current_dc\",\"overload\":false,\"unit\":\"A\",\"value\":-0.57},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"channel":null,"op":"measure","quantity":"current_dc"}
+> MEAS:CURRENT_DC?
+<! timeout 5000
+> SYSTem:ERRor?
+< -221,"Settings conflict; the display is frozen; switch hold.enabled off for a fresh reading"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; the display is frozen; switch hold.enabled off for a fresh reading\""}
+@ {"args":{"state":false},"command":"hold.enabled","op":"invoke"}
+> HOLD OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"current_dc"}
+> MEAS:CURRENT_DC?
+< -5.7e-1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"current_dc","unit":"A","value":-0.57}}

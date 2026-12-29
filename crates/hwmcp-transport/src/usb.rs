@@ -1,6 +1,6 @@
 //! Real USB access for USBTMC, via `nusb` (pure Rust, no libusb).
 //!
-//! Status: this glue has not been exercised against hardware yet. The framing
+//! Status: used with one instrument so far, a Rigol DHO914, on Linux. The framing
 //! above it ([`crate::usbtmc`]) is covered by tests against a simulated device.
 //!
 //! On Linux the user needs permission to open the device node; without a udev
@@ -19,11 +19,34 @@ use crate::usbtmc::{BulkPipe, UsbtmcTransport, INTERFACE_CLASS, INTERFACE_SUBCLA
 /// Size of one IN read. A multiple of every bulk packet size (64, 512, 1024).
 const READ_SIZE: usize = 64 * 1024;
 
+/// How long one step of clearing a USBTMC device may take, and how many times it is asked
+/// whether it is done.
+const CLEAR_STEP: Duration = Duration::from_millis(500);
+const CLEAR_CHECKS: usize = 20;
+
 pub struct NusbPipe {
     out: Endpoint<Bulk, Out>,
     input: Endpoint<Bulk, In>,
-    // Keeps the interface claimed for as long as the endpoints are in use.
-    _interface: Interface,
+    // Also keeps the interface claimed for as long as the endpoints are in use.
+    interface: Interface,
+}
+
+impl NusbPipe {
+    /// A USBTMC request to the interface; the first byte of the answer is its status.
+    async fn class_request(&self, request: u8, length: u16) -> Result<Vec<u8>> {
+        let setup = ControlIn {
+            control_type: ControlType::Class,
+            recipient: Recipient::Interface,
+            request,
+            value: 0,
+            index: u16::from(self.interface.interface_number()),
+            length,
+        };
+        self.interface
+            .control_in(setup, CLEAR_STEP)
+            .await
+            .map_err(control_error)
+    }
 }
 
 fn usb_error(what: &str, e: impl std::fmt::Display) -> Error {
@@ -76,7 +99,7 @@ pub async fn open(vendor: u16, product: u16, serial: Option<&str>) -> Result<Usb
         input: interface
             .endpoint::<Bulk, In>(input)
             .map_err(|e| usb_error("endpoint", e))?,
-        _interface: interface,
+        interface,
     };
     Ok(UsbtmcTransport::new(pipe))
 }
@@ -109,6 +132,34 @@ impl BulkPipe for NusbPipe {
                 Err(Error::Timeout(timeout.as_millis() as u64))
             }
         }
+    }
+
+    async fn clear(&mut self) -> Result<()> {
+        const INITIATE_CLEAR: u8 = 5;
+        const CHECK_CLEAR_STATUS: u8 = 6;
+        const SUCCESS: u8 = 1;
+        const PENDING: u8 = 2;
+        let refused = || Error::Protocol("USBTMC: the instrument refused to clear".into());
+
+        if self.class_request(INITIATE_CLEAR, 1).await?.first() != Some(&SUCCESS) {
+            return Err(refused());
+        }
+        for _ in 0..CLEAR_CHECKS {
+            let answer = self.class_request(CHECK_CLEAR_STATUS, 2).await?;
+            match answer.first() {
+                Some(&SUCCESS) => {
+                    // The device halts its OUT endpoint while it clears.
+                    return self.out.clear_halt().await.map_err(|e| usb_error("clearing", e));
+                }
+                // Bit 0: data is waiting and has to be read before it can finish.
+                Some(&PENDING) if answer.get(1).is_some_and(|flags| flags & 1 != 0) => {
+                    let _ = self.read(CLEAR_STEP).await;
+                }
+                Some(&PENDING) => tokio::time::sleep(Duration::from_millis(50)).await,
+                _ => return Err(refused()),
+            }
+        }
+        Err(Error::Timeout(CLEAR_STEP.as_millis() as u64))
     }
 }
 

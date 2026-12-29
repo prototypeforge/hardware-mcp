@@ -9,7 +9,8 @@ coverage = "partial"
 idn_examples = ["EMEET,PIXY,,20.04"]
 notes = """
 Connect with pixy:// , or pixy://<usb-serial> to pick one of several. Windows
-only so far; nothing has to be installed there. Connecting leaves the video off.
+and Linux; on Linux a udev rule has to give access to the camera, see
+docs/devices/emeet.pixy.md. Connecting leaves the video off.
 The `screenshot` tool takes a picture. If the video is off it switches it on,
 waits about 2.5 s for exposure and focus, and switches it off again. For several
 pictures in a row switch video.enabled on first: each then takes a moment. While
@@ -24,8 +25,9 @@ at its edge is about 30 degrees away.
 In privacy mode the lens is folded away; pictures and motion are refused until
 privacy.end, which the operator has to allow. While it tracks a person it cannot
 be aimed.
-Checked on one camera with firmware 20.04 on Windows 11: pictures, motion, zoom,
-presets, privacy mode, and every setting written and read back. That tracking
+Checked on one camera with firmware 20.04 on Windows 11 and on Linux in WSL 2:
+pictures, motion, zoom, presets, privacy mode, and every setting written and read
+back. In WSL no picture above 1280x720 arrives: set video.size there. That tracking
 really follows someone, and what each setting does to picture or sound, was not.
 Presets, orientation, gestures, the microphone mode and privacy.after are kept by
 the camera and hold for every program and computer that uses it.

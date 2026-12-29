@@ -34,6 +34,11 @@ pub trait BulkPipe: Send {
     async fn write(&mut self, data: &[u8], timeout: Duration) -> Result<()>;
     /// Receive the data of one IN transfer (possibly only part of a response).
     async fn read(&mut self, timeout: Duration) -> Result<Vec<u8>>;
+    /// Make the device forget what it was asked and what it was about to send
+    /// (the USBTMC request INITIATE_CLEAR).
+    async fn clear(&mut self) -> Result<()> {
+        Ok(())
+    }
 }
 
 /// Header + payload + zero padding to a multiple of four bytes.
@@ -116,10 +121,16 @@ impl<P: BulkPipe> UsbtmcTransport<P> {
     /// Read one whole response message, across as many transfers as it takes.
     async fn read_raw(&mut self, timeout: Duration) -> Result<Vec<u8>> {
         // The caller hears about its own timeout, not about what was left of it.
-        self.read_until_deadline(timeout).await.map_err(|e| match e {
-            Error::Timeout(_) => Error::Timeout(timeout.as_millis() as u64),
-            other => other,
-        })
+        let error = match self.read_until_deadline(timeout).await {
+            Ok(message) => return Ok(message),
+            Err(Error::Timeout(_)) => Error::Timeout(timeout.as_millis() as u64),
+            Err(other) => other,
+        };
+        // The device still holds the unanswered request, and some answer nothing
+        // else until it is taken back. Not every device can clear; the failed read
+        // is what the caller has to know.
+        let _ = self.pipe.clear().await;
+        Err(error)
     }
 
     async fn read_until_deadline(&mut self, timeout: Duration) -> Result<Vec<u8>> {

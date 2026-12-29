@@ -283,6 +283,72 @@ fn waveform_decoding_applies_the_preamble() {
     assert!(driver("keysight.truevolt").waveform_setup(1).is_err());
 }
 
+/// A reply of several lines is read as a block or as lines, and only a reply can be one.
+#[test]
+fn blocks_and_lines_are_types_of_reply_only() {
+    for (kind, block, lines) in [
+        ("block", true, false),
+        ("lines", false, true),
+        ("string", false, false),
+    ] {
+        let table = with_command(&format!(
+            r#"id = "bus.data"
+            doc = "The table of decoded data."
+            get = "BUS:DATA?"
+            returns = {{ type = "{kind}" }}"#
+        ))
+        .unwrap();
+        let plan = table.plan("bus.data", &Default::default()).unwrap();
+        assert_eq!((plan.block, plan.lines), (block, lines), "{kind}");
+    }
+    for kind in ["block", "lines"] {
+        let argument = format!(
+            r#"id = "x.y"
+            doc = "Something."
+            args = [{{ name = "value", type = "{kind}" }}]
+            action = "X {{value}}""#
+        );
+        let error = with_command(&argument).unwrap_err().to_string();
+        assert!(error.contains("only types of reply"), "{error}");
+    }
+}
+
+/// Some instruments take the quotes around a name as part of it.
+#[test]
+fn text_is_sent_without_quotes() {
+    let store = with_command(
+        r#"id = "save.image"
+        doc = "Save the display as a file."
+        safety = "configure"
+        args = [{ name = "path", type = "text" }]
+        action = "SAVE:IMAGE {path}""#,
+    )
+    .unwrap();
+    let path = |p: &str| json!({ "path": p });
+    let plan = store
+        .plan("save.image", path("C:/a.png").as_object().unwrap())
+        .unwrap();
+    assert_eq!(plan.message, "SAVE:IMAGE C:/a.png");
+    assert!(store
+        .plan("save.image", path("C:/a.png;*RST").as_object().unwrap())
+        .is_err());
+}
+
+/// Format 1 in the preamble means two bytes per sample, the low one first.
+#[test]
+fn waveform_decoding_reads_two_byte_samples() {
+    let scope = driver("rigol.ds1000z");
+    let (capture, _) = scope.waveform_setup(1).unwrap();
+    let preamble = "1,0,3,1,2.000000E-8,-1.000000E-5,0.000000,1.0000E-03,0,32768";
+    let wave = capture
+        .decode(preamble, &[0x00, 0x80, 0x01, 0x80, 0xFF, 0x7F])
+        .unwrap();
+    let millivolts: Vec<f64> = wave.samples.iter().map(|v| (v * 1000.0).round()).collect();
+    assert_eq!(millivolts, [0.0, 1.0, -1.0]);
+    let error = capture.decode(preamble, &[0, 128, 0]).unwrap_err().to_string();
+    assert!(error.contains("two-byte"), "{error}");
+}
+
 #[test]
 fn descriptor_mistakes_are_caught_at_load_time() {
     let ok = r#"id = "output.voltage"
