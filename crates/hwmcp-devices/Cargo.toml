@@ -28,19 +28,13 @@ prost.workspace = true
 [target.'cfg(windows)'.dependencies]
 # FTDI FT4232H: loads FTDI's own library. EMEET PIXY: its HID reports.
 windows-sys = { workspace = true, features = ["Win32_Devices_HumanInterfaceDevice"] }
-# EMEET PIXY: video and camera controls are COM interfaces, which windows-sys does not have.
-# HANMATEK CO601: so is Bluetooth Low Energy.
+# HANMATEK CO601: Bluetooth Low Energy is a set of COM interfaces, which windows-sys does not have.
 windows = { version = "0.62", features = [
   "Devices_Bluetooth_Advertisement",
   "Devices_Bluetooth_GenericAttributeProfile",
   "Foundation_Collections",
   "Storage_Streams",
-  "Win32_Media_DirectShow",
-  "Win32_Media_MediaFoundation",
-  "Win32_System_Com",
 ] }
-# The code that `windows::core::implement` generates names this crate.
-windows-core = "0.62"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # EMEET PIXY: Video4Linux is used through ioctl, mmap and poll, which the standard library does not have.
