@@ -1,6 +1,6 @@
 # 0008. Charts on the virtual bench have axes the operator can set
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-29
 
 ## Context
