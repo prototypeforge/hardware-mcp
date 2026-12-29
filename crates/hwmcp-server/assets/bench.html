@@ -66,9 +66,28 @@
   .value { font: 600 26px/1.2 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .value small { font-size: 15px; color: var(--dim); font-weight: 500; margin-left: 4px; }
   .value.textual { font-size: 18px; }
-  .spark { flex: 1; min-height: 0; width: 100%; display: block; }
-  .spark path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
-  .spark line { stroke: var(--dim); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .chart { flex: 1; min-height: 0; width: 100%; display: block; overflow: hidden; user-select: none; touch-action: pan-y; cursor: crosshair; }
+  .chart.axes { cursor: grab; }
+  .chart.panning { cursor: grabbing; }
+  .chart path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart .grid { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
+  .chart .cross { stroke: var(--dim); stroke-width: 1; }
+  .chart circle { fill: var(--accent); }
+  .chart text { fill: var(--dim); font: 10px var(--mono); }
+  .foot { display: flex; align-items: center; gap: 6px; min-width: 0; padding-right: 8px; }
+  .foot .note { flex: 1; min-width: 0; }
+  .foot button { flex: none; background: none; border: 0; border-radius: 4px; padding: 0 5px; font-size: 11px; color: var(--dim); cursor: pointer; }
+  .foot button:hover { color: var(--ink); background: var(--chip); }
+  .foot .live { color: var(--accent); font-weight: 600; }
+  .foot button:focus-visible, #scale button:focus-visible, #scale input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .foot [hidden] { display: none; }
+  #scale { position: fixed; margin: 0; width: 250px; padding: 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); }
+  #scale label { display: block; font-size: 12px; color: var(--dim); margin-bottom: 8px; }
+  #scale select, #scale input { display: block; width: 100%; margin-top: 2px; padding: 4px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+  #scale .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  #scale .error { color: var(--bad); font-size: 12px; min-height: 18px; }
+  #scale .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  #scale .btn { padding: 4px 10px; }
   .note { color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 16px; }
   .tile.short .note { display: none; }
   .tile.short.away .note, .tile.short.failed .note { display: block; }
@@ -99,7 +118,17 @@
     <div id="canvas" aria-label="Virtual bench"></div>
   </div>
 </div>
-<footer>The bench only reads. Drag a tile by its top bar, double-click its name to rename it, resize it at the corner, or focus it and use the arrow keys (Shift resizes, Delete removes). Widen a narrow tile to change how often it is read or to download its readings.</footer>
+<footer>The bench only reads. Drag a tile by its top bar, double-click its name to rename it, resize it at the corner, or focus it and use the arrow keys (Shift resizes, Delete removes). Widen a narrow tile to change how often it is read or to download its readings. In a chart, drag to look back or to move the scale, double-click to return to now and an automatic scale; click a tile first and the wheel zooms the time, with Shift or over the scale the values.</footer>
+<form id="scale" popover aria-label="Axes of the chart">
+  <label>Time shown<select id="scale-span"></select></label>
+  <label>Values<select id="scale-range"></select></label>
+  <div class="ends">
+    <label>From<input id="scale-low" autocomplete="off" spellcheck="false"></label>
+    <label>To<input id="scale-high" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <div class="error" id="scale-error" role="alert"></div>
+  <div class="actions"><button type="submit" class="btn primary">Apply</button></div>
+</form>
 <script>
 "use strict";
 // Everything instruments say is put on the page as text, never as markup.
@@ -113,14 +142,16 @@ function url(path, params) {
 document.getElementById("nav-live").href = url("/");
 document.getElementById("nav-bench").href = url("/bench");
 
-const HISTORY = 240;          // readings kept per tile
+const SPANS = [10, 30, 60, 120, 300, 600, 900, 1800, 3600];   // seconds a chart can show
+const SPAN = 120;             // what it shows unless told otherwise
+const KEEP_MS = 3600 * 1000;  // readings are kept as long as the longest chart
 const AWAY_RETRY_MS = 5000;   // how often a tile whose device is away looks again
 const SVG = "http://www.w3.org/2000/svg";
 const canvas = document.getElementById("canvas");
 let columns = 24;
 let periods = [500, 1000, 2000, 5000, 10000];
 let offered = [];             // what /api/bench/values said last
-let tiles = [];               // {device, value, channel, title, x, y, w, h, period_ms} + runtime under `_`
+let tiles = [];               // {device, value, channel, title, x, y, w, h, period_ms, span_s, low, high} + runtime under `_`
 
 function el(tag, cls, text) {
   const node = document.createElement(tag);
@@ -145,6 +176,17 @@ function pretty(value, unit) {
   const digits = Math.abs(shown) >= 1000 ? 0 : Math.abs(shown) >= 100 ? 1 : Math.abs(shown) >= 10 ? 2 : 3;
   return [shown.toFixed(digits), prefix + unit];
 }
+// "500m", "3,3", "10 kHz" -> a number in the unit itself; NaN if it is none.
+function parsed(text, unit) {
+  unit = unit === "Ohm" ? "Ω" : unit || "";
+  let rest = text.trim().replace(",", ".").replace("μ", "µ");
+  if (unit && rest.endsWith(unit)) rest = rest.slice(0, -unit.length);
+  const match = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*([GMkmuµnp]?)$/i.exec(rest.trim());
+  if (!match) return NaN;
+  const step = STEPS.find(([, p]) => p === match[2].replace("u", "µ").replace("K", "k"));
+  if (!step || (step[1] && !PREFIXED.has(unit))) return NaN;
+  return Number((Number(match[1]) * step[0]).toPrecision(12));
+}
 const joined = ([number, unit]) => unit ? `${number} ${unit}` : number;
 
 function offer(tile) {
@@ -161,7 +203,8 @@ function nameOf(tile) {
 // ---- saving ----------------------------------------------------------------
 let saveTimer = null;
 const stored = t => ({ device: t.device, value: t.value, channel: t.channel ?? undefined, title: t.title || undefined,
-                       x: t.x, y: t.y, w: t.w, h: t.h, period_ms: t.period_ms });
+                       x: t.x, y: t.y, w: t.w, h: t.h, period_ms: t.period_ms,
+                       span_s: t.span_s ?? undefined, low: t.low ?? undefined, high: t.high ?? undefined });
 function changed() {
   document.getElementById("saved").textContent = "Saving…";
   clearTimeout(saveTimer);
@@ -238,21 +281,22 @@ function build(tile) {
   bar.append(who, rate, csv, remove);
   const body = el("div", "body");
   const value = el("div", "value", "–");
-  const spark = document.createElementNS(SVG, "svg");
-  spark.setAttribute("class", "spark");
-  spark.setAttribute("viewBox", "0 0 100 100");
-  spark.setAttribute("preserveAspectRatio", "none");
-  spark.setAttribute("role", "img");
-  const path = document.createElementNS(SVG, "path");
-  const cross = document.createElementNS(SVG, "line");
-  cross.setAttribute("y1", 0); cross.setAttribute("y2", 100); cross.style.display = "none";
-  spark.append(path, cross);
+  const chart = svg("svg", "chart");
+  chart.setAttribute("role", "img");
+  const foot = el("div", "foot");
   const note = el("div", "note", "waiting for the first reading");
-  body.append(what, value, spark, note);
+  const live = el("button", "live", "▶ Now");
+  live.title = "Follow the newest reading again";
+  const axes = el("button", "scale");
+  axes.title = "Set the time and value axes";
+  live.hidden = axes.hidden = true;
+  foot.append(note, live, axes);
+  body.append(what, value, chart, foot);
   const grip = el("div", "grip");
   grip.title = "Resize";
   node.append(bar, body, grip);
-  tile._ = { node, what, value, spark, path, cross, note, history: [], timer: null, hover: null, status: "" };
+  tile._ = { node, what, value, chart, note, live, axes, history: [], timer: null, hover: null, status: "", gap: false,
+             until: null /* the end of a chart that looks back */, plot: null /* what was drawn */ };
 
   rate.addEventListener("change", () => { tile.period_ms = Number(rate.value); changed(); schedule(tile, 0); });
   remove.addEventListener("click", () => drop(tile));
@@ -262,8 +306,11 @@ function build(tile) {
   drag(tile, bar, "move");
   drag(tile, grip, "size");
   node.addEventListener("keydown", event => keys(tile, event));
-  spark.addEventListener("pointermove", event => hover(tile, event));
-  spark.addEventListener("pointerleave", () => { tile._.hover = null; draw(tile); });
+  live.addEventListener("click", () => { tile._.until = null; draw(tile); });
+  axes.addEventListener("click", () => openScale(tile));
+  explore(tile);
+  tile._.resized = new ResizeObserver(() => draw(tile));
+  tile._.resized.observe(chart);
   canvas.append(node);
   label(tile);
   place(tile);
@@ -292,7 +339,7 @@ function rename(tile) {
 }
 function add(device, value, channel) {
   const numeric = value.kind === "number";
-  const [w, h] = numeric ? [5, 4] : [4, 3];
+  const [w, h] = numeric ? [6, 5] : [4, 3];
   const [x, y] = freeSpot(w, h);
   const tile = { device: device.alias, value: value.id, channel: channel || null, title: "", x, y, w, h, period_ms: 1000 };
   tiles.push(tile);
@@ -304,6 +351,7 @@ function add(device, value, channel) {
 function drop(tile) {
   clearTimeout(tile._.timer);
   tile._.gone = true;
+  tile._.resized.disconnect();
   tile._.node.remove();
   tiles = tiles.filter(t => t !== tile);
   empty();
@@ -373,7 +421,7 @@ function schedule(tile, delay) {
 async function read(tile) {
   if (tile._.gone) return;
   // A hidden page does not keep instruments busy.
-  if (document.hidden) return schedule(tile, tile.period_ms);
+  if (document.hidden) { tile._.gap = true; return schedule(tile, tile.period_ms); }
   let next = tile.period_ms;
   try {
     const reply = await fetch(url("/api/bench/read", { device: tile.device, value: tile.value, channel: tile.channel }), { cache: "no-store" });
@@ -382,8 +430,11 @@ async function read(tile) {
     else if (!reply.ok) { status(tile, "failed", `Error: ${data.error || reply.status}`); next = Math.max(next, 2000); }
     else {
       tile._.unit = data.unit;
-      tile._.history.push({ at: Date.now(), value: data.overload ? null : data.value });
-      if (tile._.history.length > HISTORY) tile._.history.shift();
+      // `gap`: nothing was read for a while before this one, so no line leads to it.
+      const history = tile._.history, now = Date.now();
+      history.push({ at: now, value: data.overload ? null : data.value, gap: tile._.gap });
+      tile._.gap = false;
+      while (history[0].at < now - KEEP_MS) history.shift();
       status(tile, "", "");
     }
   } catch (error) {
@@ -396,6 +447,7 @@ function status(tile, cls, text) {
   tile._.node.classList.remove("away", "failed");
   if (cls) tile._.node.classList.add(cls);
   tile._.status = text;
+  if (cls) tile._.gap = true;
 }
 function draw(tile) {
   const r = tile._, history = r.history, last = history[history.length - 1];
@@ -410,36 +462,269 @@ function draw(tile) {
     if (unit) r.value.append(el("small", "", unit));
   } else { r.value.textContent = String(last.value); r.value.classList.add("textual"); }
 
-  const points = history.filter(p => typeof p.value === "number");
-  const numeric = points.length > 0;
-  r.spark.style.display = numeric && tile.h >= 3 ? "" : "none";
-  let range = "";
-  if (numeric) {
-    let low = Math.min(...points.map(p => p.value)), high = Math.max(...points.map(p => p.value));
-    range = `min ${joined(pretty(low, r.unit))} · max ${joined(pretty(high, r.unit))}`;
-    if (high === low) { high += Math.abs(high) * 0.01 || 1; low -= Math.abs(low) * 0.01 || 1; }
-    const t0 = points[0].at, span = Math.max(points[points.length - 1].at - t0, 1);
-    const xy = p => [(p.at - t0) / span * 100, 96 - (p.value - low) / (high - low) * 92];
-    // One reading has no line to draw yet; show it as a short level mark.
-    r.path.setAttribute("d", points.length === 1 ? "M 0 50 L 100 50" : points.map((p, i) => (i ? "L" : "M") + xy(p).map(n => n.toFixed(2)).join(" ")).join(" "));
-    r.spark.setAttribute("aria-label", `${nameOf(tile)} over the last ${points.length} readings: ${range}`);
-    r.cross.style.display = "none";
-    if (r.hover !== null && points.length > 1) {
-      const at = t0 + r.hover * span;
-      const near = points.reduce((a, b) => Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a);
-      const x = xy(near)[0];
-      r.cross.setAttribute("x1", x); r.cross.setAttribute("x2", x); r.cross.style.display = "";
-      range = `${clock(near.at)} · ${joined(pretty(near.value, r.unit))}`;
-    }
-  }
+  const range = history.some(p => typeof p.value === "number") && tile.h >= 3 ? drawChart(tile) : "";
+  r.chart.style.display = range ? "" : "none";
+  r.axes.hidden = !range;
+  r.live.hidden = !range || r.until === null;
+  if (range) r.axes.textContent = `${duration(spanOf(tile))} · ${fixed(tile) ? "set" : "auto"}`;
   r.note.textContent = r.status || (last ? (range || `read ${clock(last.at)}`) : "waiting for the first reading");
   r.note.title = r.note.textContent;
 }
-function hover(tile, event) {
-  const box = tile._.spark.getBoundingClientRect();
-  tile._.hover = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
-  draw(tile);
+
+// ---- the chart -------------------------------------------------------------
+function svg(tag, cls, attributes, text) {
+  const node = document.createElementNS(SVG, tag);
+  if (cls) node.setAttribute("class", cls);
+  for (const [k, v] of Object.entries(attributes || {})) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
 }
+const fixed = tile => typeof tile.low === "number" && typeof tile.high === "number";
+const spanOf = tile => tile.span_s || SPAN;
+const duration = s => s < 60 ? `${s} s` : s < 3600 ? `${+(s / 60).toFixed(1)} min` : `${+(s / 3600).toFixed(1)} h`;
+// The smallest of 1, 2, 5, 10, 20, 50 ... that is no less than `x`.
+function round125(x) {
+  const ten = 10 ** Math.floor(Math.log10(x));
+  return ten * ([1, 2, 5].find(m => m * ten >= x * (1 - 1e-9)) || 10);
+}
+// A scale that ends on round numbers, and does not blow the noise of a steady value up to full height.
+const FLOOR = { V: 1e-3, A: 1e-6, W: 1e-3 };
+function autoRange(low, high, unit, lines) {
+  const least = Math.max(Math.max(Math.abs(low), Math.abs(high)) * 0.02, FLOOR[unit] || 0) || 1;
+  if (high - low < least) { const middle = (low + high) / 2; low = middle - least / 2; high = middle + least / 2; }
+  if (low > 0 && low < high - low) low = 0;
+  const step = round125((high - low) / lines);
+  return [Math.floor(low / step + 1e-9) * step, Math.ceil(high / step - 1e-9) * step];
+}
+function valueTicks(low, high, unit, lines) {
+  const step = round125((high - low) / lines);
+  // One prefix for the whole axis, and as many decimals as its step needs.
+  const [, shown] = pretty(Math.max(Math.abs(low), Math.abs(high)), unit);
+  const plain = unit === "Ohm" ? "Ω" : unit || "";
+  const scale = PREFIXED.has(plain) ? (STEPS.find(([, p]) => p + plain === shown) || [1])[0] : 1;
+  const decimals = Math.min(Math.max(-Math.floor(Math.log10(step / scale) + 1e-9), 0), 9);
+  const ticks = [];
+  for (let i = Math.ceil(low / step - 1e-6); i * step <= high + step * 1e-6; i++)
+    ticks.push({ value: i * step, text: (i * step / scale).toFixed(decimals).replace(/^-(0(\.0*)?)$/, "$1") });
+  if (ticks.length && shown) ticks[ticks.length - 1].text += ` ${shown}`;
+  return ticks;
+}
+function timeTicks(from, to, width) {
+  const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+  const span = (to - from) / 1000, step = (steps.find(s => width * s / span >= 64) || 3600) * 1000;
+  const zone = new Date(to).getTimezoneOffset() * 60000;   // round on the clock on the wall
+  const ticks = [];
+  for (let t = Math.ceil((from - zone) / step) * step + zone; t <= to; t += step)
+    ticks.push({ at: t, text: step < 60000 ? clock(t) : clock(t).slice(0, 5) });
+  return ticks;
+}
+// The line as an SVG path. Where readings are denser than pixels, each column keeps its extremes.
+function linePath(points, x, y) {
+  let d = "", column = null, kept = [];
+  const flush = () => {
+    if (!kept.length) return;
+    const at = p => ` ${x(p.at).toFixed(1)} ${y(p.value).toFixed(1)}`;
+    const low = kept.reduce((a, b) => b.value < a.value ? b : a), high = kept.reduce((a, b) => b.value > a.value ? b : a);
+    const wanted = [...new Set([kept[0], low, high, kept[kept.length - 1]])].sort((a, b) => a.at - b.at);
+    for (const p of wanted) { d += (pen ? "L" : "M") + at(p); pen = true; }
+    kept = [];
+  };
+  let pen = false;
+  for (const p of points) {
+    const number = typeof p.value === "number";
+    if (!number || p.gap) { flush(); pen = false; }
+    if (!number) continue;
+    const here = Math.floor(x(p.at));
+    if (here !== column) { flush(); column = here; }
+    kept.push(p);
+  }
+  flush();
+  // A reading with no neighbour is a dot: a line of no length with round ends.
+  return d.replace(/M( \S+ \S+)(?=M|$)/g, "M$1L$1");
+}
+function drawChart(tile) {
+  const r = tile._, history = r.history;
+  r.chart.style.display = "";
+  const width = r.chart.clientWidth, height = r.chart.clientHeight;
+  const newest = Date.now(), span = spanOf(tile) * 1000;
+  const to = r.until === null ? newest : r.until, from = to - span;
+  // One reading beyond each edge, so the line runs to the edge.
+  const first = Math.max(history.findIndex(p => p.at >= from) - 1, 0);
+  const after = history.findIndex(p => p.at > to);
+  const near = history[history.length - 1].at < from ? [] : history.slice(first, after < 0 ? undefined : after + 1);
+  const seen = near.filter(p => typeof p.value === "number" && p.at >= from && p.at <= to);
+  const values = seen.map(p => p.value);
+  const least = values.reduce((a, b) => Math.min(a, b), Infinity), most = values.reduce((a, b) => Math.max(a, b), -Infinity);
+
+  const axes = height >= 44 && width >= 120;
+  const bottom = axes ? 15 : 1, top = axes ? 6 : 1;
+  const lines = Math.min(Math.max(Math.floor((height - top - bottom) / 24), 2), 8);
+  const [low, high] = fixed(tile) ? [tile.low, tile.high]
+    : seen.length ? autoRange(least, most, r.unit, lines) : r.plot ? [r.plot.low, r.plot.high] : [0, 1];
+  const levels = axes ? valueTicks(low, high, r.unit, lines) : [];
+  const left = axes ? Math.max(...levels.map(t => t.text.length), 1) * 6.1 + 6 : 0;
+  const w = Math.max(width - left - 2, 1), h = Math.max(height - top - bottom, 1);
+  const x = at => (at - from) / span * w, y = value => (high - value) / (high - low) * h;
+  r.plot = { left, top, w, h, from, span, low, high };
+
+  r.chart.classList.toggle("axes", axes);
+  const parts = [];
+  for (const t of levels) {
+    const at = top + y(t.value);
+    parts.push(svg("line", "grid", { x1: left, x2: left + w, y1: at, y2: at }),
+               svg("text", "", { x: left - 5, y: at + 3.5, "text-anchor": "end" }, t.text));
+  }
+  if (axes) for (const t of timeTicks(from, to, w)) {
+    const at = left + x(t.at), half = t.text.length * 3.05;
+    parts.push(svg("line", "grid", { x1: at, x2: at, y1: top, y2: top + h }));
+    if (at - half >= left - 4 && at + half <= width) parts.push(svg("text", "", { x: at, y: height - 3, "text-anchor": "middle" }, t.text));
+  }
+  // An inner picture cuts off what lies outside a scale the operator set.
+  const plot = svg("svg", "", { x: left, y: top - 1, width: w + 2, height: h + 2, viewBox: `0 -1 ${w + 2} ${h + 2}` });
+  plot.append(svg("path", "", { d: linePath(near, x, y) }));
+  parts.push(plot);
+
+  const text = value => joined(pretty(value, r.unit));
+  let range = seen.length ? `min ${text(least)} · max ${text(most)}` : "no readings in this time";
+  if (seen.length && (most < low || least > high)) range = `${most < low ? "below" : "above"} the scale · ${range}`;
+  r.chart.setAttribute("aria-label", `${nameOf(tile)} over ${duration(spanOf(tile))}: ${range}`);
+  if (r.hover !== null && seen.length) {
+    const at = from + Math.min(Math.max((r.hover - left) / w, 0), 1) * span;
+    const point = seen.reduce((a, b) => Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a);
+    plot.append(svg("line", "cross", { x1: x(point.at), x2: x(point.at), y1: 0, y2: h }),
+                svg("circle", "", { cx: x(point.at), cy: y(point.value), r: 3 }));
+    range = `${clock(point.at)} · ${text(point.value)}`;
+  }
+  r.chart.replaceChildren(...parts);
+  return range;
+}
+
+// Set the ends of the value axis, without digits nobody can see.
+function setRange(tile, low, high) {
+  const size = high - low;
+  if (!(size > 0) || !isFinite(size) || size < Math.max(Math.abs(low), Math.abs(high)) * 1e-9 || size < 1e-15) return;
+  const digits = Math.min(Math.max(3 - Math.floor(Math.log10(size)), 0), 20);
+  low = Number(low.toFixed(digits)); high = Number(high.toFixed(digits));
+  if (low < high) { tile.low = low; tile.high = high; changed(); }
+}
+function setSpan(tile, seconds) {
+  tile.span_s = seconds === SPAN ? null : seconds;
+  changed();
+}
+function lookBack(tile, until) {
+  const oldest = tile._.history[0].at + spanOf(tile) * 100;
+  tile._.until = until >= Date.now() ? null : Math.max(until, Math.min(oldest, Date.now()));
+}
+function explore(tile) {
+  const r = tile._, chart = r.chart;
+  const inside = event => { const box = chart.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top]; };
+  let held = null, turned = 0;
+  chart.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || !r.plot) return;
+    held = { px: event.clientX, py: event.clientY, until: r.until ?? Date.now(), axis: null, ...r.plot };
+    chart.setPointerCapture(event.pointerId);
+  });
+  chart.addEventListener("pointermove", event => {
+    if (held) {
+      const dx = event.clientX - held.px, dy = event.clientY - held.py;
+      // One axis at a time: a hand that looks back should not also shift the scale.
+      if (!held.axis && Math.hypot(dx, dy) > 5) { held.axis = Math.abs(dx) >= Math.abs(dy) ? "time" : "value"; chart.classList.add("panning"); }
+      if (held.axis === "time") lookBack(tile, held.until - dx / held.w * held.span);
+      if (held.axis === "value") { const by = dy / held.h * (held.high - held.low); setRange(tile, held.low + by, held.high + by); }
+      r.hover = null;
+    } else r.hover = inside(event)[0];
+    draw(tile);
+  });
+  const release = () => { held = null; chart.classList.remove("panning"); };
+  chart.addEventListener("pointerup", release);
+  chart.addEventListener("pointercancel", release);
+  chart.addEventListener("pointerleave", () => { r.hover = null; draw(tile); });
+  chart.addEventListener("dblclick", () => {
+    r.until = null;
+    if (fixed(tile)) { tile.low = tile.high = null; changed(); }
+    draw(tile);
+  });
+  chart.addEventListener("wheel", event => {
+    // Only on the tile in use, so that scrolling the page over charts still scrolls the page.
+    if (!r.plot || document.activeElement !== r.node || event.ctrlKey) return;
+    event.preventDefault();
+    turned += event.deltaY || event.deltaX;
+    if (Math.abs(turned) < 50) return;
+    const out = turned > 0, [px, py] = inside(event), p = r.plot;
+    turned = 0;
+    if (event.shiftKey || px < p.left) {
+      const at = p.high - Math.min(Math.max((py - p.top) / p.h, 0), 1) * (p.high - p.low), factor = out ? 1.25 : 0.8;
+      setRange(tile, at - (at - p.low) * factor, at + (p.high - at) * factor);
+    } else {
+      const now = spanOf(tile), next = out ? SPANS.find(s => s > now) : SPANS.findLast(s => s < now);
+      if (!next) return;
+      // What is under the pointer stays there; a chart that follows keeps following.
+      const share = Math.min(Math.max((px - p.left) / p.w, 0), 1), at = p.from + share * p.span;
+      setSpan(tile, next);
+      if (r.until !== null) lookBack(tile, at + (1 - share) * next * 1000);
+    }
+    draw(tile);
+  }, { passive: false });
+}
+
+// Scales people commonly want, by unit; any other can be typed in.
+const USUAL = {
+  V: [[0, 1], [0, 5], [0, 15], [0, 30], [0, 60], [0, 250], [-5, 5], [-15, 15]],
+  A: [[0, 0.01], [0, 0.1], [0, 1], [0, 5], [0, 10], [-1, 1], [-10, 10]],
+  W: [[0, 1], [0, 10], [0, 50], [0, 150]],
+  "Ω": [[0, 100], [0, 1e3], [0, 1e4], [0, 1e5], [0, 1e6]],
+  Hz: [[0, 100], [0, 1e3], [0, 1e4], [0, 1e5], [0, 1e6], [0, 1e8]],
+  s: [[0, 1e-6], [0, 1e-3], [0, 1]],
+  "°C": [[0, 50], [0, 100], [-20, 120], [0, 400]],
+  "%": [[0, 100]],
+};
+const scaleForm = document.getElementById("scale"), field = name => document.getElementById(`scale-${name}`);
+let scaled = null;            // the tile whose axes are being set
+// A value as `parsed` reads it back, without loss.
+function typed(value, unit) {
+  if (value === 0 || !PREFIXED.has(unit)) return String(value);
+  const [scale, prefix] = STEPS.find(([s]) => Math.abs(value) >= s) || STEPS[STEPS.length - 1];
+  return `${Number((value / scale).toPrecision(9))}${prefix}`;
+}
+function openScale(tile) {
+  scaled = tile;
+  const unit = tile._.unit === "Ohm" ? "Ω" : tile._.unit || "", spans = [...new Set([...SPANS, spanOf(tile)])].sort((a, b) => a - b);
+  const option = (value, text) => { const node = el("option", "", text); node.value = value; return node; };
+  field("span").replaceChildren(...spans.map(s => option(s, duration(s))));
+  field("span").value = spanOf(tile);
+  const usual = USUAL[unit] || [], chosen = usual.findIndex(([low, high]) => low === tile.low && high === tile.high);
+  const named = value => value === 0 ? "0" : `${typed(value, unit)}`.replace(/([a-zµ])$/i, " $1");
+  field("range").replaceChildren(option("auto", "Automatic"),
+    ...usual.map(([low, high], i) => option(i, `${named(low)} to ${named(high)}${/[a-zµ]$/i.test(named(high)) ? "" : " "}${unit}`)), option("own", "Own scale"));
+  field("range").value = !fixed(tile) ? "auto" : chosen < 0 ? "own" : chosen;
+  const shown = fixed(tile) ? tile : tile._.plot;
+  field("low").value = typed(shown.low, unit); field("high").value = typed(shown.high, unit);
+  field("error").textContent = "";
+  scaleForm.showPopover();
+  const at = tile._.axes.getBoundingClientRect(), box = scaleForm.getBoundingClientRect();
+  scaleForm.style.left = `${Math.max(Math.min(at.right - box.width, innerWidth - box.width - 8), 8)}px`;
+  scaleForm.style.top = `${at.bottom + 4 + box.height > innerHeight ? Math.max(at.top - box.height - 4, 8) : at.bottom + 4}px`;
+  field("span").focus();
+}
+field("range").addEventListener("change", () => {
+  const usual = USUAL[scaled._.unit === "Ohm" ? "Ω" : scaled._.unit]?.[field("range").value];
+  if (usual) [field("low").value, field("high").value] = usual.map(v => typed(v, scaled._.unit));
+  if (field("range").value === "own") field("low").focus();
+});
+for (const end of ["low", "high"]) field(end).addEventListener("input", () => { field("range").value = "own"; });
+scaleForm.addEventListener("submit", event => {
+  event.preventDefault();
+  if (field("range").value === "auto") scaled.low = scaled.high = null;
+  else {
+    const [low, high] = ["low", "high"].map(end => parsed(field(end).value, scaled._.unit));
+    if (!isFinite(low) || !isFinite(high)) { field("error").textContent = "Type numbers, such as 0, 3.3 or 500m."; return; }
+    if (low >= high) { field("error").textContent = "“From” must be less than “To”."; return; }
+    scaled.low = low; scaled.high = high;
+  }
+  setSpan(scaled, Number(field("span").value));
+  scaleForm.hidePopover();
+  draw(scaled);
+});
 function download(tile) {
   const unit = tile._.unit || "";
   const quote = text => `"${String(text).replaceAll('"', '""')}"`;

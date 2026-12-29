@@ -22,6 +22,14 @@ nusb = { workspace = true, optional = true }
 [target.'cfg(windows)'.dependencies]
 # HID devices, through the class driver's interface.
 windows-sys.workspace = true
+# Cameras: Media Foundation and the camera controls are COM interfaces, which windows-sys does not have.
+windows = { version = "0.101", features = [
+  "Win32_Media_DirectShow",
+  "Win32_Media_MediaFoundation",
+  "Win32_System_Com",
+] }
+# The code that `windows::core::implement` generates names this crate.
+windows-core = "0.101"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

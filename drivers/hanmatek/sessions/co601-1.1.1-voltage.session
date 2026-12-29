@@ -1,0 +1,52 @@
+# hardware-mcp session transcript v1
+# address: hanmatek-co601://
+# driver: hanmatek.co601
+# identity: HANMATEK,CO601,,1.1.1
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":true,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"OL MOhm","function":"resistance","overload":true,"unit":"Ohm","value":null},"relative":false,"second":null,"settled":false}
+= {"ok":"{\"automatic_range\":true,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"OL MOhm\",\"function\":\"resistance\",\"overload\":true,\"unit\":\"Ohm\",\"value\":null},\"relative\":false,\"second\":null,\"settled\":false}"}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":true,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"0.000 nF","function":"capacitance","overload":false,"unit":"F","value":0.0},"relative":false,"second":null,"settled":false}
+= {"ok":"{\"automatic_range\":true,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"0.000 nF\",\"function\":\"capacitance\",\"overload\":false,\"unit\":\"F\",\"value\":0.0},\"relative\":false,\"second\":null,\"settled\":false}"}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":true,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"0.0015 V","function":"voltage_dc","overload":false,"unit":"V","value":0.0015},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":true,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"0.0015 V\",\"function\":\"voltage_dc\",\"overload\":false,\"unit\":\"V\",\"value\":0.0015},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLTAGE_DC?
+< 1.2e-3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":0.0012}}
+@ {"args":{"function":"VOLTAGE_AC"},"command":"function.select","op":"invoke"}
+> FUNCTION VOLTAGE_AC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":true,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"0.0000 V","function":"voltage_ac","overload":false,"unit":"V","value":0.0},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":true,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"0.0000 V\",\"function\":\"voltage_ac\",\"overload\":false,\"unit\":\"V\",\"value\":0.0},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"channel":null,"op":"measure","quantity":"voltage_ac"}
+> MEAS:VOLTAGE_AC?
+< 0e0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_ac","unit":"V","value":0.0}}
+@ {"args":{"function":"VOLTAGE_DC"},"command":"function.select","op":"invoke"}
+> FUNCTION VOLTAGE_DC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":true,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"0.263 mV","function":"voltage_dc","overload":false,"unit":"V","value":0.000263},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":true,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"0.263 mV\",\"function\":\"voltage_dc\",\"overload\":false,\"unit\":\"V\",\"value\":0.000263},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLTAGE_DC?
+< 2.61e-4
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":0.000261}}

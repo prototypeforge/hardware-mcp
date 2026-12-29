@@ -29,6 +29,7 @@ fn response(spec: &TypeSpec) -> String {
         Kind::Bool => "1".into(),
         Kind::Enum => spec.keywords[0].name.to_ascii_uppercase(),
         Kind::String => "\"TEXT\"".into(),
+        Kind::Text | Kind::Block | Kind::Lines => "TEXT".into(),
         Kind::Bytes => "0AFF".into(),
         Kind::Channel => "1".into(),
     }
@@ -167,6 +168,7 @@ async fn every_command_can_be_invoked_in_every_form() {
                 plan.message
             );
             instrument = match operation {
+                Operation::Get if plan.block => instrument.reply_block(&plan.message, b"TEXT"),
                 Operation::Get => {
                     instrument.reply(&plan.message, &response(&driver.command(id).unwrap().returns))
                 }
@@ -198,7 +200,7 @@ async fn every_command_can_be_invoked_in_every_form() {
                     Kind::Int => *value == json!(2),
                     Kind::Bool => *value == json!(true),
                     Kind::Enum => *value == json!(spec.keywords[0].name),
-                    Kind::String => *value == json!("TEXT"),
+                    Kind::String | Kind::Text | Kind::Block | Kind::Lines => *value == json!("TEXT"),
                     Kind::Bytes => *value == json!("0AFF"),
                     Kind::Channel => *value == json!(1),
                 };
@@ -300,18 +302,23 @@ async fn simulators_implement_everything_their_drivers_declare() {
         if driver.command("system.reset").is_ok() {
             manager.invoke("sim", "system.reset", &Map::new()).await.unwrap();
         }
+        let mut measured = driver.measures.is_empty();
         for channel in 1..=info.channels.unwrap_or(1) {
             for measure in &driver.measures {
                 let channel = measure.needs_channel().then_some(channel);
-                manager
-                    .measure_channel("sim", &measure.quantity, channel)
-                    .await
-                    .unwrap_or_else(|e| panic!("{model}: {}: {e}", measure.quantity));
+                let reading = manager.measure_channel("sim", &measure.quantity, channel).await;
+                match reading {
+                    Ok(_) => measured = true,
+                    // A handheld meter measures only what it is set to: "Settings conflict".
+                    Err(e) if e.to_string().contains("-221 \"Settings conflict") => {}
+                    Err(e) => panic!("{model}: {}: {e}", measure.quantity),
+                }
             }
             if info.can_capture_waveform {
                 assert!(!manager.capture("sim", channel).await.unwrap().samples.is_empty());
             }
         }
+        assert!(measured, "{model} measures nothing");
         if info.can_screenshot {
             let image = manager.screenshot("sim").await.unwrap();
             assert!(

@@ -22,10 +22,10 @@ hwmcp-label = { path = "crates/hwmcp-label" }
 
 bpio2 = { git = "https://github.com/DangerousPrototypes/BusPirate-BPIO2-flatbuffer-interface", rev = "eb898441a4ed2dd5019e511f2a374ff555f30309" }
 flatbuffers = "25.2.10"
-cobs = "0.4"
+cobs = "0.5"
 async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
-base64 = "0.22"
+base64 = "0.23"
 clap = { version = "4", features = ["derive", "env"] }
 bytes = "1"
 h2 = "0.4"
@@ -34,7 +34,7 @@ prost = "0.14"
 fontdue = "0.9"
 futures-util = { version = "0.3", default-features = false }
 nusb = { version = "0.2", features = ["tokio"] }
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_Devices_DeviceAndDriverInstallation",
   "Win32_Foundation",
   "Win32_Security",
