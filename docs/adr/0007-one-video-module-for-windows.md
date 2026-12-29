@@ -1,6 +1,6 @@
 # 0007. Cameras share one video module on Windows
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 
 ## Context
