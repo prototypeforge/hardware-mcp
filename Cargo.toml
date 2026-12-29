@@ -34,7 +34,7 @@ prost = "0.14"
 fontdue = "0.9"
 futures-util = { version = "0.3", default-features = false }
 nusb = { version = "0.2", features = ["tokio"] }
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_Devices_DeviceAndDriverInstallation",
   "Win32_Foundation",
   "Win32_Security",
