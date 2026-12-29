@@ -81,7 +81,7 @@ fn listen(wanted: Option<&str>) -> Result<BTreeMap<u64, String>> {
             let (known, changed) = &*sink;
             let mut known = known.lock().unwrap();
             if services.any(|id| id == SERVICE) || known.contains_key(&address) {
-                let name = advertisement.LocalName()?.to_string();
+                let name = advertisement.LocalName()?.to_string_lossy();
                 let entry = known.entry(address).or_default();
                 // The name can come in a message of its own.
                 if !name.is_empty() {
