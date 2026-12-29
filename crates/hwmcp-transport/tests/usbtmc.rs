@@ -29,6 +29,9 @@ struct State {
     /// Faults to inject.
     corrupt_tag: bool,
     protocol_violations: Vec<String>,
+    /// Like a Rigol DHO914: after a request without an answer, silent until cleared.
+    stuck: bool,
+    clears: usize,
 }
 
 struct Device {
@@ -81,8 +84,12 @@ impl BulkPipe for Device {
                 if s.current.is_none() {
                     s.current = s.responses.pop_front();
                 }
+                if s.stuck {
+                    return Ok(());
+                }
                 // Nothing to say: a real device would stall or stay silent.
                 let Some(mut rest) = s.current.take() else {
+                    s.stuck = true;
                     return Ok(());
                 };
                 let take = rest.len().min(self.max_transfer).min(size);
@@ -113,6 +120,15 @@ impl BulkPipe for Device {
             .packets
             .pop_front()
             .ok_or(Error::Timeout(timeout.as_millis() as u64))
+    }
+
+    async fn clear(&mut self) -> Result<()> {
+        let mut s = self.state.lock().unwrap();
+        s.stuck = false;
+        s.current = None;
+        s.packets.clear();
+        s.clears += 1;
+        Ok(())
     }
 }
 
@@ -219,6 +235,18 @@ async fn silent_device_times_out() {
         transport.read_message(T).await,
         Err(Error::Timeout(1000))
     ));
+}
+
+#[tokio::test]
+async fn an_unanswered_query_does_not_block_the_next_one() {
+    let (mut transport, state) = device(1024, 512);
+    transport.write_message(b"BOGUS?").await.unwrap();
+    assert!(transport.read_message(T).await.is_err());
+    respond(&state, b"0.05\n");
+    transport.write_message(b":CHAN1:SCAL?").await.unwrap();
+    assert_eq!(transport.read_message(T).await.unwrap(), b"0.05");
+    assert_eq!(state.lock().unwrap().clears, 1);
+    assert_clean(&state);
 }
 
 #[tokio::test]

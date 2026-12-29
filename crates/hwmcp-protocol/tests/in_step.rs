@@ -37,6 +37,8 @@ async fn instrument(slow: Duration) -> (ScpiClient, Log) {
                     Some(b"+1.23400000E+01\n".to_vec())
                 }
                 "FAST?" => Some(b"FAST-ANSWER\n".to_vec()),
+                "LINES?" => Some(b"1,1kHz\n2,3kHz\n\n".to_vec()),
+                "NOLINES?" => Some(b"\n".to_vec()),
                 "TWICE?" => Some(b"one\ntwo\n".to_vec()),
                 "EMPTYBLOCK?" => Some(b"#0\x01\x02\x03\x04\n".to_vec()),
                 "TEXT?" => Some(b"this is not a block\n".to_vec()),
@@ -54,6 +56,15 @@ async fn instrument(slow: Duration) -> (ScpiClient, Log) {
     let mut client = ScpiClient::new(Box::new(transport)).with_timeout(TIMEOUT);
     client.identify().await.unwrap();
     (client, log)
+}
+
+#[tokio::test]
+async fn a_reply_of_several_lines_is_read_to_its_end() {
+    let (mut client, _) = instrument(Duration::ZERO).await;
+    assert_eq!(client.query_lines("LINES?").await.unwrap(), "1,1kHz\n2,3kHz");
+    assert_eq!(client.query("FAST?").await.unwrap(), "FAST-ANSWER");
+    assert_eq!(client.query_lines("NOLINES?").await.unwrap(), "");
+    assert_eq!(client.query("FAST?").await.unwrap(), "FAST-ANSWER");
 }
 
 #[tokio::test]
