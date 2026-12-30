@@ -1,0 +1,198 @@
+# hardware-mcp session transcript v1
+# address: tcp://192.0.2.10:5555
+# unframed: yes
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{},"command":"system.reset","op":"invoke"}
+> *RST
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1,"value":1e-8},"command":"channel.skew","op":"invoke"}
+> :CHANnel1:TCALibrate 0.00000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.skew","op":"invoke"}
+> :CHANnel1:TCALibrate?
+< 1.000000E-8
+= {"ok":"1.000000E-8"}
+@ {"args":{"channel":1,"value":0},"command":"channel.skew","op":"invoke"}
+> :CHANnel1:TCALibrate 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.skew","op":"invoke"}
+> :CHANnel1:TCALibrate?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"ref":1},"command":"reference.save","op":"invoke"}
+> :REFerence:SAVE 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1,"value":"green"},"command":"reference.color","op":"invoke"}
+> :REFerence:COLor 1,GRE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.color","op":"invoke"}
+> :REFerence:COLor? 1
+< GREE
+= {"ok":"GREE"}
+@ {"args":{"ref":1,"value":"gray"},"command":"reference.color","op":"invoke"}
+> :REFerence:COLor 1,GRAY
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"digital.enabled","op":"invoke"}
+> :LA:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"line":"d0","value":true},"command":"digital.display","op":"invoke"}
+> :LA:DIGital:ENABle D0,ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"line":"d0"},"command":"digital.display","op":"invoke"}
+> :LA:DIGital:ENABle? D0
+< 1
+= {"ok":"1"}
+@ {"args":{"line":"d0","value":"AB1"},"command":"digital.label","op":"invoke"}
+> :LA:DIGital:LABel D0,AB1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"line":"d0"},"command":"digital.label","op":"invoke"}
+> :LA:DIGital:LABel? D0
+< 
+= {"ok":""}
+@ {"args":{"pod":1,"value":true},"command":"digital.pod_display","op":"invoke"}
+> :LA:POD1:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"pod":1},"command":"digital.pod_display","op":"invoke"}
+> :LA:POD1:DISPlay?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"digital.active","op":"invoke"}
+> :LA:ACTive?
+< D0
+= {"ok":"D0"}
+@ {"args":{"value":false},"command":"digital.enabled","op":"invoke"}
+> :LA:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"display.rulers","op":"invoke"}
+> :DISPlay:RULers ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"negative"},"command":"trigger.delay.slope_a","op":"invoke"}
+> :TRIGger:DELay:ASLop NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ch1":"x","ch2":"x","ch3":"x","ch4":"x"},"command":"trigger.duration.pattern","op":"invoke"}
+> :TRIGger:DURation:TYPE X,X,X,X
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ch1":"x","ch2":"x","ch3":"x","ch4":"x"},"command":"trigger.pattern.pattern","op":"invoke"}
+> :TRIGger:PATTern:PATTern X,X,X,X
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.duration.pattern","op":"invoke"}
+> :TRIGger:DURation:TYPE?
+< X,X,X,X
+= {"ok":"X,X,X,X"}
+@ {"args":{},"command":"trigger.pattern.pattern","op":"invoke"}
+> :TRIGger:PATTern:PATTern?
+< X,X,X,X
+= {"ok":"X,X,X,X"}
+@ {"args":{"bus":1,"value":4},"command":"bus.parallel.width","op":"invoke"}
+> :BUS1:PARallel:WIDTh 4
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1,"value":2},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX?
+< 2
+= {"ok":"2"}
+@ {"args":{"bus":1,"value":0},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"track"},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE TRAC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"y"},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE Y
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":0.1},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":-0.1},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -1.000000E-1
+= {"ok":"-1.000000E-1"}
+@ {"args":{"value":"x"},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE X
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"y"},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE Y
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"off"},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"half"},"command":"timebase.xy_grid","op":"invoke"}
+> :TIMebase:XY:GRID HALF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_grid","op":"invoke"}
+> :TIMebase:XY:GRID?
+< HALF
+= {"ok":"HALF"}
+@ {"args":{"value":"full"},"command":"timebase.xy_grid","op":"invoke"}
+> :TIMebase:XY:GRID FULL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.reset","op":"invoke"}
+> *RST
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}

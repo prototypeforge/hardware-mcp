@@ -1,0 +1,698 @@
+# hardware-mcp session transcript v1
+# address: tcp://192.0.2.10:5555
+# unframed: yes
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{"channel":2,"value":true},"command":"channel.display","op":"invoke"}
+> :CHANnel2:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":3,"value":true},"command":"channel.display","op":"invoke"}
+> :CHANnel3:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":4,"value":true},"command":"channel.display","op":"invoke"}
+> :CHANnel4:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"off"},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"timebase.xy_enabled","op":"invoke"}
+> :TIMebase:XY:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_x","op":"invoke"}
+> :TIMebase:XY:X?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"timebase.xy_x","op":"invoke"}
+> :TIMebase:XY:X CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_x","op":"invoke"}
+> :TIMebase:XY:X?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"timebase.xy_x","op":"invoke"}
+> :TIMebase:XY:X CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_y","op":"invoke"}
+> :TIMebase:XY:Y?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"timebase.xy_y","op":"invoke"}
+> :TIMebase:XY:Y CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_y","op":"invoke"}
+> :TIMebase:XY:Y?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"timebase.xy_y","op":"invoke"}
+> :TIMebase:XY:Y CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_z","op":"invoke"}
+> :TIMebase:XY:Z?
+< NONE
+= {"ok":"NONE"}
+@ {"args":{"value":"channel1"},"command":"timebase.xy_z","op":"invoke"}
+> :TIMebase:XY:Z CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_z","op":"invoke"}
+> :TIMebase:XY:Z?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"none"},"command":"timebase.xy_z","op":"invoke"}
+> :TIMebase:XY:Z NONE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_grid","op":"invoke"}
+> :TIMebase:XY:GRID?
+< FULL
+= {"ok":"FULL"}
+@ {"args":{"value":"half"},"command":"timebase.xy_grid","op":"invoke"}
+> :TIMebase:XY:GRID HALF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_grid","op":"invoke"}
+> :TIMebase:XY:GRID?
+< HALF
+= {"ok":"HALF"}
+@ {"args":{"value":"full"},"command":"timebase.xy_grid","op":"invoke"}
+> :TIMebase:XY:GRID FULL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"xy"},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE XY
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.xy.ax","op":"invoke"}
+> :CURSor:XY:AX?
+< -1.500000E-1
+= {"ok":"-1.500000E-1"}
+@ {"args":{"value":-0.3},"command":"cursor.xy.ax","op":"invoke"}
+> :CURSor:XY:AX -0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.xy.ax","op":"invoke"}
+> :CURSor:XY:AX?
+< -2.000000E-1
+= {"ok":"-2.000000E-1"}
+@ {"args":{"value":-0.15},"command":"cursor.xy.ax","op":"invoke"}
+> :CURSor:XY:AX -0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.xy.ax_value","op":"invoke"}
+> :CURSor:XY:AXValue?
+< -1.500E-01
+= {"ok":"-1.500E-01"}
+@ {"args":{},"command":"cursor.xy.ay","op":"invoke"}
+> :CURSor:XY:AY?
+< 1.500000E-1
+= {"ok":"1.500000E-1"}
+@ {"args":{"value":0.3},"command":"cursor.xy.ay","op":"invoke"}
+> :CURSor:XY:AY 0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.xy.ay","op":"invoke"}
+> :CURSor:XY:AY?
+< 1.992188E-1
+= {"ok":"1.992188E-1"}
+@ {"args":{"value":0.15},"command":"cursor.xy.ay","op":"invoke"}
+> :CURSor:XY:AY 0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.xy.ay_value","op":"invoke"}
+> :CURSor:XY:AYValue?
+< 1.500E-01
+= {"ok":"1.500E-01"}
+@ {"args":{},"command":"cursor.xy.bx","op":"invoke"}
+> :CURSor:XY:BX?
+< 1.500000E-1
+= {"ok":"1.500000E-1"}
+@ {"args":{"value":0.3},"command":"cursor.xy.bx","op":"invoke"}
+> :CURSor:XY:BX 0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.xy.bx","op":"invoke"}
+> :CURSor:XY:BX?
+< 1.992188E-1
+= {"ok":"1.992188E-1"}
+@ {"args":{"value":0.15},"command":"cursor.xy.bx","op":"invoke"}
+> :CURSor:XY:BX 0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.xy.bx_value","op":"invoke"}
+> :CURSor:XY:BXValue?
+< 1.500E-01
+= {"ok":"1.500E-01"}
+@ {"args":{},"command":"cursor.xy.by","op":"invoke"}
+> :CURSor:XY:BY?
+< -1.500000E-1
+= {"ok":"-1.500000E-1"}
+@ {"args":{"value":-0.3},"command":"cursor.xy.by","op":"invoke"}
+> :CURSor:XY:BY -0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.xy.by","op":"invoke"}
+> :CURSor:XY:BY?
+< -2.000000E-1
+= {"ok":"-2.000000E-1"}
+@ {"args":{"value":-0.15},"command":"cursor.xy.by","op":"invoke"}
+> :CURSor:XY:BY -0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.xy.by_value","op":"invoke"}
+> :CURSor:XY:BYValue?
+< -1.500E-01
+= {"ok":"-1.500E-01"}
+@ {"args":{},"command":"cursor.xy.dx","op":"invoke"}
+> :CURSor:XY:XDELta?
+< 3.000E-01
+= {"ok":"3.000E-01"}
+@ {"args":{},"command":"cursor.xy.dy","op":"invoke"}
+> :CURSor:XY:YDELta?
+< -3.000E-01
+= {"ok":"-3.000E-01"}
+@ {"args":{"value":"off"},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":false},"command":"timebase.xy_enabled","op":"invoke"}
+> :TIMebase:XY:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_enabled","op":"invoke"}
+> :TIMebase:XY:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"timebase.xy_enabled","op":"invoke"}
+> :TIMebase:XY:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.xy_enabled","op":"invoke"}
+> :TIMebase:XY:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"timebase.xy_enabled","op":"invoke"}
+> :TIMebase:XY:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{"value":"manual"},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE MAN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE?
+< MAN
+= {"ok":"MAN"}
+@ {"args":{"value":"off"},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.indicator","op":"invoke"}
+> :CURSor:MEASure:INDicator?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"cursor.indicator","op":"invoke"}
+> :CURSor:MEASure:INDicator ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.indicator","op":"invoke"}
+> :CURSor:MEASure:INDicator?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"cursor.indicator","op":"invoke"}
+> :CURSor:MEASure:INDicator OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.type","op":"invoke"}
+> :CURSor:MANual:TYPE?
+< TIME
+= {"ok":"TIME"}
+@ {"args":{"value":"amplitude"},"command":"cursor.manual.type","op":"invoke"}
+> :CURSor:MANual:TYPE AMPL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.type","op":"invoke"}
+> :CURSor:MANual:TYPE?
+< AMPL
+= {"ok":"AMPL"}
+@ {"args":{"value":"time"},"command":"cursor.manual.type","op":"invoke"}
+> :CURSor:MANual:TYPE TIME
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.source","op":"invoke"}
+> :CURSor:MANual:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"cursor.manual.source","op":"invoke"}
+> :CURSor:MANual:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.source","op":"invoke"}
+> :CURSor:MANual:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"cursor.manual.source","op":"invoke"}
+> :CURSor:MANual:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.ax","op":"invoke"}
+> :CURSor:MANual:CAX?
+< -1.650000E-1
+= {"ok":"-1.650000E-1"}
+@ {"args":{"value":-0.33},"command":"cursor.manual.ax","op":"invoke"}
+> :CURSor:MANual:CAX -0.33
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.ax","op":"invoke"}
+> :CURSor:MANual:CAX?
+< -1.750000E-1
+= {"ok":"-1.750000E-1"}
+@ {"args":{"value":-0.165},"command":"cursor.manual.ax","op":"invoke"}
+> :CURSor:MANual:CAX -0.165
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.ay","op":"invoke"}
+> :CURSor:MANual:CAY?
+< 1.500000E-1
+= {"ok":"1.500000E-1"}
+@ {"args":{"value":0.3},"command":"cursor.manual.ay","op":"invoke"}
+> :CURSor:MANual:CAY 0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.ay","op":"invoke"}
+> :CURSor:MANual:CAY?
+< 2.000000E-1
+= {"ok":"2.000000E-1"}
+@ {"args":{"value":0.15},"command":"cursor.manual.ay","op":"invoke"}
+> :CURSor:MANual:CAY 0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.ax_value","op":"invoke"}
+> :CURSor:MANual:AXValue?
+< -1.650E-01
+= {"ok":"-1.650E-01"}
+@ {"args":{},"command":"cursor.manual.ay_value","op":"invoke"}
+> :CURSor:MANual:AYValue?
+< 1.500E-01
+= {"ok":"1.500E-01"}
+@ {"args":{},"command":"cursor.manual.bx","op":"invoke"}
+> :CURSor:MANual:CBX?
+< -1.350000E-1
+= {"ok":"-1.350000E-1"}
+@ {"args":{"value":-0.27},"command":"cursor.manual.bx","op":"invoke"}
+> :CURSor:MANual:CBX -0.27
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.bx","op":"invoke"}
+> :CURSor:MANual:CBX?
+< -1.750000E-1
+= {"ok":"-1.750000E-1"}
+@ {"args":{"value":-0.135},"command":"cursor.manual.bx","op":"invoke"}
+> :CURSor:MANual:CBX -0.135
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.by","op":"invoke"}
+> :CURSor:MANual:CBY?
+< -1.500000E-1
+= {"ok":"-1.500000E-1"}
+@ {"args":{"value":-0.3},"command":"cursor.manual.by","op":"invoke"}
+> :CURSor:MANual:CBY -0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.by","op":"invoke"}
+> :CURSor:MANual:CBY?
+< -1.992188E-1
+= {"ok":"-1.992188E-1"}
+@ {"args":{"value":-0.15},"command":"cursor.manual.by","op":"invoke"}
+> :CURSor:MANual:CBY -0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.bx_value","op":"invoke"}
+> :CURSor:MANual:BXValue?
+< -1.350E-01
+= {"ok":"-1.350E-01"}
+@ {"args":{},"command":"cursor.manual.by_value","op":"invoke"}
+> :CURSor:MANual:BYValue?
+< -1.500E-01
+= {"ok":"-1.500E-01"}
+@ {"args":{},"command":"cursor.manual.dx","op":"invoke"}
+> :CURSor:MANual:XDELta?
+< 3.000E-02
+= {"ok":"3.000E-02"}
+@ {"args":{},"command":"cursor.manual.frequency","op":"invoke"}
+> :CURSor:MANual:IXDelta?
+< 3.333E+01
+= {"ok":"3.333E+01"}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.5},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX -0.5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.125},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX -0.125
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.225},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX -0.225
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.15},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX -0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.35},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX -0.35
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.23},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX -0.23
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.275},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX -0.275
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":1e-8},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX 0.00000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.25},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX -0.25
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -1.992188E-1
+= {"ok":"-1.992188E-1"}
+@ {"args":{"value":-0.3984376},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.3984376
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -1.992188E-1
+= {"ok":"-1.992188E-1"}
+@ {"args":{"value":-0.0996094},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.0996094
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -9.921875E-2
+= {"ok":"-9.921875E-2"}
+@ {"args":{"value":-0.1992188},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.1992188
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax_value","op":"invoke"}
+> :CURSor:TRACk:AXValue?
+< -2.500E-01
+= {"ok":"-2.500E-01"}
+@ {"args":{},"command":"cursor.track.ay_value","op":"invoke"}
+> :CURSor:TRACk:AYValue?
+< -1.992E-01
+= {"ok":"-1.992E-01"}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.5},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX -0.5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.125},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX -0.125
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.225},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX -0.225
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.15},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX -0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.35},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX -0.35
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.23},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX -0.23
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.275},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX -0.275
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":1e-8},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX 0.00000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.25},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX -0.25
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -1.992188E-1
+= {"ok":"-1.992188E-1"}
+@ {"args":{"value":-0.3984376},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.3984376
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -1.992188E-1
+= {"ok":"-1.992188E-1"}
+@ {"args":{"value":-0.0996094},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.0996094
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -9.921875E-2
+= {"ok":"-9.921875E-2"}
+@ {"args":{"value":-0.1992188},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.1992188
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx_value","op":"invoke"}
+> :CURSor:TRACk:BXValue?
+< -2.500E-01
+= {"ok":"-2.500E-01"}
+@ {"args":{},"command":"cursor.track.by_value","op":"invoke"}
+> :CURSor:TRACk:BYValue?
+< -1.992E-01
+= {"ok":"-1.992E-01"}
+@ {"args":{},"command":"cursor.track.dx","op":"invoke"}
+> :CURSor:TRACk:XDELta?
+< 0.000E+00
+= {"ok":"0.000E+00"}
+@ {"args":{},"command":"cursor.track.dy","op":"invoke"}
+> :CURSor:TRACk:YDELta?
+< 0.000E+00
+= {"ok":"0.000E+00"}
+@ {"args":{},"command":"cursor.track.frequency","op":"invoke"}
+> :CURSor:TRACk:IXDelta?
+< *****
+= {"ok":"*****"}
+@ {"args":{},"command":"cursor.track.source_a","op":"invoke"}
+> :CURSor:TRACk:SOURce1?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"cursor.track.source_a","op":"invoke"}
+> :CURSor:TRACk:SOURce1 CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.source_a","op":"invoke"}
+> :CURSor:TRACk:SOURce1?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"cursor.track.source_a","op":"invoke"}
+> :CURSor:TRACk:SOURce1 CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.source_b","op":"invoke"}
+> :CURSor:TRACk:SOURce2?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"cursor.track.source_b","op":"invoke"}
+> :CURSor:TRACk:SOURce2 CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.source_b","op":"invoke"}
+> :CURSor:TRACk:SOURce2?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"cursor.track.source_b","op":"invoke"}
+> :CURSor:TRACk:SOURce2 CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE?
+< X
+= {"ok":"X"}
+@ {"args":{"value":"y"},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE Y
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE?
+< X
+= {"ok":"X"}
+@ {"args":{"value":"x"},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE X
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}

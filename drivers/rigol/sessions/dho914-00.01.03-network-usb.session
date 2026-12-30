@@ -1,0 +1,298 @@
+# hardware-mcp session transcript v1
+# address: usbtmc://1ab1:044c/DHO9A000000000
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{},"command":"lan.dhcp","op":"invoke"}
+> :LAN:DHCP?
+< 1
+= {"ok":"1"}
+@ {"args":{},"command":"lan.auto_ip","op":"invoke"}
+> :LAN:AUToip?
+< 1
+= {"ok":"1"}
+@ {"args":{},"command":"lan.static","op":"invoke"}
+> :LAN:MANual?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"lan.address","op":"invoke"}
+> :LAN:IPADdress?
+< 192.0.2.10
+= {"ok":"192.0.2.10"}
+@ {"args":{},"command":"lan.netmask","op":"invoke"}
+> :LAN:SMASk?
+< 255.255.255.0
+= {"ok":"255.255.255.0"}
+@ {"args":{},"command":"lan.gateway","op":"invoke"}
+> :LAN:GATeway?
+< 192.0.2.1
+= {"ok":"192.0.2.1"}
+@ {"args":{},"command":"lan.dns","op":"invoke"}
+> :LAN:DNS?
+< 192.0.2.1
+= {"ok":"192.0.2.1"}
+@ {"args":{},"command":"lan.mdns","op":"invoke"}
+> :LAN:MDNS?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"lan.host_name","op":"invoke"}
+> :LAN:HOST:NAME?
+< RIGOL_DHO9A000000000
+= {"ok":"RIGOL_DHO9A000000000"}
+@ {"args":{},"command":"lan.description","op":"invoke"}
+> :LAN:DESCription?
+< RIGOL Oscilloscope
+= {"ok":"RIGOL Oscilloscope"}
+@ {"args":{},"command":"lan.status","op":"invoke"}
+> :LAN:STATus?
+< CONNECTED
+= {"ok":"CONNECTED"}
+@ {"args":{},"command":"lan.visa","op":"invoke"}
+> :LAN:VISA?
+< TCPIP::192.0.2.10::INSTR
+= {"ok":"TCPIP::192.0.2.10::INSTR"}
+@ {"args":{},"command":"lan.mac","op":"invoke"}
+> :LAN:MAC?
+< 00:19:AF:00:00:00
+= {"ok":"00:19:AF:00:00:00"}
+@ {"args":{},"command":"lan.dhcp_server","op":"invoke"}
+> :LAN:DSERver?
+< 192.0.2.10
+= {"ok":"192.0.2.10"}
+@ {"args":{"value":true},"command":"lan.mdns","op":"invoke"}
+> :LAN:MDNS ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.mdns","op":"invoke"}
+> :LAN:MDNS?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":"SCOPE-TEST"},"command":"lan.host_name","op":"invoke"}
+> :LAN:HOST:NAME SCOPE-TEST
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.host_name","op":"invoke"}
+> :LAN:HOST:NAME?
+< SCOPE-TEST
+= {"ok":"SCOPE-TEST"}
+@ {"args":{"value":"Bench scope"},"command":"lan.description","op":"invoke"}
+> :LAN:DESCription Bench scope
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.description","op":"invoke"}
+> :LAN:DESCription?
+< Bench scope
+= {"ok":"Bench scope"}
+@ {"args":{"value":false},"command":"lan.auto_ip","op":"invoke"}
+> :LAN:AUToip OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.auto_ip","op":"invoke"}
+> :LAN:AUToip?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"lan.auto_ip","op":"invoke"}
+> :LAN:AUToip ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.auto_ip","op":"invoke"}
+> :LAN:AUToip?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":true},"command":"lan.static","op":"invoke"}
+> :LAN:MANual ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.static","op":"invoke"}
+> :LAN:MANual?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"lan.dhcp","op":"invoke"}
+> :LAN:DHCP OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.dhcp","op":"invoke"}
+> :LAN:DHCP?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":"192.0.2.10"},"command":"lan.address","op":"invoke"}
+> :LAN:IPADdress 192.0.2.10
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.address","op":"invoke"}
+> :LAN:IPADdress?
+< 192.0.2.10
+= {"ok":"192.0.2.10"}
+@ {"args":{"value":"255.255.255.0"},"command":"lan.netmask","op":"invoke"}
+> :LAN:SMASk 255.255.255.0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.netmask","op":"invoke"}
+> :LAN:SMASk?
+< 255.255.255.0
+= {"ok":"255.255.255.0"}
+@ {"args":{"value":"192.0.2.1"},"command":"lan.gateway","op":"invoke"}
+> :LAN:GATeway 192.0.2.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.gateway","op":"invoke"}
+> :LAN:GATeway?
+< 192.0.2.1
+= {"ok":"192.0.2.1"}
+@ {"args":{"value":"192.0.2.1"},"command":"lan.dns","op":"invoke"}
+> :LAN:DNS 192.0.2.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.dns","op":"invoke"}
+> :LAN:DNS?
+< 192.0.2.1
+= {"ok":"192.0.2.1"}
+@ {"args":{"value":"192.0.2.53"},"command":"lan.dns","op":"invoke"}
+> :LAN:DNS 192.0.2.53
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.dns","op":"invoke"}
+> :LAN:DNS?
+< 192.0.2.53
+= {"ok":"192.0.2.53"}
+@ {"args":{},"command":"lan.apply","op":"invoke"}
+> :LAN:APPLy
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.status","op":"invoke"}
+> :LAN:STATus?
+< CONNECTED
+= {"ok":"CONNECTED"}
+@ {"args":{},"command":"lan.dns","op":"invoke"}
+> :LAN:DNS?
+< 192.0.2.53
+= {"ok":"192.0.2.53"}
+@ {"args":{},"command":"lan.address","op":"invoke"}
+> :LAN:IPADdress?
+< 169.254.10.20
+= {"ok":"169.254.10.20"}
+@ {"args":{"value":"192.0.2.1"},"command":"lan.dns","op":"invoke"}
+> :LAN:DNS 192.0.2.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.dns","op":"invoke"}
+> :LAN:DNS?
+< 192.0.2.1
+= {"ok":"192.0.2.1"}
+@ {"args":{"value":true},"command":"lan.dhcp","op":"invoke"}
+> :LAN:DHCP ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.dhcp","op":"invoke"}
+> :LAN:DHCP?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"lan.static","op":"invoke"}
+> :LAN:MANual OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.static","op":"invoke"}
+> :LAN:MANual?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"lan.auto_ip","op":"invoke"}
+> :LAN:AUToip ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.auto_ip","op":"invoke"}
+> :LAN:AUToip?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"lan.mdns","op":"invoke"}
+> :LAN:MDNS OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.mdns","op":"invoke"}
+> :LAN:MDNS?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":"RIGOL_DHO9A000000000"},"command":"lan.host_name","op":"invoke"}
+> :LAN:HOST:NAME RIGOL_DHO9A000000000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.host_name","op":"invoke"}
+> :LAN:HOST:NAME?
+< RIGOL_DHO9A000000000
+= {"ok":"RIGOL_DHO9A000000000"}
+@ {"args":{"value":"RIGOL Oscilloscope"},"command":"lan.description","op":"invoke"}
+> :LAN:DESCription RIGOL Oscilloscope
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.description","op":"invoke"}
+> :LAN:DESCription?
+< RIGOL Oscilloscope
+= {"ok":"RIGOL Oscilloscope"}
+@ {"args":{},"command":"lan.apply","op":"invoke"}
+> :LAN:APPLy
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.status","op":"invoke"}
+> :LAN:STATus?
+< CONNECTED
+= {"ok":"CONNECTED"}
+@ {"args":{},"command":"lan.dhcp","op":"invoke"}
+> :LAN:DHCP?
+< 1
+= {"ok":"1"}
+@ {"args":{},"command":"lan.auto_ip","op":"invoke"}
+> :LAN:AUToip?
+< 1
+= {"ok":"1"}
+@ {"args":{},"command":"lan.static","op":"invoke"}
+> :LAN:MANual?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"lan.address","op":"invoke"}
+> :LAN:IPADdress?
+< 192.0.2.10
+= {"ok":"192.0.2.10"}
+@ {"args":{},"command":"lan.netmask","op":"invoke"}
+> :LAN:SMASk?
+< 255.255.255.0
+= {"ok":"255.255.255.0"}
+@ {"args":{},"command":"lan.gateway","op":"invoke"}
+> :LAN:GATeway?
+< 192.0.2.1
+= {"ok":"192.0.2.1"}
+@ {"args":{},"command":"lan.dns","op":"invoke"}
+> :LAN:DNS?
+< 192.0.2.1
+= {"ok":"192.0.2.1"}
+@ {"args":{},"command":"lan.mdns","op":"invoke"}
+> :LAN:MDNS?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"lan.host_name","op":"invoke"}
+> :LAN:HOST:NAME?
+< RIGOL_DHO9A000000000
+= {"ok":"RIGOL_DHO9A000000000"}
+@ {"args":{},"command":"lan.description","op":"invoke"}
+> :LAN:DESCription?
+< RIGOL Oscilloscope
+= {"ok":"RIGOL Oscilloscope"}

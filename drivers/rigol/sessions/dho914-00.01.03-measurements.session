@@ -1,0 +1,313 @@
+# hardware-mcp session transcript v1
+# address: tcp://192.0.2.10:5555
+# unframed: yes
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{},"command":"acquisition.autoscale","op":"invoke"}
+> :AUToset
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":1,"op":"measure","quantity":"voltage_pp"}
+> :MEASure:ITEM? VPP,CHANnel1
+< 3.1759E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_pp","unit":"V","value":3.1759}}
+@ {"channel":1,"op":"measure","quantity":"voltage_max"}
+> :MEASure:ITEM? VMAX,CHANnel1
+< 3.0783E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_max","unit":"V","value":3.0783}}
+@ {"channel":1,"op":"measure","quantity":"voltage_min"}
+> :MEASure:ITEM? VMIN,CHANnel1
+< -1.0113E-01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_min","unit":"V","value":-0.10113}}
+@ {"channel":1,"op":"measure","quantity":"voltage_avg"}
+> :MEASure:ITEM? VAVG,CHANnel1
+< 1.4859E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_avg","unit":"V","value":1.4859}}
+@ {"channel":1,"op":"measure","quantity":"voltage_rms"}
+> :MEASure:ITEM? VRMS,CHANnel1
+< 2.1027E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_rms","unit":"V","value":2.1027}}
+@ {"channel":1,"op":"measure","quantity":"voltage_rms_ac"}
+> :MEASure:ITEM? ACRMs,CHANnel1
+< 1.4874E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_rms_ac","unit":"V","value":1.4874}}
+@ {"channel":1,"op":"measure","quantity":"voltage_rms_period"}
+> :MEASure:ITEM? PVRMs,CHANnel1
+< 2.1023E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_rms_period","unit":"V","value":2.1023}}
+@ {"channel":1,"op":"measure","quantity":"frequency"}
+> :MEASure:ITEM? FREQuency,CHANnel1
+< 1.0000E+03
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"frequency","unit":"Hz","value":1000.0}}
+@ {"channel":1,"op":"measure","quantity":"period"}
+> :MEASure:ITEM? PERiod,CHANnel1
+< 1.0000E-03
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"period","unit":"s","value":0.001}}
+@ {"channel":1,"op":"measure","quantity":"voltage_amplitude"}
+> :MEASure:ITEM? VAMP,CHANnel1
+< 2.9824E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_amplitude","unit":"V","value":2.9824}}
+@ {"channel":1,"op":"measure","quantity":"voltage_top"}
+> :MEASure:ITEM? VTOP,CHANnel1
+< 2.9765E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_top","unit":"V","value":2.9765}}
+@ {"channel":1,"op":"measure","quantity":"voltage_base"}
+> :MEASure:ITEM? VBASe,CHANnel1
+< -1.0200E-02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_base","unit":"V","value":-0.0102}}
+@ {"channel":1,"op":"measure","quantity":"voltage_upper"}
+> :MEASure:ITEM? VUPPer,CHANnel1
+< 2.6744E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_upper","unit":"V","value":2.6744}}
+@ {"channel":1,"op":"measure","quantity":"voltage_middle"}
+> :MEASure:ITEM? VMID,CHANnel1
+< 1.4853E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_middle","unit":"V","value":1.4853}}
+@ {"channel":1,"op":"measure","quantity":"voltage_lower"}
+> :MEASure:ITEM? VLOWer,CHANnel1
+< 2.9231E-01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_lower","unit":"V","value":0.29231}}
+@ {"channel":1,"op":"measure","quantity":"rise_time"}
+> :MEASure:ITEM? RTIMe,CHANnel1
+< 4.0000E-06
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"rise_time","unit":"s","value":4e-6}}
+@ {"channel":1,"op":"measure","quantity":"fall_time"}
+> :MEASure:ITEM? FTIMe,CHANnel1
+< 4.4000E-06
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"fall_time","unit":"s","value":4.4e-6}}
+@ {"channel":1,"op":"measure","quantity":"pulse_width_positive"}
+> :MEASure:ITEM? PWIDth,CHANnel1
+< 5.0000E-04
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"pulse_width_positive","unit":"s","value":0.0005}}
+@ {"channel":1,"op":"measure","quantity":"pulse_width_negative"}
+> :MEASure:ITEM? NWIDth,CHANnel1
+< 5.0000E-04
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"pulse_width_negative","unit":"s","value":0.0005}}
+@ {"channel":1,"op":"measure","quantity":"duty_cycle_positive"}
+> :MEASure:ITEM? PDUTy,CHANnel1
+< 5.0000E-01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"duty_cycle_positive","unit":"ratio","value":0.5}}
+@ {"channel":1,"op":"measure","quantity":"duty_cycle_negative"}
+> :MEASure:ITEM? NDUTy,CHANnel1
+< 5.0000E-01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"duty_cycle_negative","unit":"ratio","value":0.5}}
+@ {"channel":1,"op":"measure","quantity":"overshoot"}
+> :MEASure:ITEM? OVERshoot,CHANnel1
+< 3.5564E-02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"overshoot","unit":"ratio","value":0.035564}}
+@ {"channel":1,"op":"measure","quantity":"preshoot"}
+> :MEASure:ITEM? PREShoot,CHANnel1
+< 9.9000E+37
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":true,"quantity":"preshoot","unit":"ratio","value":null}}
+@ {"channel":1,"op":"measure","quantity":"preshoot"}
+> :MEASure:ITEM? PREShoot,CHANnel1
+< 3.0110E-02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"preshoot","unit":"ratio","value":0.03011}}
+@ {"channel":1,"op":"measure","quantity":"slew_rate_positive"}
+> :MEASure:ITEM? PSLewrate,CHANnel1
+< 5.9648E+05
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"slew_rate_positive","unit":"V/s","value":596480.0}}
+@ {"channel":1,"op":"measure","quantity":"slew_rate_negative"}
+> :MEASure:ITEM? NSLewrate,CHANnel1
+< -5.9563E+05
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"slew_rate_negative","unit":"V/s","value":-595630.0}}
+@ {"channel":1,"op":"measure","quantity":"time_of_max"}
+> :MEASure:ITEM? TVMAX,CHANnel1
+< 1.8800E-05
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"time_of_max","unit":"s","value":0.0000188}}
+@ {"channel":1,"op":"measure","quantity":"time_of_min"}
+> :MEASure:ITEM? TVMIN,CHANnel1
+< 5.1480E-04
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"time_of_min","unit":"s","value":0.0005148}}
+@ {"channel":1,"op":"measure","quantity":"area"}
+> :MEASure:ITEM? MARea,CHANnel1
+< 2.9712E-03
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"area","unit":"V*s","value":0.0029712}}
+@ {"channel":1,"op":"measure","quantity":"area_period"}
+> :MEASure:ITEM? MPARea,CHANnel1
+< 1.4857E-03
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"area_period","unit":"V*s","value":0.0014857}}
+@ {"channel":1,"op":"measure","quantity":"voltage_deviation"}
+> :MEASure:ITEM? VARiance,CHANnel1
+< 1.4872E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"voltage_deviation","unit":"V","value":1.4872}}
+@ {"channel":1,"op":"measure","quantity":"pulses_positive"}
+> :MEASure:ITEM? PPULses,CHANnel1
+< 1.0000E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"pulses_positive","unit":"count","value":1.0}}
+@ {"channel":1,"op":"measure","quantity":"pulses_negative"}
+> :MEASure:ITEM? NPULses,CHANnel1
+< 1.0000E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"pulses_negative","unit":"count","value":1.0}}
+@ {"channel":1,"op":"measure","quantity":"edges_rising"}
+> :MEASure:ITEM? PEDGes,CHANnel1
+< 1.0000E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"edges_rising","unit":"count","value":1.0}}
+@ {"channel":1,"op":"measure","quantity":"edges_falling"}
+> :MEASure:ITEM? NEDGes,CHANnel1
+< 2.0000E+00
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"channel":1,"overload":false,"quantity":"edges_falling","unit":"count","value":2.0}}
+@ {"channel":1,"op":"capture"}
+> :WAVeform:SOURce CHANnel1
+> :WAVeform:MODE NORMal
+> :WAVeform:FORMat WORD
+> SYSTem:ERRor?
+< 0,"No error"
+> :WAVeform:PREamble?
+< 1,0,1000,1,2.000000E-6,-1.000000E-3,0.000000,6.6667E-05,-22375,32768
+> :WAVeform:DATA?
+<# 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
+= {"ok":{"max":3.066682,"min":-0.09066712,"points":1000}}
+@ {"args":{},"command":"measure.clear_all","op":"invoke"}
+> :MEASure:CLEar
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":0.005},"command":"timebase.scale","op":"invoke"}
+> :TIMebase:MAIN:SCALe 0.005
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":true},"command":"math.display","op":"invoke"}
+> :MATH1:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":"fft"},"command":"math.operator","op":"invoke"}
+> :MATH1:OPERator FFT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":"db"},"command":"math.fft.unit","op":"invoke"}
+> :MATH1:FFT:UNIT DB
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":0},"command":"math.fft.start","op":"invoke"}
+> :MATH1:FFT:FREQuency:STARt 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":10000.0},"command":"math.fft.stop","op":"invoke"}
+> :MATH1:FFT:FREQuency:END 10000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":-40},"command":"math.fft.peaks_threshold","op":"invoke"}
+> :MATH1:FFT:SEARch:THReshold -40
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":true},"command":"math.fft.peaks_enabled","op":"invoke"}
+> :MATH1:FFT:SEARch:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks","op":"invoke"}
+> :MATH1:FFT:SEARch:RES?
+< 
+= {"ok":""}
+@ {"args":{},"command":"timebase.scale","op":"invoke"}
+> :TIMebase:MAIN:SCALe?
+< 5.000000E-3
+= {"ok":"5.000000E-3"}
+@ {"args":{"math":1,"value":false},"command":"math.fft.peaks_enabled","op":"invoke"}
+> :MATH1:FFT:SEARch:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks","op":"invoke"}
+> :MATH1:FFT:SEARch:RES?
+< 
+= {"ok":""}
+@ {"args":{},"command":"timebase.scale","op":"invoke"}
+> :TIMebase:MAIN:SCALe?
+< 5.000000E-3
+= {"ok":"5.000000E-3"}
+@ {"args":{"math":1,"value":"add"},"command":"math.operator","op":"invoke"}
+> :MATH1:OPERator ADD
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":false},"command":"math.display","op":"invoke"}
+> :MATH1:DISPlay OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":0.0002},"command":"timebase.scale","op":"invoke"}
+> :TIMebase:MAIN:SCALe 0.0002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}

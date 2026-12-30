@@ -1,0 +1,2568 @@
+# hardware-mcp session transcript v1
+# address: tcp://192.0.2.10:5555
+# unframed: yes
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{"value":"pattern"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE PATT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pattern.pattern","op":"invoke"}
+> :TRIGger:PATTern:PATTern?
+< X,X,X,X
+= {"ok":"X,X,X,X"}
+@ {"args":{},"command":"trigger.pattern.source","op":"invoke"}
+> :TRIGger:PATTern:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.pattern.source","op":"invoke"}
+> :TRIGger:PATTern:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pattern.source","op":"invoke"}
+> :TRIGger:PATTern:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.pattern.source","op":"invoke"}
+> :TRIGger:PATTern:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"source":"channel1"},"command":"trigger.pattern.level","op":"invoke"}
+> :TRIGger:PATTern:LEVel? CHAN1
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"source":"channel1","value":0.1},"command":"trigger.pattern.level","op":"invoke"}
+> :TRIGger:PATTern:LEVel CHAN1,0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"source":"channel1"},"command":"trigger.pattern.level","op":"invoke"}
+> :TRIGger:PATTern:LEVel? CHAN1
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"source":"channel1","value":0.0},"command":"trigger.pattern.level","op":"invoke"}
+> :TRIGger:PATTern:LEVel CHAN1,0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"duration"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE DUR
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.duration.source","op":"invoke"}
+> :TRIGger:DURation:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.duration.source","op":"invoke"}
+> :TRIGger:DURation:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.duration.source","op":"invoke"}
+> :TRIGger:DURation:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.duration.source","op":"invoke"}
+> :TRIGger:DURation:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.duration.pattern","op":"invoke"}
+> :TRIGger:DURation:TYPE?
+< X,X,X,X
+= {"ok":"X,X,X,X"}
+@ {"args":{},"command":"trigger.duration.when","op":"invoke"}
+> :TRIGger:DURation:WHEN?
+< GRE
+= {"ok":"GRE"}
+@ {"args":{"value":"less"},"command":"trigger.duration.when","op":"invoke"}
+> :TRIGger:DURation:WHEN LESS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.duration.when","op":"invoke"}
+> :TRIGger:DURation:WHEN?
+< LESS
+= {"ok":"LESS"}
+@ {"args":{"value":"greater"},"command":"trigger.duration.when","op":"invoke"}
+> :TRIGger:DURation:WHEN GRE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.duration.upper","op":"invoke"}
+> :TRIGger:DURation:TUPPer?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":4e-6},"command":"trigger.duration.upper","op":"invoke"}
+> :TRIGger:DURation:TUPPer 0.000004
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.duration.upper","op":"invoke"}
+> :TRIGger:DURation:TUPPer?
+< 4.000000E-6
+= {"ok":"4.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.duration.upper","op":"invoke"}
+> :TRIGger:DURation:TUPPer 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.duration.lower","op":"invoke"}
+> :TRIGger:DURation:TLOWer?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.duration.lower","op":"invoke"}
+> :TRIGger:DURation:TLOWer 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.duration.lower","op":"invoke"}
+> :TRIGger:DURation:TLOWer?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"trigger.duration.lower","op":"invoke"}
+> :TRIGger:DURation:TLOWer 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"source":"channel1"},"command":"trigger.duration.level","op":"invoke"}
+> :TRIGger:DURation:LEVel? CHAN1
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"source":"channel1","value":0.1},"command":"trigger.duration.level","op":"invoke"}
+> :TRIGger:DURation:LEVel CHAN1,0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"source":"channel1"},"command":"trigger.duration.level","op":"invoke"}
+> :TRIGger:DURation:LEVel? CHAN1
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"source":"channel1","value":0.0},"command":"trigger.duration.level","op":"invoke"}
+> :TRIGger:DURation:LEVel CHAN1,0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"edge"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE EDGE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.edge.source","op":"invoke"}
+> :TRIGger:EDGE:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.edge.source","op":"invoke"}
+> :TRIGger:EDGE:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.edge.source","op":"invoke"}
+> :TRIGger:EDGE:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.edge.source","op":"invoke"}
+> :TRIGger:EDGE:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.edge.slope","op":"invoke"}
+> :TRIGger:EDGE:SLOPe?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.edge.slope","op":"invoke"}
+> :TRIGger:EDGE:SLOPe NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.edge.slope","op":"invoke"}
+> :TRIGger:EDGE:SLOPe?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.edge.slope","op":"invoke"}
+> :TRIGger:EDGE:SLOPe POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.edge.level","op":"invoke"}
+> :TRIGger:EDGE:LEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.edge.level","op":"invoke"}
+> :TRIGger:EDGE:LEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.edge.level","op":"invoke"}
+> :TRIGger:EDGE:LEVel?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.edge.level","op":"invoke"}
+> :TRIGger:EDGE:LEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"pulse"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE PULS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.source","op":"invoke"}
+> :TRIGger:PULSe:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.pulse.source","op":"invoke"}
+> :TRIGger:PULSe:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.source","op":"invoke"}
+> :TRIGger:PULSe:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.pulse.source","op":"invoke"}
+> :TRIGger:PULSe:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.polarity","op":"invoke"}
+> :TRIGger:PULSe:POLarity?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.pulse.polarity","op":"invoke"}
+> :TRIGger:PULSe:POLarity NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.polarity","op":"invoke"}
+> :TRIGger:PULSe:POLarity?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.pulse.polarity","op":"invoke"}
+> :TRIGger:PULSe:POLarity POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.when","op":"invoke"}
+> :TRIGger:PULSe:WHEN?
+< GRE
+= {"ok":"GRE"}
+@ {"args":{"value":"less"},"command":"trigger.pulse.when","op":"invoke"}
+> :TRIGger:PULSe:WHEN LESS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.when","op":"invoke"}
+> :TRIGger:PULSe:WHEN?
+< LESS
+= {"ok":"LESS"}
+@ {"args":{"value":"greater"},"command":"trigger.pulse.when","op":"invoke"}
+> :TRIGger:PULSe:WHEN GRE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.upper","op":"invoke"}
+> :TRIGger:PULSe:UWIDth?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":4e-6},"command":"trigger.pulse.upper","op":"invoke"}
+> :TRIGger:PULSe:UWIDth 0.000004
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.upper","op":"invoke"}
+> :TRIGger:PULSe:UWIDth?
+< 4.000000E-6
+= {"ok":"4.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.pulse.upper","op":"invoke"}
+> :TRIGger:PULSe:UWIDth 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.lower","op":"invoke"}
+> :TRIGger:PULSe:LWIDth?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.pulse.lower","op":"invoke"}
+> :TRIGger:PULSe:LWIDth 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.lower","op":"invoke"}
+> :TRIGger:PULSe:LWIDth?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"trigger.pulse.lower","op":"invoke"}
+> :TRIGger:PULSe:LWIDth 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.level","op":"invoke"}
+> :TRIGger:PULSe:LEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.pulse.level","op":"invoke"}
+> :TRIGger:PULSe:LEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.pulse.level","op":"invoke"}
+> :TRIGger:PULSe:LEVel?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.pulse.level","op":"invoke"}
+> :TRIGger:PULSe:LEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"slope"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE SLOP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.source","op":"invoke"}
+> :TRIGger:SLOPe:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.slope.source","op":"invoke"}
+> :TRIGger:SLOPe:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.source","op":"invoke"}
+> :TRIGger:SLOPe:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.slope.source","op":"invoke"}
+> :TRIGger:SLOPe:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.polarity","op":"invoke"}
+> :TRIGger:SLOPe:POLarity?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.slope.polarity","op":"invoke"}
+> :TRIGger:SLOPe:POLarity NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.polarity","op":"invoke"}
+> :TRIGger:SLOPe:POLarity?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.slope.polarity","op":"invoke"}
+> :TRIGger:SLOPe:POLarity POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.when","op":"invoke"}
+> :TRIGger:SLOPe:WHEN?
+< GRE
+= {"ok":"GRE"}
+@ {"args":{"value":"less"},"command":"trigger.slope.when","op":"invoke"}
+> :TRIGger:SLOPe:WHEN LESS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.when","op":"invoke"}
+> :TRIGger:SLOPe:WHEN?
+< LESS
+= {"ok":"LESS"}
+@ {"args":{"value":"greater"},"command":"trigger.slope.when","op":"invoke"}
+> :TRIGger:SLOPe:WHEN GRE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.upper","op":"invoke"}
+> :TRIGger:SLOPe:TUPPer?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":4e-6},"command":"trigger.slope.upper","op":"invoke"}
+> :TRIGger:SLOPe:TUPPer 0.000004
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.upper","op":"invoke"}
+> :TRIGger:SLOPe:TUPPer?
+< 4.000000E-6
+= {"ok":"4.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.slope.upper","op":"invoke"}
+> :TRIGger:SLOPe:TUPPer 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.lower","op":"invoke"}
+> :TRIGger:SLOPe:TLOWer?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.slope.lower","op":"invoke"}
+> :TRIGger:SLOPe:TLOWer 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.lower","op":"invoke"}
+> :TRIGger:SLOPe:TLOWer?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"trigger.slope.lower","op":"invoke"}
+> :TRIGger:SLOPe:TLOWer 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.window","op":"invoke"}
+> :TRIGger:SLOPe:WINDow?
+< TA
+= {"ok":"TA"}
+@ {"args":{"value":"tb"},"command":"trigger.slope.window","op":"invoke"}
+> :TRIGger:SLOPe:WINDow TB
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.window","op":"invoke"}
+> :TRIGger:SLOPe:WINDow?
+< TB
+= {"ok":"TB"}
+@ {"args":{"value":"ta"},"command":"trigger.slope.window","op":"invoke"}
+> :TRIGger:SLOPe:WINDow TA
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.high_level","op":"invoke"}
+> :TRIGger:SLOPe:ALEVel?
+< 5.000000E-3
+= {"ok":"5.000000E-3"}
+@ {"args":{"value":0.01},"command":"trigger.slope.high_level","op":"invoke"}
+> :TRIGger:SLOPe:ALEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.high_level","op":"invoke"}
+> :TRIGger:SLOPe:ALEVel?
+< 1.000000E-2
+= {"ok":"1.000000E-2"}
+@ {"args":{"value":0.005},"command":"trigger.slope.high_level","op":"invoke"}
+> :TRIGger:SLOPe:ALEVel 0.005
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.low_level","op":"invoke"}
+> :TRIGger:SLOPe:BLEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.slope.low_level","op":"invoke"}
+> :TRIGger:SLOPe:BLEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.low_level","op":"invoke"}
+> :TRIGger:SLOPe:BLEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":-0.1},"command":"trigger.slope.low_level","op":"invoke"}
+> :TRIGger:SLOPe:BLEVel -0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.slope.low_level","op":"invoke"}
+> :TRIGger:SLOPe:BLEVel?
+< -1.000000E-1
+= {"ok":"-1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.slope.low_level","op":"invoke"}
+> :TRIGger:SLOPe:BLEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"video"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE VID
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.source","op":"invoke"}
+> :TRIGger:VIDeo:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.video.source","op":"invoke"}
+> :TRIGger:VIDeo:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.source","op":"invoke"}
+> :TRIGger:VIDeo:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.video.source","op":"invoke"}
+> :TRIGger:VIDeo:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.polarity","op":"invoke"}
+> :TRIGger:VIDeo:POLarity?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.video.polarity","op":"invoke"}
+> :TRIGger:VIDeo:POLarity POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.polarity","op":"invoke"}
+> :TRIGger:VIDeo:POLarity?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.video.polarity","op":"invoke"}
+> :TRIGger:VIDeo:POLarity NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.sync","op":"invoke"}
+> :TRIGger:VIDeo:MODE?
+< ALIN
+= {"ok":"ALIN"}
+@ {"args":{"value":"oddfield"},"command":"trigger.video.sync","op":"invoke"}
+> :TRIGger:VIDeo:MODE ODDF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.sync","op":"invoke"}
+> :TRIGger:VIDeo:MODE?
+< ODDF
+= {"ok":"ODDF"}
+@ {"args":{"value":"alines"},"command":"trigger.video.sync","op":"invoke"}
+> :TRIGger:VIDeo:MODE ALIN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.line","op":"invoke"}
+> :TRIGger:VIDeo:LINE?
+< 4
+= {"ok":"4"}
+@ {"args":{"value":5},"command":"trigger.video.line","op":"invoke"}
+> :TRIGger:VIDeo:LINE 5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.line","op":"invoke"}
+> :TRIGger:VIDeo:LINE?
+< 5
+= {"ok":"5"}
+@ {"args":{"value":4},"command":"trigger.video.line","op":"invoke"}
+> :TRIGger:VIDeo:LINE 4
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.standard","op":"invoke"}
+> :TRIGger:VIDeo:STANdard?
+< NTSC
+= {"ok":"NTSC"}
+@ {"args":{"value":"palsecam"},"command":"trigger.video.standard","op":"invoke"}
+> :TRIGger:VIDeo:STANdard PALS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.standard","op":"invoke"}
+> :TRIGger:VIDeo:STANdard?
+< PALS
+= {"ok":"PALS"}
+@ {"args":{"value":"ntsc"},"command":"trigger.video.standard","op":"invoke"}
+> :TRIGger:VIDeo:STANdard NTSC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.level","op":"invoke"}
+> :TRIGger:VIDeo:LEVel?
+< 5.000000E-3
+= {"ok":"5.000000E-3"}
+@ {"args":{"value":0.01},"command":"trigger.video.level","op":"invoke"}
+> :TRIGger:VIDeo:LEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.video.level","op":"invoke"}
+> :TRIGger:VIDeo:LEVel?
+< 1.000000E-2
+= {"ok":"1.000000E-2"}
+@ {"args":{"value":0.005},"command":"trigger.video.level","op":"invoke"}
+> :TRIGger:VIDeo:LEVel 0.005
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"timeout"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE TIM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.timeout.source","op":"invoke"}
+> :TRIGger:TIMeout:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.timeout.source","op":"invoke"}
+> :TRIGger:TIMeout:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.timeout.source","op":"invoke"}
+> :TRIGger:TIMeout:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.timeout.source","op":"invoke"}
+> :TRIGger:TIMeout:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.timeout.slope","op":"invoke"}
+> :TRIGger:TIMeout:SLOPe?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.timeout.slope","op":"invoke"}
+> :TRIGger:TIMeout:SLOPe NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.timeout.slope","op":"invoke"}
+> :TRIGger:TIMeout:SLOPe?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.timeout.slope","op":"invoke"}
+> :TRIGger:TIMeout:SLOPe POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.timeout.time","op":"invoke"}
+> :TRIGger:TIMeout:TIME?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.timeout.time","op":"invoke"}
+> :TRIGger:TIMeout:TIME 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.timeout.time","op":"invoke"}
+> :TRIGger:TIMeout:TIME?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"trigger.timeout.time","op":"invoke"}
+> :TRIGger:TIMeout:TIME 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.timeout.level","op":"invoke"}
+> :TRIGger:TIMeout:LEVel?
+< 5.000000E-3
+= {"ok":"5.000000E-3"}
+@ {"args":{"value":0.01},"command":"trigger.timeout.level","op":"invoke"}
+> :TRIGger:TIMeout:LEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.timeout.level","op":"invoke"}
+> :TRIGger:TIMeout:LEVel?
+< 1.000000E-2
+= {"ok":"1.000000E-2"}
+@ {"args":{"value":0.005},"command":"trigger.timeout.level","op":"invoke"}
+> :TRIGger:TIMeout:LEVel 0.005
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"runt"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE RUNT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.source","op":"invoke"}
+> :TRIGger:RUNT:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.runt.source","op":"invoke"}
+> :TRIGger:RUNT:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.source","op":"invoke"}
+> :TRIGger:RUNT:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.runt.source","op":"invoke"}
+> :TRIGger:RUNT:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.polarity","op":"invoke"}
+> :TRIGger:RUNT:POLarity?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.runt.polarity","op":"invoke"}
+> :TRIGger:RUNT:POLarity NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.polarity","op":"invoke"}
+> :TRIGger:RUNT:POLarity?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.runt.polarity","op":"invoke"}
+> :TRIGger:RUNT:POLarity POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.when","op":"invoke"}
+> :TRIGger:RUNT:WHEN?
+< NONE
+= {"ok":"NONE"}
+@ {"args":{"value":"greater"},"command":"trigger.runt.when","op":"invoke"}
+> :TRIGger:RUNT:WHEN GRE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.when","op":"invoke"}
+> :TRIGger:RUNT:WHEN?
+< GRE
+= {"ok":"GRE"}
+@ {"args":{"value":"none"},"command":"trigger.runt.when","op":"invoke"}
+> :TRIGger:RUNT:WHEN NONE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.upper","op":"invoke"}
+> :TRIGger:RUNT:WUPPer?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":4e-6},"command":"trigger.runt.upper","op":"invoke"}
+> :TRIGger:RUNT:WUPPer 0.000004
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.upper","op":"invoke"}
+> :TRIGger:RUNT:WUPPer?
+< 4.000000E-6
+= {"ok":"4.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.runt.upper","op":"invoke"}
+> :TRIGger:RUNT:WUPPer 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.lower","op":"invoke"}
+> :TRIGger:RUNT:WLOWer?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.runt.lower","op":"invoke"}
+> :TRIGger:RUNT:WLOWer 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.lower","op":"invoke"}
+> :TRIGger:RUNT:WLOWer?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"trigger.runt.lower","op":"invoke"}
+> :TRIGger:RUNT:WLOWer 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.high_level","op":"invoke"}
+> :TRIGger:RUNT:ALEVel?
+< 1.000000E-2
+= {"ok":"1.000000E-2"}
+@ {"args":{"value":0.02},"command":"trigger.runt.high_level","op":"invoke"}
+> :TRIGger:RUNT:ALEVel 0.02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.high_level","op":"invoke"}
+> :TRIGger:RUNT:ALEVel?
+< 2.000000E-2
+= {"ok":"2.000000E-2"}
+@ {"args":{"value":0.01},"command":"trigger.runt.high_level","op":"invoke"}
+> :TRIGger:RUNT:ALEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.low_level","op":"invoke"}
+> :TRIGger:RUNT:BLEVel?
+< 5.000000E-3
+= {"ok":"5.000000E-3"}
+@ {"args":{"value":0.01},"command":"trigger.runt.low_level","op":"invoke"}
+> :TRIGger:RUNT:BLEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.low_level","op":"invoke"}
+> :TRIGger:RUNT:BLEVel?
+< 5.000000E-3
+= {"ok":"5.000000E-3"}
+@ {"args":{"value":0.0025},"command":"trigger.runt.low_level","op":"invoke"}
+> :TRIGger:RUNT:BLEVel 0.0025
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.runt.low_level","op":"invoke"}
+> :TRIGger:RUNT:BLEVel?
+< 2.500000E-3
+= {"ok":"2.500000E-3"}
+@ {"args":{"value":0.005},"command":"trigger.runt.low_level","op":"invoke"}
+> :TRIGger:RUNT:BLEVel 0.005
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"window"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE WIND
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.source","op":"invoke"}
+> :TRIGger:WINDows:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.window.source","op":"invoke"}
+> :TRIGger:WINDows:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.source","op":"invoke"}
+> :TRIGger:WINDows:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.window.source","op":"invoke"}
+> :TRIGger:WINDows:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.slope","op":"invoke"}
+> :TRIGger:WINDows:SLOPe?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.window.slope","op":"invoke"}
+> :TRIGger:WINDows:SLOPe NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.slope","op":"invoke"}
+> :TRIGger:WINDows:SLOPe?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.window.slope","op":"invoke"}
+> :TRIGger:WINDows:SLOPe POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.position","op":"invoke"}
+> :TRIGger:WINDows:POSition?
+< ENT
+= {"ok":"ENT"}
+@ {"args":{"value":"exit"},"command":"trigger.window.position","op":"invoke"}
+> :TRIGger:WINDows:POSition EXIT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.position","op":"invoke"}
+> :TRIGger:WINDows:POSition?
+< EXIT
+= {"ok":"EXIT"}
+@ {"args":{"value":"enter"},"command":"trigger.window.position","op":"invoke"}
+> :TRIGger:WINDows:POSition ENT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.time","op":"invoke"}
+> :TRIGger:WINDows:TIME?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.window.time","op":"invoke"}
+> :TRIGger:WINDows:TIME 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.time","op":"invoke"}
+> :TRIGger:WINDows:TIME?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"trigger.window.time","op":"invoke"}
+> :TRIGger:WINDows:TIME 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.high_level","op":"invoke"}
+> :TRIGger:WINDows:ALEVel?
+< 1.000000E-2
+= {"ok":"1.000000E-2"}
+@ {"args":{"value":0.02},"command":"trigger.window.high_level","op":"invoke"}
+> :TRIGger:WINDows:ALEVel 0.02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.high_level","op":"invoke"}
+> :TRIGger:WINDows:ALEVel?
+< 2.000000E-2
+= {"ok":"2.000000E-2"}
+@ {"args":{"value":0.01},"command":"trigger.window.high_level","op":"invoke"}
+> :TRIGger:WINDows:ALEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.low_level","op":"invoke"}
+> :TRIGger:WINDows:BLEVel?
+< 5.000000E-3
+= {"ok":"5.000000E-3"}
+@ {"args":{"value":0.01},"command":"trigger.window.low_level","op":"invoke"}
+> :TRIGger:WINDows:BLEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.low_level","op":"invoke"}
+> :TRIGger:WINDows:BLEVel?
+< 5.000000E-3
+= {"ok":"5.000000E-3"}
+@ {"args":{"value":0.0025},"command":"trigger.window.low_level","op":"invoke"}
+> :TRIGger:WINDows:BLEVel 0.0025
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.window.low_level","op":"invoke"}
+> :TRIGger:WINDows:BLEVel?
+< 2.500000E-3
+= {"ok":"2.500000E-3"}
+@ {"args":{"value":0.005},"command":"trigger.window.low_level","op":"invoke"}
+> :TRIGger:WINDows:BLEVel 0.005
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"delay"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE DEL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.source_a","op":"invoke"}
+> :TRIGger:DELay:SA?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.delay.source_a","op":"invoke"}
+> :TRIGger:DELay:SA CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.source_a","op":"invoke"}
+> :TRIGger:DELay:SA?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.delay.source_a","op":"invoke"}
+> :TRIGger:DELay:SA CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.slope_a","op":"invoke"}
+> :TRIGger:DELay:ASLop?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.delay.slope_a","op":"invoke"}
+> :TRIGger:DELay:ASLop NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.slope_a","op":"invoke"}
+> :TRIGger:DELay:ASLop?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.delay.slope_a","op":"invoke"}
+> :TRIGger:DELay:ASLop POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.source_b","op":"invoke"}
+> :TRIGger:DELay:SB?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.delay.source_b","op":"invoke"}
+> :TRIGger:DELay:SB CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.source_b","op":"invoke"}
+> :TRIGger:DELay:SB?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.delay.source_b","op":"invoke"}
+> :TRIGger:DELay:SB CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.slope_b","op":"invoke"}
+> :TRIGger:DELay:BSLop?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.delay.slope_b","op":"invoke"}
+> :TRIGger:DELay:BSLop NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.slope_b","op":"invoke"}
+> :TRIGger:DELay:BSLop?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.delay.slope_b","op":"invoke"}
+> :TRIGger:DELay:BSLop POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.when","op":"invoke"}
+> :TRIGger:DELay:TYPE?
+< GRE
+= {"ok":"GRE"}
+@ {"args":{"value":"less"},"command":"trigger.delay.when","op":"invoke"}
+> :TRIGger:DELay:TYPE LESS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.when","op":"invoke"}
+> :TRIGger:DELay:TYPE?
+< LESS
+= {"ok":"LESS"}
+@ {"args":{"value":"greater"},"command":"trigger.delay.when","op":"invoke"}
+> :TRIGger:DELay:TYPE GRE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.upper","op":"invoke"}
+> :TRIGger:DELay:TUPPer?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":4e-6},"command":"trigger.delay.upper","op":"invoke"}
+> :TRIGger:DELay:TUPPer 0.000004
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.upper","op":"invoke"}
+> :TRIGger:DELay:TUPPer?
+< 4.000000E-6
+= {"ok":"4.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.delay.upper","op":"invoke"}
+> :TRIGger:DELay:TUPPer 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.lower","op":"invoke"}
+> :TRIGger:DELay:TLOWer?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.delay.lower","op":"invoke"}
+> :TRIGger:DELay:TLOWer 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.lower","op":"invoke"}
+> :TRIGger:DELay:TLOWer?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"trigger.delay.lower","op":"invoke"}
+> :TRIGger:DELay:TLOWer 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.level_a","op":"invoke"}
+> :TRIGger:DELay:ALEVel?
+< 1.000000E-2
+= {"ok":"1.000000E-2"}
+@ {"args":{"value":0.02},"command":"trigger.delay.level_a","op":"invoke"}
+> :TRIGger:DELay:ALEVel 0.02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.level_a","op":"invoke"}
+> :TRIGger:DELay:ALEVel?
+< 2.000000E-2
+= {"ok":"2.000000E-2"}
+@ {"args":{"value":0.01},"command":"trigger.delay.level_a","op":"invoke"}
+> :TRIGger:DELay:ALEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.level_b","op":"invoke"}
+> :TRIGger:DELay:BLEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.delay.level_b","op":"invoke"}
+> :TRIGger:DELay:BLEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.delay.level_b","op":"invoke"}
+> :TRIGger:DELay:BLEVel?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.delay.level_b","op":"invoke"}
+> :TRIGger:DELay:BLEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"nedge"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE NEDG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.nedge.source","op":"invoke"}
+> :TRIGger:NEDGe:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.nedge.source","op":"invoke"}
+> :TRIGger:NEDGe:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.nedge.source","op":"invoke"}
+> :TRIGger:NEDGe:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.nedge.source","op":"invoke"}
+> :TRIGger:NEDGe:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.nedge.slope","op":"invoke"}
+> :TRIGger:NEDGe:SLOPe?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.nedge.slope","op":"invoke"}
+> :TRIGger:NEDGe:SLOPe NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.nedge.slope","op":"invoke"}
+> :TRIGger:NEDGe:SLOPe?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.nedge.slope","op":"invoke"}
+> :TRIGger:NEDGe:SLOPe POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.nedge.idle","op":"invoke"}
+> :TRIGger:NEDGe:IDLE?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.nedge.idle","op":"invoke"}
+> :TRIGger:NEDGe:IDLE 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.nedge.idle","op":"invoke"}
+> :TRIGger:NEDGe:IDLE?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"trigger.nedge.idle","op":"invoke"}
+> :TRIGger:NEDGe:IDLE 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.nedge.edge","op":"invoke"}
+> :TRIGger:NEDGe:EDGE?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":2},"command":"trigger.nedge.edge","op":"invoke"}
+> :TRIGger:NEDGe:EDGE 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.nedge.edge","op":"invoke"}
+> :TRIGger:NEDGe:EDGE?
+< 2
+= {"ok":"2"}
+@ {"args":{"value":1},"command":"trigger.nedge.edge","op":"invoke"}
+> :TRIGger:NEDGe:EDGE 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.nedge.level","op":"invoke"}
+> :TRIGger:NEDGe:LEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.nedge.level","op":"invoke"}
+> :TRIGger:NEDGe:LEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.nedge.level","op":"invoke"}
+> :TRIGger:NEDGe:LEVel?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.nedge.level","op":"invoke"}
+> :TRIGger:NEDGe:LEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"rs232"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE RS232
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.source","op":"invoke"}
+> :TRIGger:RS232:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.rs232.source","op":"invoke"}
+> :TRIGger:RS232:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.source","op":"invoke"}
+> :TRIGger:RS232:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.rs232.source","op":"invoke"}
+> :TRIGger:RS232:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.level","op":"invoke"}
+> :TRIGger:RS232:LEVel?
+< 1.000000E-2
+= {"ok":"1.000000E-2"}
+@ {"args":{"value":0.02},"command":"trigger.rs232.level","op":"invoke"}
+> :TRIGger:RS232:LEVel 0.02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.level","op":"invoke"}
+> :TRIGger:RS232:LEVel?
+< 2.000000E-2
+= {"ok":"2.000000E-2"}
+@ {"args":{"value":0.01},"command":"trigger.rs232.level","op":"invoke"}
+> :TRIGger:RS232:LEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.polarity","op":"invoke"}
+> :TRIGger:RS232:POLarity?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.rs232.polarity","op":"invoke"}
+> :TRIGger:RS232:POLarity NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.polarity","op":"invoke"}
+> :TRIGger:RS232:POLarity?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.rs232.polarity","op":"invoke"}
+> :TRIGger:RS232:POLarity POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.when","op":"invoke"}
+> :TRIGger:RS232:WHEN?
+< STAR
+= {"ok":"STAR"}
+@ {"args":{"value":"error"},"command":"trigger.rs232.when","op":"invoke"}
+> :TRIGger:RS232:WHEN ERR
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.when","op":"invoke"}
+> :TRIGger:RS232:WHEN?
+< ERR
+= {"ok":"ERR"}
+@ {"args":{"value":"start"},"command":"trigger.rs232.when","op":"invoke"}
+> :TRIGger:RS232:WHEN STAR
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.data","op":"invoke"}
+> :TRIGger:RS232:DATA?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"trigger.rs232.data","op":"invoke"}
+> :TRIGger:RS232:DATA 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.data","op":"invoke"}
+> :TRIGger:RS232:DATA?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"trigger.rs232.data","op":"invoke"}
+> :TRIGger:RS232:DATA 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.baud","op":"invoke"}
+> :TRIGger:RS232:BAUD?
+< 9600
+= {"ok":"9600"}
+@ {"args":{"value":9601},"command":"trigger.rs232.baud","op":"invoke"}
+> :TRIGger:RS232:BAUD 9601
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.baud","op":"invoke"}
+> :TRIGger:RS232:BAUD?
+< 9601
+= {"ok":"9601"}
+@ {"args":{"value":9600},"command":"trigger.rs232.baud","op":"invoke"}
+> :TRIGger:RS232:BAUD 9600
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.data_bits","op":"invoke"}
+> :TRIGger:RS232:WIDTh?
+< 8
+= {"ok":"8"}
+@ {"args":{"value":"5"},"command":"trigger.rs232.data_bits","op":"invoke"}
+> :TRIGger:RS232:WIDTh 5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.data_bits","op":"invoke"}
+> :TRIGger:RS232:WIDTh?
+< 5
+= {"ok":"5"}
+@ {"args":{"value":"8"},"command":"trigger.rs232.data_bits","op":"invoke"}
+> :TRIGger:RS232:WIDTh 8
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.stop_bits","op":"invoke"}
+> :TRIGger:RS232:STOP?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":"1.5"},"command":"trigger.rs232.stop_bits","op":"invoke"}
+> :TRIGger:RS232:STOP 1.5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.stop_bits","op":"invoke"}
+> :TRIGger:RS232:STOP?
+< 1.5
+= {"ok":"1.5"}
+@ {"args":{"value":"1"},"command":"trigger.rs232.stop_bits","op":"invoke"}
+> :TRIGger:RS232:STOP 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.parity","op":"invoke"}
+> :TRIGger:RS232:PARity?
+< NONE
+= {"ok":"NONE"}
+@ {"args":{"value":"even"},"command":"trigger.rs232.parity","op":"invoke"}
+> :TRIGger:RS232:PARity EVEN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.rs232.parity","op":"invoke"}
+> :TRIGger:RS232:PARity?
+< EVEN
+= {"ok":"EVEN"}
+@ {"args":{"value":"none"},"command":"trigger.rs232.parity","op":"invoke"}
+> :TRIGger:RS232:PARity NONE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.scl","op":"invoke"}
+> :TRIGger:IIC:SCL?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.i2c.scl","op":"invoke"}
+> :TRIGger:IIC:SCL CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.scl","op":"invoke"}
+> :TRIGger:IIC:SCL?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.i2c.scl","op":"invoke"}
+> :TRIGger:IIC:SCL CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.scl_level","op":"invoke"}
+> :TRIGger:IIC:CLEVel?
+< 1.000000E-2
+= {"ok":"1.000000E-2"}
+@ {"args":{"value":0.02},"command":"trigger.i2c.scl_level","op":"invoke"}
+> :TRIGger:IIC:CLEVel 0.02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.scl_level","op":"invoke"}
+> :TRIGger:IIC:CLEVel?
+< 2.000000E-2
+= {"ok":"2.000000E-2"}
+@ {"args":{"value":0.01},"command":"trigger.i2c.scl_level","op":"invoke"}
+> :TRIGger:IIC:CLEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.sda","op":"invoke"}
+> :TRIGger:IIC:SDA?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.i2c.sda","op":"invoke"}
+> :TRIGger:IIC:SDA CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.sda","op":"invoke"}
+> :TRIGger:IIC:SDA?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.i2c.sda","op":"invoke"}
+> :TRIGger:IIC:SDA CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.sda_level","op":"invoke"}
+> :TRIGger:IIC:DLEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.i2c.sda_level","op":"invoke"}
+> :TRIGger:IIC:DLEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.sda_level","op":"invoke"}
+> :TRIGger:IIC:DLEVel?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.i2c.sda_level","op":"invoke"}
+> :TRIGger:IIC:DLEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.when","op":"invoke"}
+> :TRIGger:IIC:WHEN?
+< STAR
+= {"ok":"STAR"}
+@ {"args":{"value":"restart"},"command":"trigger.i2c.when","op":"invoke"}
+> :TRIGger:IIC:WHEN REST
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.when","op":"invoke"}
+> :TRIGger:IIC:WHEN?
+< REST
+= {"ok":"REST"}
+@ {"args":{"value":"start"},"command":"trigger.i2c.when","op":"invoke"}
+> :TRIGger:IIC:WHEN STAR
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.address_bits","op":"invoke"}
+> :TRIGger:IIC:AWIDth?
+< 7
+= {"ok":"7"}
+@ {"args":{"value":"8"},"command":"trigger.i2c.address_bits","op":"invoke"}
+> :TRIGger:IIC:AWIDth 8
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.address_bits","op":"invoke"}
+> :TRIGger:IIC:AWIDth?
+< 8
+= {"ok":"8"}
+@ {"args":{"value":"7"},"command":"trigger.i2c.address_bits","op":"invoke"}
+> :TRIGger:IIC:AWIDth 7
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.address","op":"invoke"}
+> :TRIGger:IIC:ADDRess?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"trigger.i2c.address","op":"invoke"}
+> :TRIGger:IIC:ADDRess 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.address","op":"invoke"}
+> :TRIGger:IIC:ADDRess?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"trigger.i2c.address","op":"invoke"}
+> :TRIGger:IIC:ADDRess 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.direction","op":"invoke"}
+> :TRIGger:IIC:DIRection?
+< WRIT
+= {"ok":"WRIT"}
+@ {"args":{"value":"read"},"command":"trigger.i2c.direction","op":"invoke"}
+> :TRIGger:IIC:DIRection READ
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.direction","op":"invoke"}
+> :TRIGger:IIC:DIRection?
+< READ
+= {"ok":"READ"}
+@ {"args":{"value":"write"},"command":"trigger.i2c.direction","op":"invoke"}
+> :TRIGger:IIC:DIRection WRIT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.data_bytes","op":"invoke"}
+> :TRIGger:IIC:DBYTes?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":2},"command":"trigger.i2c.data_bytes","op":"invoke"}
+> :TRIGger:IIC:DBYTes 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.data_bytes","op":"invoke"}
+> :TRIGger:IIC:DBYTes?
+< 2
+= {"ok":"2"}
+@ {"args":{"value":1},"command":"trigger.i2c.data_bytes","op":"invoke"}
+> :TRIGger:IIC:DBYTes 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.data","op":"invoke"}
+> :TRIGger:IIC:DATA?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"trigger.i2c.data","op":"invoke"}
+> :TRIGger:IIC:DATA 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.data","op":"invoke"}
+> :TRIGger:IIC:DATA?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"trigger.i2c.data","op":"invoke"}
+> :TRIGger:IIC:DATA 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.bit_index","op":"invoke"}
+> :TRIGger:IIC:CURRbit?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"trigger.i2c.bit_index","op":"invoke"}
+> :TRIGger:IIC:CURRbit 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.bit_index","op":"invoke"}
+> :TRIGger:IIC:CURRbit?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"trigger.i2c.bit_index","op":"invoke"}
+> :TRIGger:IIC:CURRbit 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.bit","op":"invoke"}
+> :TRIGger:IIC:CODE?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":"1"},"command":"trigger.i2c.bit","op":"invoke"}
+> :TRIGger:IIC:CODE 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.i2c.bit","op":"invoke"}
+> :TRIGger:IIC:CODE?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":"0"},"command":"trigger.i2c.bit","op":"invoke"}
+> :TRIGger:IIC:CODE 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"can"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE CAN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.source","op":"invoke"}
+> :TRIGger:CAN:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.can.source","op":"invoke"}
+> :TRIGger:CAN:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.source","op":"invoke"}
+> :TRIGger:CAN:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.can.source","op":"invoke"}
+> :TRIGger:CAN:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.level","op":"invoke"}
+> :TRIGger:CAN:LEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.can.level","op":"invoke"}
+> :TRIGger:CAN:LEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.level","op":"invoke"}
+> :TRIGger:CAN:LEVel?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.can.level","op":"invoke"}
+> :TRIGger:CAN:LEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.signal","op":"invoke"}
+> :TRIGger:CAN:STYPe?
+< H
+= {"ok":"H"}
+@ {"args":{"value":"l"},"command":"trigger.can.signal","op":"invoke"}
+> :TRIGger:CAN:STYPe L
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.signal","op":"invoke"}
+> :TRIGger:CAN:STYPe?
+< L
+= {"ok":"L"}
+@ {"args":{"value":"h"},"command":"trigger.can.signal","op":"invoke"}
+> :TRIGger:CAN:STYPe H
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.baud","op":"invoke"}
+> :TRIGger:CAN:BAUD?
+< 1000000
+= {"ok":"1000000"}
+@ {"args":{"value":1000001},"command":"trigger.can.baud","op":"invoke"}
+> :TRIGger:CAN:BAUD 1000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.baud","op":"invoke"}
+> :TRIGger:CAN:BAUD?
+< 1000001
+= {"ok":"1000001"}
+@ {"args":{"value":1000000},"command":"trigger.can.baud","op":"invoke"}
+> :TRIGger:CAN:BAUD 1000000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.sample_point","op":"invoke"}
+> :TRIGger:CAN:SPOint?
+< 50
+= {"ok":"50"}
+@ {"args":{"value":51},"command":"trigger.can.sample_point","op":"invoke"}
+> :TRIGger:CAN:SPOint 51
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.sample_point","op":"invoke"}
+> :TRIGger:CAN:SPOint?
+< 51
+= {"ok":"51"}
+@ {"args":{"value":50},"command":"trigger.can.sample_point","op":"invoke"}
+> :TRIGger:CAN:SPOint 50
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.when","op":"invoke"}
+> :TRIGger:CAN:WHEN?
+< SOF
+= {"ok":"SOF"}
+@ {"args":{"value":"eof"},"command":"trigger.can.when","op":"invoke"}
+> :TRIGger:CAN:WHEN EOF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.when","op":"invoke"}
+> :TRIGger:CAN:WHEN?
+< EOF
+= {"ok":"EOF"}
+@ {"args":{"value":"sof"},"command":"trigger.can.when","op":"invoke"}
+> :TRIGger:CAN:WHEN SOF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.extended_id","op":"invoke"}
+> :TRIGger:CAN:EXTended?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"trigger.can.extended_id","op":"invoke"}
+> :TRIGger:CAN:EXTended ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.extended_id","op":"invoke"}
+> :TRIGger:CAN:EXTended?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"trigger.can.extended_id","op":"invoke"}
+> :TRIGger:CAN:EXTended OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.define","op":"invoke"}
+> :TRIGger:CAN:DEFine?
+< DATA
+= {"ok":"DATA"}
+@ {"args":{"value":"id"},"command":"trigger.can.define","op":"invoke"}
+> :TRIGger:CAN:DEFine ID
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.define","op":"invoke"}
+> :TRIGger:CAN:DEFine?
+< ID
+= {"ok":"ID"}
+@ {"args":{"value":"data"},"command":"trigger.can.define","op":"invoke"}
+> :TRIGger:CAN:DEFine DATA
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.data_bytes","op":"invoke"}
+> :TRIGger:CAN:DWIDth?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":2},"command":"trigger.can.data_bytes","op":"invoke"}
+> :TRIGger:CAN:DWIDth 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.data_bytes","op":"invoke"}
+> :TRIGger:CAN:DWIDth?
+< 2
+= {"ok":"2"}
+@ {"args":{"value":1},"command":"trigger.can.data_bytes","op":"invoke"}
+> :TRIGger:CAN:DWIDth 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.data","op":"invoke"}
+> :TRIGger:CAN:DATA?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"trigger.can.data","op":"invoke"}
+> :TRIGger:CAN:DATA 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.data","op":"invoke"}
+> :TRIGger:CAN:DATA?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"trigger.can.data","op":"invoke"}
+> :TRIGger:CAN:DATA 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.bit_index","op":"invoke"}
+> :TRIGger:CAN:CURRbit?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"trigger.can.bit_index","op":"invoke"}
+> :TRIGger:CAN:CURRbit 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.bit_index","op":"invoke"}
+> :TRIGger:CAN:CURRbit?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"trigger.can.bit_index","op":"invoke"}
+> :TRIGger:CAN:CURRbit 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.bit","op":"invoke"}
+> :TRIGger:CAN:CODE?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":"1"},"command":"trigger.can.bit","op":"invoke"}
+> :TRIGger:CAN:CODE 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.can.bit","op":"invoke"}
+> :TRIGger:CAN:CODE?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":"0"},"command":"trigger.can.bit","op":"invoke"}
+> :TRIGger:CAN:CODE 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"spi"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE SPI
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.clock","op":"invoke"}
+> :TRIGger:SPI:CLK?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.spi.clock","op":"invoke"}
+> :TRIGger:SPI:CLK CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.clock","op":"invoke"}
+> :TRIGger:SPI:CLK?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.spi.clock","op":"invoke"}
+> :TRIGger:SPI:CLK CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.clock_level","op":"invoke"}
+> :TRIGger:SPI:CLEVel?
+< 1.000000E-2
+= {"ok":"1.000000E-2"}
+@ {"args":{"value":0.02},"command":"trigger.spi.clock_level","op":"invoke"}
+> :TRIGger:SPI:CLEVel 0.02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.clock_level","op":"invoke"}
+> :TRIGger:SPI:CLEVel?
+< 2.000000E-2
+= {"ok":"2.000000E-2"}
+@ {"args":{"value":0.01},"command":"trigger.spi.clock_level","op":"invoke"}
+> :TRIGger:SPI:CLEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.slope","op":"invoke"}
+> :TRIGger:SPI:SLOPe?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.spi.slope","op":"invoke"}
+> :TRIGger:SPI:SLOPe NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.slope","op":"invoke"}
+> :TRIGger:SPI:SLOPe?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.spi.slope","op":"invoke"}
+> :TRIGger:SPI:SLOPe POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.data_line","op":"invoke"}
+> :TRIGger:SPI:MISO?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.spi.data_line","op":"invoke"}
+> :TRIGger:SPI:MISO CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.data_line","op":"invoke"}
+> :TRIGger:SPI:MISO?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.spi.data_line","op":"invoke"}
+> :TRIGger:SPI:MISO CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.data_level","op":"invoke"}
+> :TRIGger:SPI:DLEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.spi.data_level","op":"invoke"}
+> :TRIGger:SPI:DLEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.data_level","op":"invoke"}
+> :TRIGger:SPI:DLEVel?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.spi.data_level","op":"invoke"}
+> :TRIGger:SPI:DLEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.when","op":"invoke"}
+> :TRIGger:SPI:WHEN?
+< CS
+= {"ok":"CS"}
+@ {"args":{"value":"timeout"},"command":"trigger.spi.when","op":"invoke"}
+> :TRIGger:SPI:WHEN TIM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.when","op":"invoke"}
+> :TRIGger:SPI:WHEN?
+< TIM
+= {"ok":"TIM"}
+@ {"args":{"value":"cs"},"command":"trigger.spi.when","op":"invoke"}
+> :TRIGger:SPI:WHEN CS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.cs","op":"invoke"}
+> :TRIGger:SPI:CS?
+< CHAN3
+= {"ok":"CHAN3"}
+@ {"args":{"value":"channel1"},"command":"trigger.spi.cs","op":"invoke"}
+> :TRIGger:SPI:CS CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.cs","op":"invoke"}
+> :TRIGger:SPI:CS?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel3"},"command":"trigger.spi.cs","op":"invoke"}
+> :TRIGger:SPI:CS CHAN3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.cs_level","op":"invoke"}
+> :TRIGger:SPI:SLEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.spi.cs_level","op":"invoke"}
+> :TRIGger:SPI:SLEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.cs_level","op":"invoke"}
+> :TRIGger:SPI:SLEVel?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.spi.cs_level","op":"invoke"}
+> :TRIGger:SPI:SLEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.cs_active","op":"invoke"}
+> :TRIGger:SPI:MODE?
+< LOW
+= {"ok":"LOW"}
+@ {"args":{"value":"high"},"command":"trigger.spi.cs_active","op":"invoke"}
+> :TRIGger:SPI:MODE HIGH
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.cs_active","op":"invoke"}
+> :TRIGger:SPI:MODE?
+< HIGH
+= {"ok":"HIGH"}
+@ {"args":{"value":"low"},"command":"trigger.spi.cs_active","op":"invoke"}
+> :TRIGger:SPI:MODE LOW
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.timeout","op":"invoke"}
+> :TRIGger:SPI:TIMeout?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.spi.timeout","op":"invoke"}
+> :TRIGger:SPI:TIMeout 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.timeout","op":"invoke"}
+> :TRIGger:SPI:TIMeout?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"trigger.spi.timeout","op":"invoke"}
+> :TRIGger:SPI:TIMeout 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.data_bits","op":"invoke"}
+> :TRIGger:SPI:WIDTh?
+< 8
+= {"ok":"8"}
+@ {"args":{"value":9},"command":"trigger.spi.data_bits","op":"invoke"}
+> :TRIGger:SPI:WIDTh 9
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.data_bits","op":"invoke"}
+> :TRIGger:SPI:WIDTh?
+< 9
+= {"ok":"9"}
+@ {"args":{"value":8},"command":"trigger.spi.data_bits","op":"invoke"}
+> :TRIGger:SPI:WIDTh 8
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.data","op":"invoke"}
+> :TRIGger:SPI:DATA?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"trigger.spi.data","op":"invoke"}
+> :TRIGger:SPI:DATA 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.data","op":"invoke"}
+> :TRIGger:SPI:DATA?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"trigger.spi.data","op":"invoke"}
+> :TRIGger:SPI:DATA 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.bit_index","op":"invoke"}
+> :TRIGger:SPI:CURRbit?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"trigger.spi.bit_index","op":"invoke"}
+> :TRIGger:SPI:CURRbit 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.bit_index","op":"invoke"}
+> :TRIGger:SPI:CURRbit?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"trigger.spi.bit_index","op":"invoke"}
+> :TRIGger:SPI:CURRbit 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.bit","op":"invoke"}
+> :TRIGger:SPI:CODE?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":"1"},"command":"trigger.spi.bit","op":"invoke"}
+> :TRIGger:SPI:CODE 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.spi.bit","op":"invoke"}
+> :TRIGger:SPI:CODE?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":"0"},"command":"trigger.spi.bit","op":"invoke"}
+> :TRIGger:SPI:CODE 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"lin"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE LIN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"data"},"command":"trigger.lin.when","op":"invoke"}
+> :TRIGger:LIN:WHEN DATA
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.source","op":"invoke"}
+> :TRIGger:LIN:SOURce?
+< CHAN3
+= {"ok":"CHAN3"}
+@ {"args":{"value":"channel1"},"command":"trigger.lin.source","op":"invoke"}
+> :TRIGger:LIN:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.source","op":"invoke"}
+> :TRIGger:LIN:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel3"},"command":"trigger.lin.source","op":"invoke"}
+> :TRIGger:LIN:SOURce CHAN3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.level","op":"invoke"}
+> :TRIGger:LIN:LEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.lin.level","op":"invoke"}
+> :TRIGger:LIN:LEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.level","op":"invoke"}
+> :TRIGger:LIN:LEVel?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.lin.level","op":"invoke"}
+> :TRIGger:LIN:LEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.standard","op":"invoke"}
+> :TRIGger:LIN:STANdard?
+< BOTH
+= {"ok":"BOTH"}
+@ {"args":{"value":"1x"},"command":"trigger.lin.standard","op":"invoke"}
+> :TRIGger:LIN:STANdard 1X
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.standard","op":"invoke"}
+> :TRIGger:LIN:STANdard?
+< 1X
+= {"ok":"1X"}
+@ {"args":{"value":"both"},"command":"trigger.lin.standard","op":"invoke"}
+> :TRIGger:LIN:STANdard BOTH
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.baud","op":"invoke"}
+> :TRIGger:LIN:BAUD?
+< 9600
+= {"ok":"9600"}
+@ {"args":{"value":9601},"command":"trigger.lin.baud","op":"invoke"}
+> :TRIGger:LIN:BAUD 9601
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.baud","op":"invoke"}
+> :TRIGger:LIN:BAUD?
+< 9601
+= {"ok":"9601"}
+@ {"args":{"value":9600},"command":"trigger.lin.baud","op":"invoke"}
+> :TRIGger:LIN:BAUD 9600
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.sample_point","op":"invoke"}
+> :TRIGger:LIN:SAMPlepoint?
+< 50
+= {"ok":"50"}
+@ {"args":{"value":51},"command":"trigger.lin.sample_point","op":"invoke"}
+> :TRIGger:LIN:SAMPlepoint 51
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.sample_point","op":"invoke"}
+> :TRIGger:LIN:SAMPlepoint?
+< 51
+= {"ok":"51"}
+@ {"args":{"value":50},"command":"trigger.lin.sample_point","op":"invoke"}
+> :TRIGger:LIN:SAMPlepoint 50
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.when","op":"invoke"}
+> :TRIGger:LIN:WHEN?
+< DATA
+= {"ok":"DATA"}
+@ {"args":{"value":"syncbreak"},"command":"trigger.lin.when","op":"invoke"}
+> :TRIGger:LIN:WHEN SYNC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.when","op":"invoke"}
+> :TRIGger:LIN:WHEN?
+< SYNC
+= {"ok":"SYNC"}
+@ {"args":{"value":"data"},"command":"trigger.lin.when","op":"invoke"}
+> :TRIGger:LIN:WHEN DATA
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.error","op":"invoke"}
+> :TRIGger:LIN:ERRor?
+< SYNC
+= {"ok":"SYNC"}
+@ {"args":{"value":"id"},"command":"trigger.lin.error","op":"invoke"}
+> :TRIGger:LIN:ERRor ID
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.error","op":"invoke"}
+> :TRIGger:LIN:ERRor?
+< ID
+= {"ok":"ID"}
+@ {"args":{"value":"sync"},"command":"trigger.lin.error","op":"invoke"}
+> :TRIGger:LIN:ERRor SYNC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.id","op":"invoke"}
+> :TRIGger:LIN:ID?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"trigger.lin.id","op":"invoke"}
+> :TRIGger:LIN:ID 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.id","op":"invoke"}
+> :TRIGger:LIN:ID?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"trigger.lin.id","op":"invoke"}
+> :TRIGger:LIN:ID 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.bit_index","op":"invoke"}
+> :TRIGger:LIN:CURRbit?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"trigger.lin.bit_index","op":"invoke"}
+> :TRIGger:LIN:CURRbit 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.bit_index","op":"invoke"}
+> :TRIGger:LIN:CURRbit?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"trigger.lin.bit_index","op":"invoke"}
+> :TRIGger:LIN:CURRbit 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.bit","op":"invoke"}
+> :TRIGger:LIN:CODE?
+< 255
+= {"ok":"255"}
+@ {"args":{"value":"0"},"command":"trigger.lin.bit","op":"invoke"}
+> :TRIGger:LIN:CODE 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.bit","op":"invoke"}
+> :TRIGger:LIN:CODE?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":"255"},"command":"trigger.lin.bit","op":"invoke"}
+> :TRIGger:LIN:CODE 255
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA?
+< XXXXXXXX
+= {"ok":"XXXXXXXX"}
+@ {"args":{"value":2},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA?
+< XXXXXXXX
+= {"ok":"XXXXXXXX"}
+@ {"args":{"value":0},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA?
+< 00000000
+= {"ok":"00000000"}
+@ {"args":{"value":6},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA 6
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA?
+< 00000110
+= {"ok":"00000110"}
+@ {"args":{"value":2},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA?
+< 00000110
+= {"ok":"00000110"}
+@ {"args":{"value":2},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA?
+< 00000010
+= {"ok":"00000010"}
+@ {"args":{"value":3},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA 3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.lin.data","op":"invoke"}
+> :TRIGger:LIN:DATA?
+< 00000010
+= {"ok":"00000010"}
+@ {"args":{"value":"edge"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE EDGE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE?
+< EDGE
+= {"ok":"EDGE"}
+@ {"args":{"value":"pulse"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE PULS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE?
+< PULS
+= {"ok":"PULS"}
+@ {"args":{"value":"edge"},"command":"trigger.mode","op":"invoke"}
+> :TRIGger:MODE EDGE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.sweep","op":"invoke"}
+> :TRIGger:SWEep?
+< AUTO
+= {"ok":"AUTO"}
+@ {"args":{"value":"normal"},"command":"trigger.sweep","op":"invoke"}
+> :TRIGger:SWEep NORM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.sweep","op":"invoke"}
+> :TRIGger:SWEep?
+< NORM
+= {"ok":"NORM"}
+@ {"args":{"value":"auto"},"command":"trigger.sweep","op":"invoke"}
+> :TRIGger:SWEep AUTO
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.status","op":"invoke"}
+> :TRIGger:STATus?
+< WAIT
+= {"ok":"WAIT"}
+@ {"args":{},"command":"trigger.coupling","op":"invoke"}
+> :TRIGger:COUPling?
+< DC
+= {"ok":"DC"}
+@ {"args":{"value":"ac"},"command":"trigger.coupling","op":"invoke"}
+> :TRIGger:COUPling AC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.coupling","op":"invoke"}
+> :TRIGger:COUPling?
+< AC
+= {"ok":"AC"}
+@ {"args":{"value":"dc"},"command":"trigger.coupling","op":"invoke"}
+> :TRIGger:COUPling DC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.holdoff","op":"invoke"}
+> :TRIGger:HOLDoff?
+< 8.000000E-9
+= {"ok":"8.000000E-9"}
+@ {"args":{"value":1.6e-8},"command":"trigger.holdoff","op":"invoke"}
+> :TRIGger:HOLDoff 0.000000016
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.holdoff","op":"invoke"}
+> :TRIGger:HOLDoff?
+< 1.600000E-8
+= {"ok":"1.600000E-8"}
+@ {"args":{"value":8e-9},"command":"trigger.holdoff","op":"invoke"}
+> :TRIGger:HOLDoff 0.000000008
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.noise_reject","op":"invoke"}
+> :TRIGger:NREJect?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"trigger.noise_reject","op":"invoke"}
+> :TRIGger:NREJect ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.noise_reject","op":"invoke"}
+> :TRIGger:NREJect?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"trigger.noise_reject","op":"invoke"}
+> :TRIGger:NREJect OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.position","op":"invoke"}
+> :TRIGger:POSition?
+< -1.5000E-01
+= {"ok":"-1.5000E-01"}
+@ {"args":{},"command":"trigger.setup_hold.data","op":"invoke"}
+> :TRIGger:SHOLd:DSRC?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.setup_hold.data","op":"invoke"}
+> :TRIGger:SHOLd:DSRC CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.data","op":"invoke"}
+> :TRIGger:SHOLd:DSRC?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.setup_hold.data","op":"invoke"}
+> :TRIGger:SHOLd:DSRC CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.clock","op":"invoke"}
+> :TRIGger:SHOLd:CSRC?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"trigger.setup_hold.clock","op":"invoke"}
+> :TRIGger:SHOLd:CSRC CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.clock","op":"invoke"}
+> :TRIGger:SHOLd:CSRC?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"trigger.setup_hold.clock","op":"invoke"}
+> :TRIGger:SHOLd:CSRC CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.slope","op":"invoke"}
+> :TRIGger:SHOLd:SLOPe?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"trigger.setup_hold.slope","op":"invoke"}
+> :TRIGger:SHOLd:SLOPe NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.slope","op":"invoke"}
+> :TRIGger:SHOLd:SLOPe?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"trigger.setup_hold.slope","op":"invoke"}
+> :TRIGger:SHOLd:SLOPe POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.pattern","op":"invoke"}
+> :TRIGger:SHOLd:PATTern?
+< H
+= {"ok":"H"}
+@ {"args":{"value":"l"},"command":"trigger.setup_hold.pattern","op":"invoke"}
+> :TRIGger:SHOLd:PATTern L
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.pattern","op":"invoke"}
+> :TRIGger:SHOLd:PATTern?
+< L
+= {"ok":"L"}
+@ {"args":{"value":"h"},"command":"trigger.setup_hold.pattern","op":"invoke"}
+> :TRIGger:SHOLd:PATTern H
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.when","op":"invoke"}
+> :TRIGger:SHOLd:TYPE?
+< SET
+= {"ok":"SET"}
+@ {"args":{"value":"hold"},"command":"trigger.setup_hold.when","op":"invoke"}
+> :TRIGger:SHOLd:TYPE HOLD
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.when","op":"invoke"}
+> :TRIGger:SHOLd:TYPE?
+< HOLD
+= {"ok":"HOLD"}
+@ {"args":{"value":"setup"},"command":"trigger.setup_hold.when","op":"invoke"}
+> :TRIGger:SHOLd:TYPE SET
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.setup_time","op":"invoke"}
+> :TRIGger:SHOLd:STIMe?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":4e-6},"command":"trigger.setup_hold.setup_time","op":"invoke"}
+> :TRIGger:SHOLd:STIMe 0.000004
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.setup_time","op":"invoke"}
+> :TRIGger:SHOLd:STIMe?
+< 4.000000E-6
+= {"ok":"4.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.setup_hold.setup_time","op":"invoke"}
+> :TRIGger:SHOLd:STIMe 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.hold_time","op":"invoke"}
+> :TRIGger:SHOLd:HTIMe?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"trigger.setup_hold.hold_time","op":"invoke"}
+> :TRIGger:SHOLd:HTIMe 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.hold_time","op":"invoke"}
+> :TRIGger:SHOLd:HTIMe?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"trigger.setup_hold.hold_time","op":"invoke"}
+> :TRIGger:SHOLd:HTIMe 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.data_level","op":"invoke"}
+> :TRIGger:SHOLd:DLEVel?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"trigger.setup_hold.data_level","op":"invoke"}
+> :TRIGger:SHOLd:DLEVel 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.data_level","op":"invoke"}
+> :TRIGger:SHOLd:DLEVel?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"trigger.setup_hold.data_level","op":"invoke"}
+> :TRIGger:SHOLd:DLEVel 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.clock_level","op":"invoke"}
+> :TRIGger:SHOLd:CLEVel?
+< 1.000000E-2
+= {"ok":"1.000000E-2"}
+@ {"args":{"value":0.02},"command":"trigger.setup_hold.clock_level","op":"invoke"}
+> :TRIGger:SHOLd:CLEVel 0.02
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"trigger.setup_hold.clock_level","op":"invoke"}
+> :TRIGger:SHOLd:CLEVel?
+< 2.000000E-2
+= {"ok":"2.000000E-2"}
+@ {"args":{"value":0.01},"command":"trigger.setup_hold.clock_level","op":"invoke"}
+> :TRIGger:SHOLd:CLEVel 0.01
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}

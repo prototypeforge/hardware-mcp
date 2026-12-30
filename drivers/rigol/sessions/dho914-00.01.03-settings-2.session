@@ -1,0 +1,2317 @@
+# hardware-mcp session transcript v1
+# address: tcp://192.0.2.10:5555
+# unframed: yes
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{"math":1,"value":true},"command":"math.display","op":"invoke"}
+> :MATH1:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":"bpass"},"command":"math.operator","op":"invoke"}
+> :MATH1:OPERator BPAS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":200000.0},"command":"math.filter.frequency_2","op":"invoke"}
+> :MATH1:FILTer:W2 200000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.filter.type","op":"invoke"}
+> :MATH1:FILTer:TYPE?
+< BPAS
+= {"ok":"BPAS"}
+@ {"args":{"math":1,"value":"lpass"},"command":"math.filter.type","op":"invoke"}
+> :MATH1:FILTer:TYPE LPAS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.filter.type","op":"invoke"}
+> :MATH1:FILTer:TYPE?
+< LPAS
+= {"ok":"LPAS"}
+@ {"args":{"math":1,"value":"bpass"},"command":"math.filter.type","op":"invoke"}
+> :MATH1:FILTer:TYPE BPAS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.filter.frequency_1","op":"invoke"}
+> :MATH1:FILTer:W1?
+< 9.899980E+3
+= {"ok":"9.899980E+3"}
+@ {"args":{"math":1,"value":19799.96},"command":"math.filter.frequency_1","op":"invoke"}
+> :MATH1:FILTer:W1 19799.96
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.filter.frequency_1","op":"invoke"}
+> :MATH1:FILTer:W1?
+< 9.899980E+3
+= {"ok":"9.899980E+3"}
+@ {"args":{"math":1,"value":4949.99},"command":"math.filter.frequency_1","op":"invoke"}
+> :MATH1:FILTer:W1 4949.99
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.filter.frequency_1","op":"invoke"}
+> :MATH1:FILTer:W1?
+< 4.950000E+3
+= {"ok":"4.950000E+3"}
+@ {"args":{"math":1,"value":9899.98},"command":"math.filter.frequency_1","op":"invoke"}
+> :MATH1:FILTer:W1 9899.98
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.filter.frequency_2","op":"invoke"}
+> :MATH1:FILTer:W2?
+< 9.999980E+3
+= {"ok":"9.999980E+3"}
+@ {"args":{"math":1,"value":19999.96},"command":"math.filter.frequency_2","op":"invoke"}
+> :MATH1:FILTer:W2 19999.96
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.filter.frequency_2","op":"invoke"}
+> :MATH1:FILTer:W2?
+< 9.999980E+3
+= {"ok":"9.999980E+3"}
+@ {"args":{"math":1,"value":4999.99},"command":"math.filter.frequency_2","op":"invoke"}
+> :MATH1:FILTer:W2 4999.99
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.filter.frequency_2","op":"invoke"}
+> :MATH1:FILTer:W2?
+< 5.000000E+3
+= {"ok":"5.000000E+3"}
+@ {"args":{"math":1,"value":9999.98},"command":"math.filter.frequency_2","op":"invoke"}
+> :MATH1:FILTer:W2 9999.98
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":"fft"},"command":"math.operator","op":"invoke"}
+> :MATH1:OPERator FFT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":true},"command":"math.fft.peaks_enabled","op":"invoke"}
+> :MATH1:FFT:SEARch:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.source","op":"invoke"}
+> :MATH1:FFT:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"math":1,"value":"channel2"},"command":"math.fft.source","op":"invoke"}
+> :MATH1:FFT:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.source","op":"invoke"}
+> :MATH1:FFT:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"math":1,"value":"channel1"},"command":"math.fft.source","op":"invoke"}
+> :MATH1:FFT:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.window","op":"invoke"}
+> :MATH1:FFT:WINDow?
+< HANN
+= {"ok":"HANN"}
+@ {"args":{"math":1,"value":"rectangle"},"command":"math.fft.window","op":"invoke"}
+> :MATH1:FFT:WINDow RECT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.window","op":"invoke"}
+> :MATH1:FFT:WINDow?
+< RECT
+= {"ok":"RECT"}
+@ {"args":{"math":1,"value":"hanning"},"command":"math.fft.window","op":"invoke"}
+> :MATH1:FFT:WINDow HANN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.unit","op":"invoke"}
+> :MATH1:FFT:UNIT?
+< DB
+= {"ok":"DB"}
+@ {"args":{"math":1,"value":"vrms"},"command":"math.fft.unit","op":"invoke"}
+> :MATH1:FFT:UNIT VRMS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.unit","op":"invoke"}
+> :MATH1:FFT:UNIT?
+< VRMS
+= {"ok":"VRMS"}
+@ {"args":{"math":1,"value":"db"},"command":"math.fft.unit","op":"invoke"}
+> :MATH1:FFT:UNIT DB
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.scale","op":"invoke"}
+> :MATH1:FFT:SCALe?
+< 4.380281E+1
+= {"ok":"4.380281E+1"}
+@ {"args":{"math":1,"value":87.60562},"command":"math.fft.scale","op":"invoke"}
+> :MATH1:FFT:SCALe 87.60562
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.scale","op":"invoke"}
+> :MATH1:FFT:SCALe?
+< 8.760562E+1
+= {"ok":"8.760562E+1"}
+@ {"args":{"math":1,"value":43.80281},"command":"math.fft.scale","op":"invoke"}
+> :MATH1:FFT:SCALe 43.80281
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.offset","op":"invoke"}
+> :MATH1:FFT:OFFSet?
+< 1.455813E+2
+= {"ok":"1.455813E+2"}
+@ {"args":{"math":1,"value":291.1626},"command":"math.fft.offset","op":"invoke"}
+> :MATH1:FFT:OFFSet 291.1626
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.offset","op":"invoke"}
+> :MATH1:FFT:OFFSet?
+< 2.911626E+2
+= {"ok":"2.911626E+2"}
+@ {"args":{"math":1,"value":145.5813},"command":"math.fft.offset","op":"invoke"}
+> :MATH1:FFT:OFFSet 145.5813
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.span","op":"invoke"}
+> :MATH1:FFT:HSCale?
+< 2.000000E+3
+= {"ok":"2.000000E+3"}
+@ {"args":{"math":1,"value":4000.0},"command":"math.fft.span","op":"invoke"}
+> :MATH1:FFT:HSCale 4000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.span","op":"invoke"}
+> :MATH1:FFT:HSCale?
+< 4.000000E+3
+= {"ok":"4.000000E+3"}
+@ {"args":{"math":1,"value":2000.0},"command":"math.fft.span","op":"invoke"}
+> :MATH1:FFT:HSCale 2000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.center","op":"invoke"}
+> :MATH1:FFT:HCENter?
+< 2.000000E+3
+= {"ok":"2.000000E+3"}
+@ {"args":{"math":1,"value":4000.0},"command":"math.fft.center","op":"invoke"}
+> :MATH1:FFT:HCENter 4000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.center","op":"invoke"}
+> :MATH1:FFT:HCENter?
+< 4.000000E+3
+= {"ok":"4.000000E+3"}
+@ {"args":{"math":1,"value":2000.0},"command":"math.fft.center","op":"invoke"}
+> :MATH1:FFT:HCENter 2000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.start","op":"invoke"}
+> :MATH1:FFT:FREQuency:STARt?
+< 1.000000E+3
+= {"ok":"1.000000E+3"}
+@ {"args":{"math":1,"value":2000.0},"command":"math.fft.start","op":"invoke"}
+> :MATH1:FFT:FREQuency:STARt 2000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.start","op":"invoke"}
+> :MATH1:FFT:FREQuency:STARt?
+< 2.000000E+3
+= {"ok":"2.000000E+3"}
+@ {"args":{"math":1,"value":1000.0},"command":"math.fft.start","op":"invoke"}
+> :MATH1:FFT:FREQuency:STARt 1000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.stop","op":"invoke"}
+> :MATH1:FFT:FREQuency:END?
+< 3.000000E+3
+= {"ok":"3.000000E+3"}
+@ {"args":{"math":1,"value":6000.0},"command":"math.fft.stop","op":"invoke"}
+> :MATH1:FFT:FREQuency:END 6000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.stop","op":"invoke"}
+> :MATH1:FFT:FREQuency:END?
+< 6.000000E+3
+= {"ok":"6.000000E+3"}
+@ {"args":{"math":1,"value":3000.0},"command":"math.fft.stop","op":"invoke"}
+> :MATH1:FFT:FREQuency:END 3000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks_enabled","op":"invoke"}
+> :MATH1:FFT:SEARch:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"math":1,"value":false},"command":"math.fft.peaks_enabled","op":"invoke"}
+> :MATH1:FFT:SEARch:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks_enabled","op":"invoke"}
+> :MATH1:FFT:SEARch:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"math":1,"value":true},"command":"math.fft.peaks_enabled","op":"invoke"}
+> :MATH1:FFT:SEARch:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks_count","op":"invoke"}
+> :MATH1:FFT:SEARch:NUM?
+< 5
+= {"ok":"5"}
+@ {"args":{"math":1,"value":6},"command":"math.fft.peaks_count","op":"invoke"}
+> :MATH1:FFT:SEARch:NUM 6
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks_count","op":"invoke"}
+> :MATH1:FFT:SEARch:NUM?
+< 6
+= {"ok":"6"}
+@ {"args":{"math":1,"value":5},"command":"math.fft.peaks_count","op":"invoke"}
+> :MATH1:FFT:SEARch:NUM 5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks_threshold","op":"invoke"}
+> :MATH1:FFT:SEARch:THReshold?
+< 5.500000E0
+= {"ok":"5.500000E0"}
+@ {"args":{"math":1,"value":11.0},"command":"math.fft.peaks_threshold","op":"invoke"}
+> :MATH1:FFT:SEARch:THReshold 11
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks_threshold","op":"invoke"}
+> :MATH1:FFT:SEARch:THReshold?
+< 1.100000E+1
+= {"ok":"1.100000E+1"}
+@ {"args":{"math":1,"value":5.5},"command":"math.fft.peaks_threshold","op":"invoke"}
+> :MATH1:FFT:SEARch:THReshold 5.5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks_excursion","op":"invoke"}
+> :MATH1:FFT:SEARch:EXCursion?
+< 1.800000E0
+= {"ok":"1.800000E0"}
+@ {"args":{"math":1,"value":3.6},"command":"math.fft.peaks_excursion","op":"invoke"}
+> :MATH1:FFT:SEARch:EXCursion 3.6
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks_excursion","op":"invoke"}
+> :MATH1:FFT:SEARch:EXCursion?
+< 3.600000E0
+= {"ok":"3.600000E0"}
+@ {"args":{"math":1,"value":1.8},"command":"math.fft.peaks_excursion","op":"invoke"}
+> :MATH1:FFT:SEARch:EXCursion 1.8
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks_order","op":"invoke"}
+> :MATH1:FFT:SEARch:ORDer?
+< AMP
+= {"ok":"AMP"}
+@ {"args":{"math":1,"value":"freqorder"},"command":"math.fft.peaks_order","op":"invoke"}
+> :MATH1:FFT:SEARch:ORDer FREQ
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks_order","op":"invoke"}
+> :MATH1:FFT:SEARch:ORDer?
+< FREQ
+= {"ok":"FREQ"}
+@ {"args":{"math":1,"value":"amporder"},"command":"math.fft.peaks_order","op":"invoke"}
+> :MATH1:FFT:SEARch:ORDer AMP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.fft.peaks","op":"invoke"}
+> :MATH1:FFT:SEARch:RES?
+< 
+= {"ok":""}
+@ {"args":{"math":1,"value":false},"command":"math.fft.peaks_enabled","op":"invoke"}
+> :MATH1:FFT:SEARch:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":"add"},"command":"math.operator","op":"invoke"}
+> :MATH1:OPERator ADD
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"timebase.zoom_enabled","op":"invoke"}
+> :TIMebase:DELay:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.area","op":"invoke"}
+> :MATH1:WAVetype?
+< ZOOM
+= {"ok":"ZOOM"}
+@ {"args":{"math":1,"value":"main"},"command":"math.area","op":"invoke"}
+> :MATH1:WAVetype MAIN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.area","op":"invoke"}
+> :MATH1:WAVetype?
+< MAIN
+= {"ok":"MAIN"}
+@ {"args":{"math":1,"value":"zoom"},"command":"math.area","op":"invoke"}
+> :MATH1:WAVetype ZOOM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":false},"command":"timebase.zoom_enabled","op":"invoke"}
+> :TIMebase:DELay:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.display","op":"invoke"}
+> :MATH1:DISPlay?
+< 1
+= {"ok":"1"}
+@ {"args":{"math":1,"value":false},"command":"math.display","op":"invoke"}
+> :MATH1:DISPlay OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.display","op":"invoke"}
+> :MATH1:DISPlay?
+< 0
+= {"ok":"0"}
+@ {"args":{"math":1,"value":true},"command":"math.display","op":"invoke"}
+> :MATH1:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.operator","op":"invoke"}
+> :MATH1:OPERator?
+< ADD
+= {"ok":"ADD"}
+@ {"args":{"math":1,"value":"subtract"},"command":"math.operator","op":"invoke"}
+> :MATH1:OPERator SUBT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.operator","op":"invoke"}
+> :MATH1:OPERator?
+< SUBT
+= {"ok":"SUBT"}
+@ {"args":{"math":1,"value":"add"},"command":"math.operator","op":"invoke"}
+> :MATH1:OPERator ADD
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.source_a","op":"invoke"}
+> :MATH1:SOURce1?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"math":1,"value":"channel2"},"command":"math.source_a","op":"invoke"}
+> :MATH1:SOURce1 CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.source_a","op":"invoke"}
+> :MATH1:SOURce1?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"math":1,"value":"channel1"},"command":"math.source_a","op":"invoke"}
+> :MATH1:SOURce1 CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.source_b","op":"invoke"}
+> :MATH1:SOURce2?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"math":1,"value":"channel2"},"command":"math.source_b","op":"invoke"}
+> :MATH1:SOURce2 CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.source_b","op":"invoke"}
+> :MATH1:SOURce2?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"math":1,"value":"channel1"},"command":"math.source_b","op":"invoke"}
+> :MATH1:SOURce2 CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.logic_a","op":"invoke"}
+> :MATH1:LSOurce1?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"math":1,"value":"channel2"},"command":"math.logic_a","op":"invoke"}
+> :MATH1:LSOurce1 CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.logic_a","op":"invoke"}
+> :MATH1:LSOurce1?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"math":1,"value":"channel1"},"command":"math.logic_a","op":"invoke"}
+> :MATH1:LSOurce1 CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.logic_b","op":"invoke"}
+> :MATH1:LSOurce2?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"math":1,"value":"channel2"},"command":"math.logic_b","op":"invoke"}
+> :MATH1:LSOurce2 CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.logic_b","op":"invoke"}
+> :MATH1:LSOurce2?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"math":1,"value":"channel1"},"command":"math.logic_b","op":"invoke"}
+> :MATH1:LSOurce2 CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.scale","op":"invoke"}
+> :MATH1:SCALe?
+< 1.456333E-1
+= {"ok":"1.456333E-1"}
+@ {"args":{"math":1,"value":0.2912666},"command":"math.scale","op":"invoke"}
+> :MATH1:SCALe 0.2912666
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.scale","op":"invoke"}
+> :MATH1:SCALe?
+< 2.912666E-1
+= {"ok":"2.912666E-1"}
+@ {"args":{"math":1,"value":0.1456333},"command":"math.scale","op":"invoke"}
+> :MATH1:SCALe 0.1456333
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.offset","op":"invoke"}
+> :MATH1:OFFSet?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"math":1,"value":0.1},"command":"math.offset","op":"invoke"}
+> :MATH1:OFFSet 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.offset","op":"invoke"}
+> :MATH1:OFFSet?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"math":1,"value":0.0},"command":"math.offset","op":"invoke"}
+> :MATH1:OFFSet 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.invert","op":"invoke"}
+> :MATH1:INVert?
+< 0
+= {"ok":"0"}
+@ {"args":{"math":1,"value":true},"command":"math.invert","op":"invoke"}
+> :MATH1:INVert ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.invert","op":"invoke"}
+> :MATH1:INVert?
+< 1
+= {"ok":"1"}
+@ {"args":{"math":1,"value":false},"command":"math.invert","op":"invoke"}
+> :MATH1:INVert OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.grid","op":"invoke"}
+> :MATH1:GRID?
+< FULL
+= {"ok":"FULL"}
+@ {"args":{"math":1,"value":"half"},"command":"math.grid","op":"invoke"}
+> :MATH1:GRID HALF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.grid","op":"invoke"}
+> :MATH1:GRID?
+< HALF
+= {"ok":"HALF"}
+@ {"args":{"math":1,"value":"full"},"command":"math.grid","op":"invoke"}
+> :MATH1:GRID FULL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.expand","op":"invoke"}
+> :MATH1:EXPand?
+< GND
+= {"ok":"GND"}
+@ {"args":{"math":1,"value":"center"},"command":"math.expand","op":"invoke"}
+> :MATH1:EXPand CENT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.expand","op":"invoke"}
+> :MATH1:EXPand?
+< CENT
+= {"ok":"CENT"}
+@ {"args":{"math":1,"value":"gnd"},"command":"math.expand","op":"invoke"}
+> :MATH1:EXPand GND
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.sensitivity","op":"invoke"}
+> :MATH1:SENSitivity?
+< 3.000000E-1
+= {"ok":"3.000000E-1"}
+@ {"args":{"math":1,"value":0.6},"command":"math.sensitivity","op":"invoke"}
+> :MATH1:SENSitivity 0.6
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.sensitivity","op":"invoke"}
+> :MATH1:SENSitivity?
+< 6.000000E-1
+= {"ok":"6.000000E-1"}
+@ {"args":{"math":1,"value":0.3},"command":"math.sensitivity","op":"invoke"}
+> :MATH1:SENSitivity 0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.smoothing","op":"invoke"}
+> :MATH1:DISTance?
+< 5
+= {"ok":"5"}
+@ {"args":{"math":1,"value":6},"command":"math.smoothing","op":"invoke"}
+> :MATH1:DISTance 6
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.smoothing","op":"invoke"}
+> :MATH1:DISTance?
+< 6
+= {"ok":"6"}
+@ {"args":{"math":1,"value":5},"command":"math.smoothing","op":"invoke"}
+> :MATH1:DISTance 5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.threshold_1","op":"invoke"}
+> :MATH1:THReshold1?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"math":1,"value":0.1},"command":"math.threshold_1","op":"invoke"}
+> :MATH1:THReshold1 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.threshold_1","op":"invoke"}
+> :MATH1:THReshold1?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"math":1,"value":0.0},"command":"math.threshold_1","op":"invoke"}
+> :MATH1:THReshold1 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.threshold_2","op":"invoke"}
+> :MATH1:THReshold2?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"math":1,"value":0.1},"command":"math.threshold_2","op":"invoke"}
+> :MATH1:THReshold2 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.threshold_2","op":"invoke"}
+> :MATH1:THReshold2?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"math":1,"value":0.0},"command":"math.threshold_2","op":"invoke"}
+> :MATH1:THReshold2 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.threshold_3","op":"invoke"}
+> :MATH1:THReshold3?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"math":1,"value":0.1},"command":"math.threshold_3","op":"invoke"}
+> :MATH1:THReshold3 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.threshold_3","op":"invoke"}
+> :MATH1:THReshold3?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"math":1,"value":0.0},"command":"math.threshold_3","op":"invoke"}
+> :MATH1:THReshold3 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.threshold_4","op":"invoke"}
+> :MATH1:THReshold4?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"math":1,"value":0.1},"command":"math.threshold_4","op":"invoke"}
+> :MATH1:THReshold4 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.threshold_4","op":"invoke"}
+> :MATH1:THReshold4?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"math":1,"value":0.0},"command":"math.threshold_4","op":"invoke"}
+> :MATH1:THReshold4 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.title","op":"invoke"}
+> :MATH1:WINDow:TITLe?
+< Math1     CH1+CH1     Scale:145.6mV     Sa:20kSa/s
+= {"ok":"Math1     CH1+CH1     Scale:145.6mV     Sa:20kSa/s"}
+@ {"args":{"math":1},"command":"math.label_shown","op":"invoke"}
+> :MATH1:LABel:SHOW?
+< 0
+= {"ok":"0"}
+@ {"args":{"math":1,"value":true},"command":"math.label_shown","op":"invoke"}
+> :MATH1:LABel:SHOW ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1},"command":"math.label_shown","op":"invoke"}
+> :MATH1:LABel:SHOW?
+< 1
+= {"ok":"1"}
+@ {"args":{"math":1,"value":false},"command":"math.label_shown","op":"invoke"}
+> :MATH1:LABel:SHOW OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"math":1,"value":false},"command":"math.display","op":"invoke"}
+> :MATH1:DISPlay OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"manual"},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE MAN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.type","op":"invoke"}
+> :CURSor:MANual:TYPE?
+< TIME
+= {"ok":"TIME"}
+@ {"args":{"value":"amplitude"},"command":"cursor.manual.type","op":"invoke"}
+> :CURSor:MANual:TYPE AMPL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.type","op":"invoke"}
+> :CURSor:MANual:TYPE?
+< AMPL
+= {"ok":"AMPL"}
+@ {"args":{"value":"time"},"command":"cursor.manual.type","op":"invoke"}
+> :CURSor:MANual:TYPE TIME
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.source","op":"invoke"}
+> :CURSor:MANual:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"cursor.manual.source","op":"invoke"}
+> :CURSor:MANual:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.source","op":"invoke"}
+> :CURSor:MANual:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"cursor.manual.source","op":"invoke"}
+> :CURSor:MANual:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.ax","op":"invoke"}
+> :CURSor:MANual:CAX?
+< -1.500000E-1
+= {"ok":"-1.500000E-1"}
+@ {"args":{"value":-0.3},"command":"cursor.manual.ax","op":"invoke"}
+> :CURSor:MANual:CAX -0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.ax","op":"invoke"}
+> :CURSor:MANual:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.15},"command":"cursor.manual.ax","op":"invoke"}
+> :CURSor:MANual:CAX -0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.ay","op":"invoke"}
+> :CURSor:MANual:CAY?
+< 1.500000E-1
+= {"ok":"1.500000E-1"}
+@ {"args":{"value":0.3},"command":"cursor.manual.ay","op":"invoke"}
+> :CURSor:MANual:CAY 0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.ay","op":"invoke"}
+> :CURSor:MANual:CAY?
+< 2.000000E-1
+= {"ok":"2.000000E-1"}
+@ {"args":{"value":0.15},"command":"cursor.manual.ay","op":"invoke"}
+> :CURSor:MANual:CAY 0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.ax_value","op":"invoke"}
+> :CURSor:MANual:AXValue?
+< -1.500E-01
+= {"ok":"-1.500E-01"}
+@ {"args":{},"command":"cursor.manual.ay_value","op":"invoke"}
+> :CURSor:MANual:AYValue?
+< 1.500E-01
+= {"ok":"1.500E-01"}
+@ {"args":{},"command":"cursor.manual.bx","op":"invoke"}
+> :CURSor:MANual:CBX?
+< 1.500000E-1
+= {"ok":"1.500000E-1"}
+@ {"args":{"value":0.3},"command":"cursor.manual.bx","op":"invoke"}
+> :CURSor:MANual:CBX 0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.bx","op":"invoke"}
+> :CURSor:MANual:CBX?
+< 2.495000E-1
+= {"ok":"2.495000E-1"}
+@ {"args":{"value":0.15},"command":"cursor.manual.bx","op":"invoke"}
+> :CURSor:MANual:CBX 0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.by","op":"invoke"}
+> :CURSor:MANual:CBY?
+< -1.500000E-1
+= {"ok":"-1.500000E-1"}
+@ {"args":{"value":-0.3},"command":"cursor.manual.by","op":"invoke"}
+> :CURSor:MANual:CBY -0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.by","op":"invoke"}
+> :CURSor:MANual:CBY?
+< -1.992188E-1
+= {"ok":"-1.992188E-1"}
+@ {"args":{"value":-0.15},"command":"cursor.manual.by","op":"invoke"}
+> :CURSor:MANual:CBY -0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.manual.bx_value","op":"invoke"}
+> :CURSor:MANual:BXValue?
+< 1.500E-01
+= {"ok":"1.500E-01"}
+@ {"args":{},"command":"cursor.manual.by_value","op":"invoke"}
+> :CURSor:MANual:BYValue?
+< -1.500E-01
+= {"ok":"-1.500E-01"}
+@ {"args":{},"command":"cursor.manual.dx","op":"invoke"}
+> :CURSor:MANual:XDELta?
+< 3.000E-01
+= {"ok":"3.000E-01"}
+@ {"args":{},"command":"cursor.manual.frequency","op":"invoke"}
+> :CURSor:MANual:IXDelta?
+< 3.333E+00
+= {"ok":"3.333E+00"}
+@ {"args":{"value":"track"},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE TRAC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -1.500000E-1
+= {"ok":"-1.500000E-1"}
+@ {"args":{"value":-0.3},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX -0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX?
+< -2.500000E-1
+= {"ok":"-2.500000E-1"}
+@ {"args":{"value":-0.15},"command":"cursor.track.ax","op":"invoke"}
+> :CURSor:TRACk:CAX -0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.4369066},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.4369066
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.10922665},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.10922665
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.19660797},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.19660797
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.11845329999999998},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.11845329999999998
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.3184533},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.3184533
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.1984533},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.1984533
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.24029863},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.24029863
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":1e-8},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY 0.00000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.2184533},"command":"cursor.track.ay","op":"invoke"}
+> :CURSor:TRACk:CAY -0.2184533
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.ax_value","op":"invoke"}
+> :CURSor:TRACk:AXValue?
+< -1.500E-01
+= {"ok":"-1.500E-01"}
+@ {"args":{},"command":"cursor.track.ay_value","op":"invoke"}
+> :CURSor:TRACk:AYValue?
+< -2.185E-01
+= {"ok":"-2.185E-01"}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< 1.500000E-1
+= {"ok":"1.500000E-1"}
+@ {"args":{"value":0.3},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX 0.3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX?
+< 2.500000E-1
+= {"ok":"2.500000E-1"}
+@ {"args":{"value":0.15},"command":"cursor.track.bx","op":"invoke"}
+> :CURSor:TRACk:CBX 0.15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.4369066},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.4369066
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.10922665},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.10922665
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.19660797},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.19660797
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.11845329999999998},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.11845329999999998
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.3184533},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.3184533
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.1984533},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.1984533
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.24029863},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.24029863
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":1e-8},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY 0.00000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY?
+< -2.184533E-1
+= {"ok":"-2.184533E-1"}
+@ {"args":{"value":-0.2184533},"command":"cursor.track.by","op":"invoke"}
+> :CURSor:TRACk:CBY -0.2184533
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.bx_value","op":"invoke"}
+> :CURSor:TRACk:BXValue?
+< 1.500E-01
+= {"ok":"1.500E-01"}
+@ {"args":{},"command":"cursor.track.by_value","op":"invoke"}
+> :CURSor:TRACk:BYValue?
+< -2.185E-01
+= {"ok":"-2.185E-01"}
+@ {"args":{},"command":"cursor.track.dx","op":"invoke"}
+> :CURSor:TRACk:XDELta?
+< 3.000E-01
+= {"ok":"3.000E-01"}
+@ {"args":{},"command":"cursor.track.dy","op":"invoke"}
+> :CURSor:TRACk:YDELta?
+< 0.000E+00
+= {"ok":"0.000E+00"}
+@ {"args":{},"command":"cursor.track.frequency","op":"invoke"}
+> :CURSor:TRACk:IXDelta?
+< 3.333E+00
+= {"ok":"3.333E+00"}
+@ {"args":{},"command":"cursor.track.source_a","op":"invoke"}
+> :CURSor:TRACk:SOURce1?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"cursor.track.source_a","op":"invoke"}
+> :CURSor:TRACk:SOURce1 CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.source_a","op":"invoke"}
+> :CURSor:TRACk:SOURce1?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"cursor.track.source_a","op":"invoke"}
+> :CURSor:TRACk:SOURce1 CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.source_b","op":"invoke"}
+> :CURSor:TRACk:SOURce2?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"cursor.track.source_b","op":"invoke"}
+> :CURSor:TRACk:SOURce2 CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.source_b","op":"invoke"}
+> :CURSor:TRACk:SOURce2?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"cursor.track.source_b","op":"invoke"}
+> :CURSor:TRACk:SOURce2 CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE?
+< Y
+= {"ok":"Y"}
+@ {"args":{"value":"x"},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE X
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE?
+< Y
+= {"ok":"Y"}
+@ {"args":{"value":"y"},"command":"cursor.track.axis","op":"invoke"}
+> :CURSor:TRACk:MODE Y
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"off"},"command":"cursor.mode","op":"invoke"}
+> :CURSor:MODE OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"digital.enabled","op":"invoke"}
+> :LA:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"digital.enabled","op":"invoke"}
+> :LA:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"digital.enabled","op":"invoke"}
+> :LA:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"digital.enabled","op":"invoke"}
+> :LA:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"line":"d0"},"command":"digital.display","op":"invoke"}
+> :LA:DIGital:ENABle? D0
+< 0
+= {"ok":"0"}
+@ {"args":{"line":"d0","value":true},"command":"digital.display","op":"invoke"}
+> :LA:DIGital:ENABle D0,ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"line":"d0"},"command":"digital.display","op":"invoke"}
+> :LA:DIGital:ENABle? D0
+< 1
+= {"ok":"1"}
+@ {"args":{"line":"d0","value":false},"command":"digital.display","op":"invoke"}
+> :LA:DIGital:ENABle D0,OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"line":"d0"},"command":"digital.label","op":"invoke"}
+> :LA:DIGital:LABel? D0
+< 
+= {"ok":""}
+@ {"args":{"line":"d0","value":"AB1"},"command":"digital.label","op":"invoke"}
+> :LA:DIGital:LABel D0,AB1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"line":"d0"},"command":"digital.label","op":"invoke"}
+> :LA:DIGital:LABel? D0
+< 
+= {"ok":""}
+@ {"args":{},"command":"digital.active","op":"invoke"}
+> :LA:ACTive?
+< D0
+= {"ok":"D0"}
+@ {"args":{"value":"d1"},"command":"digital.active","op":"invoke"}
+> :LA:ACTive D1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"digital.active","op":"invoke"}
+> :LA:ACTive?
+< D1
+= {"ok":"D1"}
+@ {"args":{"value":"d0"},"command":"digital.active","op":"invoke"}
+> :LA:ACTive D0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"digital.order","op":"invoke"}
+> :LA:AUTosort?
+< D15D0
+= {"ok":"D15D0"}
+@ {"args":{"value":"d0d15"},"command":"digital.order","op":"invoke"}
+> :LA:AUTosort D0D15
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"digital.order","op":"invoke"}
+> :LA:AUTosort?
+< D0D15
+= {"ok":"D0D15"}
+@ {"args":{"value":"d15d0"},"command":"digital.order","op":"invoke"}
+> :LA:AUTosort D15D0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"digital.size","op":"invoke"}
+> :LA:SIZE?
+< MED
+= {"ok":"MED"}
+@ {"args":{"value":"small"},"command":"digital.size","op":"invoke"}
+> :LA:SIZE SMAL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"digital.size","op":"invoke"}
+> :LA:SIZE?
+< SMAL
+= {"ok":"SMAL"}
+@ {"args":{"value":"medium"},"command":"digital.size","op":"invoke"}
+> :LA:SIZE MED
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"pod":1},"command":"digital.pod_display","op":"invoke"}
+> :LA:POD1:DISPlay?
+< 0
+= {"ok":"0"}
+@ {"args":{"pod":1,"value":true},"command":"digital.pod_display","op":"invoke"}
+> :LA:POD1:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"pod":1},"command":"digital.pod_display","op":"invoke"}
+> :LA:POD1:DISPlay?
+< 0
+= {"ok":"0"}
+@ {"args":{"pod":1,"value":false},"command":"digital.pod_display","op":"invoke"}
+> :LA:POD1:DISPlay OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"pod":1},"command":"digital.threshold","op":"invoke"}
+> :LA:POD1:THReshold?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"pod":1,"value":0.1},"command":"digital.threshold","op":"invoke"}
+> :LA:POD1:THReshold 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"pod":1},"command":"digital.threshold","op":"invoke"}
+> :LA:POD1:THReshold?
+< 1.000000E+17
+= {"ok":"1.000000E+17"}
+@ {"args":{"pod":1,"value":0.0},"command":"digital.threshold","op":"invoke"}
+> :LA:POD1:THReshold 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.data","op":"invoke"}
+> :BUS1:DATA?
+<# bnVsbA==
+= {"ok":"null"}
+@ {"args":{"bus":1,"value":"parallel"},"command":"bus.type","op":"invoke"}
+> :BUS1:MODE PAR
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.source","op":"invoke"}
+> :BUS1:PARallel:BUS?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"d7d0"},"command":"bus.parallel.source","op":"invoke"}
+> :BUS1:PARallel:BUS D7D0
+> SYSTem:ERRor?
+< -222,"Data out of range"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -222 \"Data out of range\""}
+@ {"args":{"bus":1,"value":"d15d8"},"command":"bus.parallel.source","op":"invoke"}
+> :BUS1:PARallel:BUS D15D8
+> SYSTem:ERRor?
+< -222,"Data out of range"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -222 \"Data out of range\""}
+@ {"args":{"bus":1,"value":"d15d0"},"command":"bus.parallel.source","op":"invoke"}
+> :BUS1:PARallel:BUS D15D0
+> SYSTem:ERRor?
+< -222,"Data out of range"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -222 \"Data out of range\""}
+@ {"args":{"bus":1,"value":"d0d7"},"command":"bus.parallel.source","op":"invoke"}
+> :BUS1:PARallel:BUS D0D7
+> SYSTem:ERRor?
+< -222,"Data out of range"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -222 \"Data out of range\""}
+@ {"args":{"bus":1,"value":"d8d15"},"command":"bus.parallel.source","op":"invoke"}
+> :BUS1:PARallel:BUS D8D15
+> SYSTem:ERRor?
+< -222,"Data out of range"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -222 \"Data out of range\""}
+@ {"args":{"bus":1,"value":"d0d15"},"command":"bus.parallel.source","op":"invoke"}
+> :BUS1:PARallel:BUS D0D15
+> SYSTem:ERRor?
+< -222,"Data out of range"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -222 \"Data out of range\""}
+@ {"args":{"bus":1,"value":"channel2"},"command":"bus.parallel.source","op":"invoke"}
+> :BUS1:PARallel:BUS CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.source","op":"invoke"}
+> :BUS1:PARallel:BUS?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.parallel.source","op":"invoke"}
+> :BUS1:PARallel:BUS CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.clock","op":"invoke"}
+> :BUS1:PARallel:CLK?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.parallel.clock","op":"invoke"}
+> :BUS1:PARallel:CLK CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.clock","op":"invoke"}
+> :BUS1:PARallel:CLK?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"off"},"command":"bus.parallel.clock","op":"invoke"}
+> :BUS1:PARallel:CLK OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.slope","op":"invoke"}
+> :BUS1:PARallel:SLOPe?
+< POS
+= {"ok":"POS"}
+@ {"args":{"bus":1,"value":"negative"},"command":"bus.parallel.slope","op":"invoke"}
+> :BUS1:PARallel:SLOPe NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.slope","op":"invoke"}
+> :BUS1:PARallel:SLOPe?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"bus":1,"value":"positive"},"command":"bus.parallel.slope","op":"invoke"}
+> :BUS1:PARallel:SLOPe POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.width","op":"invoke"}
+> :BUS1:PARallel:WIDTh?
+< 1
+= {"ok":"1"}
+@ {"args":{"bus":1,"value":2},"command":"bus.parallel.width","op":"invoke"}
+> :BUS1:PARallel:WIDTh 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.width","op":"invoke"}
+> :BUS1:PARallel:WIDTh?
+< 2
+= {"ok":"2"}
+@ {"args":{"bus":1,"value":1},"command":"bus.parallel.width","op":"invoke"}
+> :BUS1:PARallel:WIDTh 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX?
+< 0
+= {"ok":"0"}
+@ {"args":{"bus":1,"value":1},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX?
+< 0
+= {"ok":"0"}
+@ {"args":{"bus":1,"value":2},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX?
+< 0
+= {"ok":"0"}
+@ {"args":{"bus":1,"value":2},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX?
+< 0
+= {"ok":"0"}
+@ {"args":{"bus":1,"value":0},"command":"bus.parallel.bit_index","op":"invoke"}
+> :BUS1:PARallel:BITX 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.bit_source","op":"invoke"}
+> :BUS1:PARallel:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"channel2"},"command":"bus.parallel.bit_source","op":"invoke"}
+> :BUS1:PARallel:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.bit_source","op":"invoke"}
+> :BUS1:PARallel:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.parallel.bit_source","op":"invoke"}
+> :BUS1:PARallel:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.bit_order","op":"invoke"}
+> :BUS1:PARallel:ENDian?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"bus":1,"value":"positive"},"command":"bus.parallel.bit_order","op":"invoke"}
+> :BUS1:PARallel:ENDian POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.bit_order","op":"invoke"}
+> :BUS1:PARallel:ENDian?
+< POS
+= {"ok":"POS"}
+@ {"args":{"bus":1,"value":"negative"},"command":"bus.parallel.bit_order","op":"invoke"}
+> :BUS1:PARallel:ENDian NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.polarity","op":"invoke"}
+> :BUS1:PARallel:POLarity?
+< POS
+= {"ok":"POS"}
+@ {"args":{"bus":1,"value":"negative"},"command":"bus.parallel.polarity","op":"invoke"}
+> :BUS1:PARallel:POLarity NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.parallel.polarity","op":"invoke"}
+> :BUS1:PARallel:POLarity?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"bus":1,"value":"positive"},"command":"bus.parallel.polarity","op":"invoke"}
+> :BUS1:PARallel:POLarity POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.type","op":"invoke"}
+> :BUS1:MODE?
+< PAR
+= {"ok":"PAR"}
+@ {"args":{"bus":1,"value":"rs232"},"command":"bus.type","op":"invoke"}
+> :BUS1:MODE RS232
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.type","op":"invoke"}
+> :BUS1:MODE?
+< RS232
+= {"ok":"RS232"}
+@ {"args":{"bus":1,"value":"parallel"},"command":"bus.type","op":"invoke"}
+> :BUS1:MODE PAR
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.display","op":"invoke"}
+> :BUS1:DISPlay?
+< 0
+= {"ok":"0"}
+@ {"args":{"bus":1,"value":true},"command":"bus.display","op":"invoke"}
+> :BUS1:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.display","op":"invoke"}
+> :BUS1:DISPlay?
+< 1
+= {"ok":"1"}
+@ {"args":{"bus":1,"value":false},"command":"bus.display","op":"invoke"}
+> :BUS1:DISPlay OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.format","op":"invoke"}
+> :BUS1:FORMat?
+< HEX
+= {"ok":"HEX"}
+@ {"args":{"bus":1,"value":"ascii"},"command":"bus.format","op":"invoke"}
+> :BUS1:FORMat ASC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.format","op":"invoke"}
+> :BUS1:FORMat?
+< ASC
+= {"ok":"ASC"}
+@ {"args":{"bus":1,"value":"hex"},"command":"bus.format","op":"invoke"}
+> :BUS1:FORMat HEX
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.table","op":"invoke"}
+> :BUS1:EVENt?
+< 0
+= {"ok":"0"}
+@ {"args":{"bus":1,"value":true},"command":"bus.table","op":"invoke"}
+> :BUS1:EVENt ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.table","op":"invoke"}
+> :BUS1:EVENt?
+< 1
+= {"ok":"1"}
+@ {"args":{"bus":1,"value":false},"command":"bus.table","op":"invoke"}
+> :BUS1:EVENt OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.label","op":"invoke"}
+> :BUS1:LABel?
+< 1
+= {"ok":"1"}
+@ {"args":{"bus":1,"value":false},"command":"bus.label","op":"invoke"}
+> :BUS1:LABel OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.label","op":"invoke"}
+> :BUS1:LABel?
+< 0
+= {"ok":"0"}
+@ {"args":{"bus":1,"value":true},"command":"bus.label","op":"invoke"}
+> :BUS1:LABel ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.position","op":"invoke"}
+> :BUS1:POSition?
+< 0
+= {"ok":"0"}
+@ {"args":{"bus":1,"value":1},"command":"bus.position","op":"invoke"}
+> :BUS1:POSition 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.position","op":"invoke"}
+> :BUS1:POSition?
+< 1
+= {"ok":"1"}
+@ {"args":{"bus":1,"value":0},"command":"bus.position","op":"invoke"}
+> :BUS1:POSition 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1,"line":"pal"},"command":"bus.threshold","op":"invoke"}
+> :BUS1:THReshold? PAL
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"bus":1,"line":"pal","value":0.1},"command":"bus.threshold","op":"invoke"}
+> :BUS1:THReshold 0.1,PAL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1,"line":"pal"},"command":"bus.threshold","op":"invoke"}
+> :BUS1:THReshold? PAL
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"bus":1,"line":"pal","value":0.0},"command":"bus.threshold","op":"invoke"}
+> :BUS1:THReshold 0,PAL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.tx","op":"invoke"}
+> :BUS1:RS232:TX?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"channel2"},"command":"bus.rs232.tx","op":"invoke"}
+> :BUS1:RS232:TX CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.tx","op":"invoke"}
+> :BUS1:RS232:TX?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.rs232.tx","op":"invoke"}
+> :BUS1:RS232:TX CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.rx","op":"invoke"}
+> :BUS1:RS232:RX?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.rs232.rx","op":"invoke"}
+> :BUS1:RS232:RX CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.rx","op":"invoke"}
+> :BUS1:RS232:RX?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"off"},"command":"bus.rs232.rx","op":"invoke"}
+> :BUS1:RS232:RX OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.polarity","op":"invoke"}
+> :BUS1:RS232:POLarity?
+< POS
+= {"ok":"POS"}
+@ {"args":{"bus":1,"value":"negative"},"command":"bus.rs232.polarity","op":"invoke"}
+> :BUS1:RS232:POLarity NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.polarity","op":"invoke"}
+> :BUS1:RS232:POLarity?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"bus":1,"value":"positive"},"command":"bus.rs232.polarity","op":"invoke"}
+> :BUS1:RS232:POLarity POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.parity","op":"invoke"}
+> :BUS1:RS232:PARity?
+< NONE
+= {"ok":"NONE"}
+@ {"args":{"bus":1,"value":"odd"},"command":"bus.rs232.parity","op":"invoke"}
+> :BUS1:RS232:PARity ODD
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.parity","op":"invoke"}
+> :BUS1:RS232:PARity?
+< ODD
+= {"ok":"ODD"}
+@ {"args":{"bus":1,"value":"none"},"command":"bus.rs232.parity","op":"invoke"}
+> :BUS1:RS232:PARity NONE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.bit_order","op":"invoke"}
+> :BUS1:RS232:ENDian?
+< LSB
+= {"ok":"LSB"}
+@ {"args":{"bus":1,"value":"msb"},"command":"bus.rs232.bit_order","op":"invoke"}
+> :BUS1:RS232:ENDian MSB
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.bit_order","op":"invoke"}
+> :BUS1:RS232:ENDian?
+< MSB
+= {"ok":"MSB"}
+@ {"args":{"bus":1,"value":"lsb"},"command":"bus.rs232.bit_order","op":"invoke"}
+> :BUS1:RS232:ENDian LSB
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.baud","op":"invoke"}
+> :BUS1:RS232:BAUD?
+< 9600
+= {"ok":"9600"}
+@ {"args":{"bus":1,"value":9601},"command":"bus.rs232.baud","op":"invoke"}
+> :BUS1:RS232:BAUD 9601
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.baud","op":"invoke"}
+> :BUS1:RS232:BAUD?
+< 9601
+= {"ok":"9601"}
+@ {"args":{"bus":1,"value":9600},"command":"bus.rs232.baud","op":"invoke"}
+> :BUS1:RS232:BAUD 9600
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.data_bits","op":"invoke"}
+> :BUS1:RS232:DBITs?
+< 8
+= {"ok":"8"}
+@ {"args":{"bus":1,"value":"5"},"command":"bus.rs232.data_bits","op":"invoke"}
+> :BUS1:RS232:DBITs 5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.data_bits","op":"invoke"}
+> :BUS1:RS232:DBITs?
+< 5
+= {"ok":"5"}
+@ {"args":{"bus":1,"value":"8"},"command":"bus.rs232.data_bits","op":"invoke"}
+> :BUS1:RS232:DBITs 8
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.stop_bits","op":"invoke"}
+> :BUS1:RS232:SBITs?
+< 1
+= {"ok":"1"}
+@ {"args":{"bus":1,"value":"1.5"},"command":"bus.rs232.stop_bits","op":"invoke"}
+> :BUS1:RS232:SBITs 1.5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.rs232.stop_bits","op":"invoke"}
+> :BUS1:RS232:SBITs?
+< 1.5
+= {"ok":"1.5"}
+@ {"args":{"bus":1,"value":"1"},"command":"bus.rs232.stop_bits","op":"invoke"}
+> :BUS1:RS232:SBITs 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.i2c.scl","op":"invoke"}
+> :BUS1:IIC:SCLK:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"channel2"},"command":"bus.i2c.scl","op":"invoke"}
+> :BUS1:IIC:SCLK:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.i2c.scl","op":"invoke"}
+> :BUS1:IIC:SCLK:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.i2c.scl","op":"invoke"}
+> :BUS1:IIC:SCLK:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.i2c.sda","op":"invoke"}
+> :BUS1:IIC:SDA:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.i2c.sda","op":"invoke"}
+> :BUS1:IIC:SDA:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.i2c.sda","op":"invoke"}
+> :BUS1:IIC:SDA:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"channel2"},"command":"bus.i2c.sda","op":"invoke"}
+> :BUS1:IIC:SDA:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.i2c.swap","op":"invoke"}
+> :BUS1:IIC:EXCHange?
+< 0
+= {"ok":"0"}
+@ {"args":{"bus":1,"value":true},"command":"bus.i2c.swap","op":"invoke"}
+> :BUS1:IIC:EXCHange ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.i2c.swap","op":"invoke"}
+> :BUS1:IIC:EXCHange?
+< 1
+= {"ok":"1"}
+@ {"args":{"bus":1,"value":false},"command":"bus.i2c.swap","op":"invoke"}
+> :BUS1:IIC:EXCHange OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.i2c.address","op":"invoke"}
+> :BUS1:IIC:ADDRess?
+< NORM
+= {"ok":"NORM"}
+@ {"args":{"bus":1,"value":"rw"},"command":"bus.i2c.address","op":"invoke"}
+> :BUS1:IIC:ADDRess RW
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.i2c.address","op":"invoke"}
+> :BUS1:IIC:ADDRess?
+< RW
+= {"ok":"RW"}
+@ {"args":{"bus":1,"value":"normal"},"command":"bus.i2c.address","op":"invoke"}
+> :BUS1:IIC:ADDRess NORM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.clock","op":"invoke"}
+> :BUS1:SPI:SCLK:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"channel2"},"command":"bus.spi.clock","op":"invoke"}
+> :BUS1:SPI:SCLK:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.clock","op":"invoke"}
+> :BUS1:SPI:SCLK:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.spi.clock","op":"invoke"}
+> :BUS1:SPI:SCLK:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.slope","op":"invoke"}
+> :BUS1:SPI:SCLK:SLOPe?
+< POS
+= {"ok":"POS"}
+@ {"args":{"bus":1,"value":"negative"},"command":"bus.spi.slope","op":"invoke"}
+> :BUS1:SPI:SCLK:SLOPe NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.slope","op":"invoke"}
+> :BUS1:SPI:SCLK:SLOPe?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"bus":1,"value":"positive"},"command":"bus.spi.slope","op":"invoke"}
+> :BUS1:SPI:SCLK:SLOPe POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.miso","op":"invoke"}
+> :BUS1:SPI:MISO:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.spi.miso","op":"invoke"}
+> :BUS1:SPI:MISO:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.miso","op":"invoke"}
+> :BUS1:SPI:MISO:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"channel2"},"command":"bus.spi.miso","op":"invoke"}
+> :BUS1:SPI:MISO:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.mosi","op":"invoke"}
+> :BUS1:SPI:MOSI:SOURce?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.spi.mosi","op":"invoke"}
+> :BUS1:SPI:MOSI:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.mosi","op":"invoke"}
+> :BUS1:SPI:MOSI:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"off"},"command":"bus.spi.mosi","op":"invoke"}
+> :BUS1:SPI:MOSI:SOURce OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.miso_polarity","op":"invoke"}
+> :BUS1:SPI:MISO:POLarity?
+< HIGH
+= {"ok":"HIGH"}
+@ {"args":{"bus":1,"value":"low"},"command":"bus.spi.miso_polarity","op":"invoke"}
+> :BUS1:SPI:MISO:POLarity LOW
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.miso_polarity","op":"invoke"}
+> :BUS1:SPI:MISO:POLarity?
+< LOW
+= {"ok":"LOW"}
+@ {"args":{"bus":1,"value":"high"},"command":"bus.spi.miso_polarity","op":"invoke"}
+> :BUS1:SPI:MISO:POLarity HIGH
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.mosi_polarity","op":"invoke"}
+> :BUS1:SPI:MOSI:POLarity?
+< HIGH
+= {"ok":"HIGH"}
+@ {"args":{"bus":1,"value":"low"},"command":"bus.spi.mosi_polarity","op":"invoke"}
+> :BUS1:SPI:MOSI:POLarity LOW
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.mosi_polarity","op":"invoke"}
+> :BUS1:SPI:MOSI:POLarity?
+< LOW
+= {"ok":"LOW"}
+@ {"args":{"bus":1,"value":"high"},"command":"bus.spi.mosi_polarity","op":"invoke"}
+> :BUS1:SPI:MOSI:POLarity HIGH
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.data_bits","op":"invoke"}
+> :BUS1:SPI:DBITs?
+< 8
+= {"ok":"8"}
+@ {"args":{"bus":1,"value":9},"command":"bus.spi.data_bits","op":"invoke"}
+> :BUS1:SPI:DBITs 9
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.data_bits","op":"invoke"}
+> :BUS1:SPI:DBITs?
+< 9
+= {"ok":"9"}
+@ {"args":{"bus":1,"value":8},"command":"bus.spi.data_bits","op":"invoke"}
+> :BUS1:SPI:DBITs 8
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.bit_order","op":"invoke"}
+> :BUS1:SPI:ENDian?
+< MSB
+= {"ok":"MSB"}
+@ {"args":{"bus":1,"value":"lsb"},"command":"bus.spi.bit_order","op":"invoke"}
+> :BUS1:SPI:ENDian LSB
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.bit_order","op":"invoke"}
+> :BUS1:SPI:ENDian?
+< LSB
+= {"ok":"LSB"}
+@ {"args":{"bus":1,"value":"msb"},"command":"bus.spi.bit_order","op":"invoke"}
+> :BUS1:SPI:ENDian MSB
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.frame","op":"invoke"}
+> :BUS1:SPI:MODE?
+< CS
+= {"ok":"CS"}
+@ {"args":{"bus":1,"value":"timeout"},"command":"bus.spi.frame","op":"invoke"}
+> :BUS1:SPI:MODE TIM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.frame","op":"invoke"}
+> :BUS1:SPI:MODE?
+< TIM
+= {"ok":"TIM"}
+@ {"args":{"bus":1,"value":"cs"},"command":"bus.spi.frame","op":"invoke"}
+> :BUS1:SPI:MODE CS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.timeout","op":"invoke"}
+> :BUS1:SPI:TIMeout:TIME?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"bus":1,"value":2e-6},"command":"bus.spi.timeout","op":"invoke"}
+> :BUS1:SPI:TIMeout:TIME 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.timeout","op":"invoke"}
+> :BUS1:SPI:TIMeout:TIME?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"bus":1,"value":1e-6},"command":"bus.spi.timeout","op":"invoke"}
+> :BUS1:SPI:TIMeout:TIME 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.cs","op":"invoke"}
+> :BUS1:SPI:SS:SOURce?
+< CHAN3
+= {"ok":"CHAN3"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.spi.cs","op":"invoke"}
+> :BUS1:SPI:SS:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.cs","op":"invoke"}
+> :BUS1:SPI:SS:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"channel3"},"command":"bus.spi.cs","op":"invoke"}
+> :BUS1:SPI:SS:SOURce CHAN3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.cs_active","op":"invoke"}
+> :BUS1:SPI:SS:POLarity?
+< LOW
+= {"ok":"LOW"}
+@ {"args":{"bus":1,"value":"high"},"command":"bus.spi.cs_active","op":"invoke"}
+> :BUS1:SPI:SS:POLarity HIGH
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.spi.cs_active","op":"invoke"}
+> :BUS1:SPI:SS:POLarity?
+< HIGH
+= {"ok":"HIGH"}
+@ {"args":{"bus":1,"value":"low"},"command":"bus.spi.cs_active","op":"invoke"}
+> :BUS1:SPI:SS:POLarity LOW
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.can.source","op":"invoke"}
+> :BUS1:CAN:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"channel2"},"command":"bus.can.source","op":"invoke"}
+> :BUS1:CAN:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.can.source","op":"invoke"}
+> :BUS1:CAN:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.can.source","op":"invoke"}
+> :BUS1:CAN:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.can.signal","op":"invoke"}
+> :BUS1:CAN:STYPe?
+< CANH
+= {"ok":"CANH"}
+@ {"args":{"bus":1,"value":"tx"},"command":"bus.can.signal","op":"invoke"}
+> :BUS1:CAN:STYPe TX
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.can.signal","op":"invoke"}
+> :BUS1:CAN:STYPe?
+< TX
+= {"ok":"TX"}
+@ {"args":{"bus":1,"value":"canh"},"command":"bus.can.signal","op":"invoke"}
+> :BUS1:CAN:STYPe CANH
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.can.baud","op":"invoke"}
+> :BUS1:CAN:BAUD?
+< 1000000
+= {"ok":"1000000"}
+@ {"args":{"bus":1,"value":1000001},"command":"bus.can.baud","op":"invoke"}
+> :BUS1:CAN:BAUD 1000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.can.baud","op":"invoke"}
+> :BUS1:CAN:BAUD?
+< 1000001
+= {"ok":"1000001"}
+@ {"args":{"bus":1,"value":1000000},"command":"bus.can.baud","op":"invoke"}
+> :BUS1:CAN:BAUD 1000000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.can.sample_point","op":"invoke"}
+> :BUS1:CAN:SPOint?
+< 50
+= {"ok":"50"}
+@ {"args":{"bus":1,"value":51},"command":"bus.can.sample_point","op":"invoke"}
+> :BUS1:CAN:SPOint 51
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.can.sample_point","op":"invoke"}
+> :BUS1:CAN:SPOint?
+< 51
+= {"ok":"51"}
+@ {"args":{"bus":1,"value":50},"command":"bus.can.sample_point","op":"invoke"}
+> :BUS1:CAN:SPOint 50
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.lin.source","op":"invoke"}
+> :BUS1:LIN:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"bus":1,"value":"channel2"},"command":"bus.lin.source","op":"invoke"}
+> :BUS1:LIN:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.lin.source","op":"invoke"}
+> :BUS1:LIN:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"bus":1,"value":"channel1"},"command":"bus.lin.source","op":"invoke"}
+> :BUS1:LIN:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.lin.parity","op":"invoke"}
+> :BUS1:LIN:PARity?
+< 0
+= {"ok":"0"}
+@ {"args":{"bus":1,"value":true},"command":"bus.lin.parity","op":"invoke"}
+> :BUS1:LIN:PARity ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.lin.parity","op":"invoke"}
+> :BUS1:LIN:PARity?
+< 1
+= {"ok":"1"}
+@ {"args":{"bus":1,"value":false},"command":"bus.lin.parity","op":"invoke"}
+> :BUS1:LIN:PARity OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.lin.standard","op":"invoke"}
+> :BUS1:LIN:STANdard?
+< MIX
+= {"ok":"MIX"}
+@ {"args":{"bus":1,"value":"v1x"},"command":"bus.lin.standard","op":"invoke"}
+> :BUS1:LIN:STANdard V1X
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1},"command":"bus.lin.standard","op":"invoke"}
+> :BUS1:LIN:STANdard?
+< V1X
+= {"ok":"V1X"}
+@ {"args":{"bus":1,"value":"mixed"},"command":"bus.lin.standard","op":"invoke"}
+> :BUS1:LIN:STANdard MIX
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.source","op":"invoke"}
+> :REFerence:SOURce? 1
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"ref":1,"value":"channel2"},"command":"reference.source","op":"invoke"}
+> :REFerence:SOURce 1,CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.source","op":"invoke"}
+> :REFerence:SOURce? 1
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"ref":1,"value":"channel1"},"command":"reference.source","op":"invoke"}
+> :REFerence:SOURce 1,CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.scale","op":"invoke"}
+> :REFerence:VSCale? 1
+< 5.000000E-2
+= {"ok":"5.000000E-2"}
+@ {"args":{"ref":1,"value":0.1},"command":"reference.scale","op":"invoke"}
+> :REFerence:VSCale 1,0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.scale","op":"invoke"}
+> :REFerence:VSCale? 1
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"ref":1,"value":0.05},"command":"reference.scale","op":"invoke"}
+> :REFerence:VSCale 1,0.05
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.offset","op":"invoke"}
+> :REFerence:VOFFset? 1
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"ref":1,"value":0.1},"command":"reference.offset","op":"invoke"}
+> :REFerence:VOFFset 1,0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.offset","op":"invoke"}
+> :REFerence:VOFFset? 1
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"ref":1,"value":0.0},"command":"reference.offset","op":"invoke"}
+> :REFerence:VOFFset 1,0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.color","op":"invoke"}
+> :REFerence:COLor? 1
+< GRAY
+= {"ok":"GRAY"}
+@ {"args":{"ref":1,"value":"green"},"command":"reference.color","op":"invoke"}
+> :REFerence:COLor 1,GRE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.color","op":"invoke"}
+> :REFerence:COLor? 1
+< GREE
+= {"ok":"GREE"}
+@ {"args":{"ref":1,"value":"gray"},"command":"reference.color","op":"invoke"}
+> :REFerence:COLor 1,GRAY
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.label","op":"invoke"}
+> :REFerence:LABel:CONTent? 1
+< REF1
+= {"ok":"REF1"}
+@ {"args":{"ref":1,"value":"AB1"},"command":"reference.label","op":"invoke"}
+> :REFerence:LABel:CONTent 1,AB1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"ref":1},"command":"reference.label","op":"invoke"}
+> :REFerence:LABel:CONTent? 1
+< AB1
+= {"ok":"AB1"}
+@ {"args":{"ref":1,"value":"REF1"},"command":"reference.label","op":"invoke"}
+> :REFerence:LABel:CONTent 1,REF1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"reference.labels_shown","op":"invoke"}
+> :REFerence:LABel:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"reference.labels_shown","op":"invoke"}
+> :REFerence:LABel:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"reference.labels_shown","op":"invoke"}
+> :REFerence:LABel:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"reference.labels_shown","op":"invoke"}
+> :REFerence:LABel:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"lan.status","op":"invoke"}
+> :LAN:STATus?
+< CONNECTED
+= {"ok":"CONNECTED"}
+@ {"args":{},"command":"lan.visa","op":"invoke"}
+> :LAN:VISA?
+< TCPIP::192.0.2.10::INSTR
+= {"ok":"TCPIP::192.0.2.10::INSTR"}
+@ {"args":{},"command":"lan.mac","op":"invoke"}
+> :LAN:MAC?
+< 00:19:AF:00:00:00
+= {"ok":"00:19:AF:00:00:00"}
+@ {"args":{},"command":"lan.dhcp_server","op":"invoke"}
+> :LAN:DSERver?
+< 192.0.2.10
+= {"ok":"192.0.2.10"}

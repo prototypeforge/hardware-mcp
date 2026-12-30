@@ -1,0 +1,123 @@
+# hardware-mcp session transcript v1
+# address: tcp://192.0.2.10:5555
+# unframed: yes
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{},"command":"system.reset","op":"invoke"}
+> *RST
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"save.overwrite","op":"invoke"}
+> :SAVE:OVERlap ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"path":"C:/hwmcp1.png"},"command":"save.image","op":"invoke"}
+> :SAVE:IMAGe C:/hwmcp1.png
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 1
+= {"ok":"1"}
+@ {"args":{"path":"C:/hwmcp1.csv"},"command":"save.screen_waveform","op":"invoke"}
+> :SAVE:WAVeform C:/hwmcp1.csv
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 1
+= {"ok":"1"}
+@ {"args":{"path":"C:/hwmcp2.csv"},"command":"save.memory_waveform","op":"invoke"}
+> :SAVE:MEMory:WAVeform C:/hwmcp2.csv
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 1
+= {"ok":"1"}
+@ {"args":{"bus":1,"value":"rs232"},"command":"bus.type","op":"invoke"}
+> :BUS1:MODE RS232
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1,"value":true},"command":"bus.display","op":"invoke"}
+> :BUS1:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1,"value":true},"command":"bus.table","op":"invoke"}
+> :BUS1:EVENt ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1,"path":"C:/hwmcp3.csv"},"command":"bus.export","op":"invoke"}
+> :BUS1:EEXPort C:/hwmcp3.csv
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 1
+= {"ok":"1"}
+@ {"args":{"bus":1,"value":false},"command":"bus.table","op":"invoke"}
+> :BUS1:EVENt OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"bus":1,"value":false},"command":"bus.display","op":"invoke"}
+> :BUS1:DISPlay OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":false},"command":"save.overwrite","op":"invoke"}
+> :SAVE:OVERlap OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.reset","op":"invoke"}
+> *RST
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}

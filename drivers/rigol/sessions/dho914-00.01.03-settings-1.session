@@ -1,0 +1,1680 @@
+# hardware-mcp session transcript v1
+# address: tcp://192.0.2.10:5555
+# unframed: yes
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{},"command":"autoset.enabled","op":"invoke"}
+> :AUToset:ENAble?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"autoset.enabled","op":"invoke"}
+> :AUToset:ENAble OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"autoset.enabled","op":"invoke"}
+> :AUToset:ENAble?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"autoset.enabled","op":"invoke"}
+> :AUToset:ENAble ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"autoset.peak_priority","op":"invoke"}
+> :AUToset:PEAK?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"autoset.peak_priority","op":"invoke"}
+> :AUToset:PEAK OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"autoset.peak_priority","op":"invoke"}
+> :AUToset:PEAK?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"autoset.peak_priority","op":"invoke"}
+> :AUToset:PEAK ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"autoset.only_shown_channels","op":"invoke"}
+> :AUToset:OPENch?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"autoset.only_shown_channels","op":"invoke"}
+> :AUToset:OPENch ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"autoset.only_shown_channels","op":"invoke"}
+> :AUToset:OPENch?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"autoset.only_shown_channels","op":"invoke"}
+> :AUToset:OPENch OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"autoset.overlap","op":"invoke"}
+> :AUToset:OVERlap?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"autoset.overlap","op":"invoke"}
+> :AUToset:OVERlap OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"autoset.overlap","op":"invoke"}
+> :AUToset:OVERlap?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"autoset.overlap","op":"invoke"}
+> :AUToset:OVERlap ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"autoset.keep_coupling","op":"invoke"}
+> :AUToset:KEEPcoup?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"autoset.keep_coupling","op":"invoke"}
+> :AUToset:KEEPcoup ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"autoset.keep_coupling","op":"invoke"}
+> :AUToset:KEEPcoup?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"autoset.keep_coupling","op":"invoke"}
+> :AUToset:KEEPcoup OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquire.type","op":"invoke"}
+> :ACQuire:TYPE?
+< NORM
+= {"ok":"NORM"}
+@ {"args":{"value":"peak"},"command":"acquire.type","op":"invoke"}
+> :ACQuire:TYPE PEAK
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquire.type","op":"invoke"}
+> :ACQuire:TYPE?
+< PEAK
+= {"ok":"PEAK"}
+@ {"args":{"value":"normal"},"command":"acquire.type","op":"invoke"}
+> :ACQuire:TYPE NORM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquire.averages","op":"invoke"}
+> :ACQuire:AVERages?
+< 2
+= {"ok":"2"}
+@ {"args":{"value":3},"command":"acquire.averages","op":"invoke"}
+> :ACQuire:AVERages 3
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":7},"command":"acquire.averages","op":"invoke"}
+> :ACQuire:AVERages 7
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":4},"command":"acquire.averages","op":"invoke"}
+> :ACQuire:AVERages 4
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquire.averages","op":"invoke"}
+> :ACQuire:AVERages?
+< 4
+= {"ok":"4"}
+@ {"args":{"value":2},"command":"acquire.averages","op":"invoke"}
+> :ACQuire:AVERages 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquire.memory_depth","op":"invoke"}
+> :ACQuire:MDEPth?
+< 1.0000E+04
+= {"ok":"1.0000E+04"}
+@ {"args":{"value":"auto"},"command":"acquire.memory_depth","op":"invoke"}
+> :ACQuire:MDEPth AUTO
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquire.memory_depth","op":"invoke"}
+> :ACQuire:MDEPth?
+< 2.5000E+04
+= {"ok":"2.5000E+04"}
+@ {"args":{},"command":"acquire.sample_rate","op":"invoke"}
+> :ACQuire:SRATe?
+< 1.250000E+9
+= {"ok":"1.250000E+9"}
+@ {"args":{},"command":"acquire.ultra_mode","op":"invoke"}
+> :ACQuire:ULTRa:MODE?
+< ADJ
+= {"ok":"ADJ"}
+@ {"args":{"value":"overlay"},"command":"acquire.ultra_mode","op":"invoke"}
+> :ACQuire:ULTRa:MODE OVER
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquire.ultra_mode","op":"invoke"}
+> :ACQuire:ULTRa:MODE?
+< OVER
+= {"ok":"OVER"}
+@ {"args":{"value":"adjacent"},"command":"acquire.ultra_mode","op":"invoke"}
+> :ACQuire:ULTRa:MODE ADJ
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquire.ultra_timeout","op":"invoke"}
+> :ACQuire:ULTRa:TIMeout?
+< 1.000000E-3
+= {"ok":"1.000000E-3"}
+@ {"args":{"value":0.002},"command":"acquire.ultra_timeout","op":"invoke"}
+> :ACQuire:ULTRa:TIMeout 0.002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquire.ultra_timeout","op":"invoke"}
+> :ACQuire:ULTRa:TIMeout?
+< 2.000000E-3
+= {"ok":"2.000000E-3"}
+@ {"args":{"value":0.001},"command":"acquire.ultra_timeout","op":"invoke"}
+> :ACQuire:ULTRa:TIMeout 0.001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.display","op":"invoke"}
+> :CHANnel1:DISPlay?
+< 1
+= {"ok":"1"}
+@ {"args":{"channel":1,"value":false},"command":"channel.display","op":"invoke"}
+> :CHANnel1:DISPlay OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.display","op":"invoke"}
+> :CHANnel1:DISPlay?
+< 0
+= {"ok":"0"}
+@ {"args":{"channel":1,"value":true},"command":"channel.display","op":"invoke"}
+> :CHANnel1:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.scale","op":"invoke"}
+> :CHANnel1:SCALe?
+< 5.000000E-02
+= {"ok":"5.000000E-02"}
+@ {"args":{"channel":1,"value":0.1},"command":"channel.scale","op":"invoke"}
+> :CHANnel1:SCALe 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.scale","op":"invoke"}
+> :CHANnel1:SCALe?
+< 1.000000E-01
+= {"ok":"1.000000E-01"}
+@ {"args":{"channel":1,"value":0.05},"command":"channel.scale","op":"invoke"}
+> :CHANnel1:SCALe 0.05
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.offset","op":"invoke"}
+> :CHANnel1:OFFSet?
+< 0.000000E+00
+= {"ok":"0.000000E+00"}
+@ {"args":{"channel":1,"value":0.1},"command":"channel.offset","op":"invoke"}
+> :CHANnel1:OFFSet 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.offset","op":"invoke"}
+> :CHANnel1:OFFSet?
+< 1.000000E-01
+= {"ok":"1.000000E-01"}
+@ {"args":{"channel":1,"value":0.0},"command":"channel.offset","op":"invoke"}
+> :CHANnel1:OFFSet 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.position","op":"invoke"}
+> :CHANnel1:POSition?
+< 0.000000E+00
+= {"ok":"0.000000E+00"}
+@ {"args":{"channel":1,"value":0.1},"command":"channel.position","op":"invoke"}
+> :CHANnel1:POSition 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.position","op":"invoke"}
+> :CHANnel1:POSition?
+< 1.000000E-01
+= {"ok":"1.000000E-01"}
+@ {"args":{"channel":1,"value":0.0},"command":"channel.position","op":"invoke"}
+> :CHANnel1:POSition 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.coupling","op":"invoke"}
+> :CHANnel1:COUPling?
+< DC
+= {"ok":"DC"}
+@ {"args":{"channel":1,"value":"ac"},"command":"channel.coupling","op":"invoke"}
+> :CHANnel1:COUPling AC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.coupling","op":"invoke"}
+> :CHANnel1:COUPling?
+< AC
+= {"ok":"AC"}
+@ {"args":{"channel":1,"value":"dc"},"command":"channel.coupling","op":"invoke"}
+> :CHANnel1:COUPling DC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.bandwidth_limit","op":"invoke"}
+> :CHANnel1:BWLimit?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{"channel":1,"value":"20m"},"command":"channel.bandwidth_limit","op":"invoke"}
+> :CHANnel1:BWLimit 20M
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.bandwidth_limit","op":"invoke"}
+> :CHANnel1:BWLimit?
+< 20M
+= {"ok":"20M"}
+@ {"args":{"channel":1,"value":"off"},"command":"channel.bandwidth_limit","op":"invoke"}
+> :CHANnel1:BWLimit OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.probe","op":"invoke"}
+> :CHANnel1:PROBe?
+< 1
+= {"ok":"1"}
+@ {"args":{"channel":1,"value":"0.001"},"command":"channel.probe","op":"invoke"}
+> :CHANnel1:PROBe 0.001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.probe","op":"invoke"}
+> :CHANnel1:PROBe?
+< 0.001
+= {"ok":"0.001"}
+@ {"args":{"channel":1,"value":"1"},"command":"channel.probe","op":"invoke"}
+> :CHANnel1:PROBe 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.invert","op":"invoke"}
+> :CHANnel1:INVert?
+< 0
+= {"ok":"0"}
+@ {"args":{"channel":1,"value":true},"command":"channel.invert","op":"invoke"}
+> :CHANnel1:INVert ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.invert","op":"invoke"}
+> :CHANnel1:INVert?
+< 1
+= {"ok":"1"}
+@ {"args":{"channel":1,"value":false},"command":"channel.invert","op":"invoke"}
+> :CHANnel1:INVert OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.units","op":"invoke"}
+> :CHANnel1:UNITs?
+< VOLT
+= {"ok":"VOLT"}
+@ {"args":{"channel":1,"value":"watt"},"command":"channel.units","op":"invoke"}
+> :CHANnel1:UNITs WATT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.units","op":"invoke"}
+> :CHANnel1:UNITs?
+< WATT
+= {"ok":"WATT"}
+@ {"args":{"channel":1,"value":"voltage"},"command":"channel.units","op":"invoke"}
+> :CHANnel1:UNITs VOLT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.fine_scale","op":"invoke"}
+> :CHANnel1:VERNier?
+< 0
+= {"ok":"0"}
+@ {"args":{"channel":1,"value":true},"command":"channel.fine_scale","op":"invoke"}
+> :CHANnel1:VERNier ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.fine_scale","op":"invoke"}
+> :CHANnel1:VERNier?
+< 1
+= {"ok":"1"}
+@ {"args":{"channel":1,"value":false},"command":"channel.fine_scale","op":"invoke"}
+> :CHANnel1:VERNier OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.skew","op":"invoke"}
+> :CHANnel1:TCALibrate?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"channel":1,"value":1e-8},"command":"channel.skew","op":"invoke"}
+> :CHANnel1:TCALibrate 0.00000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.skew","op":"invoke"}
+> :CHANnel1:TCALibrate?
+< 1.000000E-8
+= {"ok":"1.000000E-8"}
+@ {"args":{"channel":1,"value":0.0},"command":"channel.skew","op":"invoke"}
+> :CHANnel1:TCALibrate 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.label","op":"invoke"}
+> :CHANnel1:LABel:CONTent?
+< CH1
+= {"ok":"CH1"}
+@ {"args":{"channel":1,"value":"AB1"},"command":"channel.label","op":"invoke"}
+> :CHANnel1:LABel:CONTent AB1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.label","op":"invoke"}
+> :CHANnel1:LABel:CONTent?
+< AB1
+= {"ok":"AB1"}
+@ {"args":{"channel":1,"value":"CH1"},"command":"channel.label","op":"invoke"}
+> :CHANnel1:LABel:CONTent CH1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.label_shown","op":"invoke"}
+> :CHANnel1:LABel:SHOW?
+< 0
+= {"ok":"0"}
+@ {"args":{"channel":1,"value":true},"command":"channel.label_shown","op":"invoke"}
+> :CHANnel1:LABel:SHOW ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"channel":1},"command":"channel.label_shown","op":"invoke"}
+> :CHANnel1:LABel:SHOW?
+< 1
+= {"ok":"1"}
+@ {"args":{"channel":1,"value":false},"command":"channel.label_shown","op":"invoke"}
+> :CHANnel1:LABel:SHOW OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"ultra"},"command":"acquire.type","op":"invoke"}
+> :ACQuire:TYPE ULTR
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{},"command":"acquire.ultra_frames","op":"invoke"}
+> :ACQuire:ULTRa:MAXFrame?
+< 1.000000E+2
+= {"ok":"1.000000E+2"}
+@ {"args":{"value":101},"command":"acquire.ultra_frames","op":"invoke"}
+> :ACQuire:ULTRa:MAXFrame 101
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquire.ultra_frames","op":"invoke"}
+> :ACQuire:ULTRa:MAXFrame?
+< 1.010000E+2
+= {"ok":"1.010000E+2"}
+@ {"args":{"value":100},"command":"acquire.ultra_frames","op":"invoke"}
+> :ACQuire:ULTRa:MAXFrame 100
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"averages"},"command":"acquire.type","op":"invoke"}
+> :ACQuire:TYPE AVER
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"normal"},"command":"acquire.type","op":"invoke"}
+> :ACQuire:TYPE NORM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"timebase.zoom_enabled","op":"invoke"}
+> :TIMebase:DELay:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.zoom_scale","op":"invoke"}
+> :TIMebase:DELay:SCALe?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"timebase.zoom_scale","op":"invoke"}
+> :TIMebase:DELay:SCALe 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.zoom_scale","op":"invoke"}
+> :TIMebase:DELay:SCALe?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"timebase.zoom_scale","op":"invoke"}
+> :TIMebase:DELay:SCALe 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.zoom_offset","op":"invoke"}
+> :TIMebase:DELay:OFFSet?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"timebase.zoom_offset","op":"invoke"}
+> :TIMebase:DELay:OFFSet 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.zoom_offset","op":"invoke"}
+> :TIMebase:DELay:OFFSet?
+< 5.000000E-6
+= {"ok":"5.000000E-6"}
+@ {"args":{"value":0.0},"command":"timebase.zoom_offset","op":"invoke"}
+> :TIMebase:DELay:OFFSet 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.area","op":"invoke"}
+> :MEASure:AREA?
+< MAIN
+= {"ok":"MAIN"}
+@ {"args":{"value":"zoom"},"command":"measure.area","op":"invoke"}
+> :MEASure:AREA ZOOM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.area","op":"invoke"}
+> :MEASure:AREA?
+< ZOOM
+= {"ok":"ZOOM"}
+@ {"args":{"value":"main"},"command":"measure.area","op":"invoke"}
+> :MEASure:AREA MAIN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":false},"command":"timebase.zoom_enabled","op":"invoke"}
+> :TIMebase:DELay:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"user"},"command":"timebase.reference","op":"invoke"}
+> :TIMebase:HREFerence:MODE USER
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.reference_position","op":"invoke"}
+> :TIMebase:HREFerence:POSition?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"timebase.reference_position","op":"invoke"}
+> :TIMebase:HREFerence:POSition 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.reference_position","op":"invoke"}
+> :TIMebase:HREFerence:POSition?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"timebase.reference_position","op":"invoke"}
+> :TIMebase:HREFerence:POSition 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"center"},"command":"timebase.reference","op":"invoke"}
+> :TIMebase:HREFerence:MODE CENT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.scale","op":"invoke"}
+> :TIMebase:MAIN:SCALe?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":4e-6},"command":"timebase.scale","op":"invoke"}
+> :TIMebase:MAIN:SCALe 0.000004
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.scale","op":"invoke"}
+> :TIMebase:MAIN:SCALe?
+< 4.000000E-6
+= {"ok":"4.000000E-6"}
+@ {"args":{"value":2e-6},"command":"timebase.scale","op":"invoke"}
+> :TIMebase:MAIN:SCALe 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.offset","op":"invoke"}
+> :TIMebase:MAIN:OFFSet?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"timebase.offset","op":"invoke"}
+> :TIMebase:MAIN:OFFSet 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.offset","op":"invoke"}
+> :TIMebase:MAIN:OFFSet?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"timebase.offset","op":"invoke"}
+> :TIMebase:MAIN:OFFSet 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.mode","op":"invoke"}
+> :TIMebase:MODE?
+< MAIN
+= {"ok":"MAIN"}
+@ {"args":{"value":"xy"},"command":"timebase.mode","op":"invoke"}
+> :TIMebase:MODE XY
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.mode","op":"invoke"}
+> :TIMebase:MODE?
+< MAIN
+= {"ok":"MAIN"}
+@ {"args":{"value":"roll"},"command":"timebase.mode","op":"invoke"}
+> :TIMebase:MODE ROLL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.mode","op":"invoke"}
+> :TIMebase:MODE?
+< ROLL
+= {"ok":"ROLL"}
+@ {"args":{"value":"main"},"command":"timebase.mode","op":"invoke"}
+> :TIMebase:MODE MAIN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.auto_roll","op":"invoke"}
+> :TIMebase:ROLL?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"timebase.auto_roll","op":"invoke"}
+> :TIMebase:ROLL 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.auto_roll","op":"invoke"}
+> :TIMebase:ROLL?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"timebase.auto_roll","op":"invoke"}
+> :TIMebase:ROLL 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.fine_scale","op":"invoke"}
+> :TIMebase:VERNier?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"timebase.fine_scale","op":"invoke"}
+> :TIMebase:VERNier ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.fine_scale","op":"invoke"}
+> :TIMebase:VERNier?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"timebase.fine_scale","op":"invoke"}
+> :TIMebase:VERNier OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.reference","op":"invoke"}
+> :TIMebase:HREFerence:MODE?
+< CENT
+= {"ok":"CENT"}
+@ {"args":{"value":"lb"},"command":"timebase.reference","op":"invoke"}
+> :TIMebase:HREFerence:MODE LB
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.reference","op":"invoke"}
+> :TIMebase:HREFerence:MODE?
+< LB
+= {"ok":"LB"}
+@ {"args":{"value":"center"},"command":"timebase.reference","op":"invoke"}
+> :TIMebase:HREFerence:MODE CENT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.zoom_enabled","op":"invoke"}
+> :TIMebase:DELay:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"timebase.zoom_enabled","op":"invoke"}
+> :TIMebase:DELay:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"timebase.zoom_enabled","op":"invoke"}
+> :TIMebase:DELay:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"timebase.zoom_enabled","op":"invoke"}
+> :TIMebase:DELay:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"main"},"command":"timebase.mode","op":"invoke"}
+> :TIMebase:MODE MAIN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.persistence","op":"invoke"}
+> :DISPlay:GRADing:TIME?
+< MIN
+= {"ok":"MIN"}
+@ {"args":{"value":"0.1"},"command":"display.persistence","op":"invoke"}
+> :DISPlay:GRADing:TIME 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.persistence","op":"invoke"}
+> :DISPlay:GRADing:TIME?
+< 0.1
+= {"ok":"0.1"}
+@ {"args":{"value":"min"},"command":"display.persistence","op":"invoke"}
+> :DISPlay:GRADing:TIME MIN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.color_grade","op":"invoke"}
+> :DISPlay:COLor?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"display.color_grade","op":"invoke"}
+> :DISPlay:COLor ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.color_grade","op":"invoke"}
+> :DISPlay:COLor?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"display.color_grade","op":"invoke"}
+> :DISPlay:COLor OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.waveform_brightness","op":"invoke"}
+> :DISPlay:WBRightness?
+< 50
+= {"ok":"50"}
+@ {"args":{"value":51},"command":"display.waveform_brightness","op":"invoke"}
+> :DISPlay:WBRightness 51
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.waveform_brightness","op":"invoke"}
+> :DISPlay:WBRightness?
+< 51
+= {"ok":"51"}
+@ {"args":{"value":50},"command":"display.waveform_brightness","op":"invoke"}
+> :DISPlay:WBRightness 50
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.grid","op":"invoke"}
+> :DISPlay:GRID?
+< FULL
+= {"ok":"FULL"}
+@ {"args":{"value":"half"},"command":"display.grid","op":"invoke"}
+> :DISPlay:GRID HALF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.grid","op":"invoke"}
+> :DISPlay:GRID?
+< HALF
+= {"ok":"HALF"}
+@ {"args":{"value":"full"},"command":"display.grid","op":"invoke"}
+> :DISPlay:GRID FULL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.grid_brightness","op":"invoke"}
+> :DISPlay:GBRightness?
+< 50
+= {"ok":"50"}
+@ {"args":{"value":51},"command":"display.grid_brightness","op":"invoke"}
+> :DISPlay:GBRightness 51
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.grid_brightness","op":"invoke"}
+> :DISPlay:GBRightness?
+< 51
+= {"ok":"51"}
+@ {"args":{"value":50},"command":"display.grid_brightness","op":"invoke"}
+> :DISPlay:GBRightness 50
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.rulers","op":"invoke"}
+> :DISPlay:RULers?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"display.rulers","op":"invoke"}
+> :DISPlay:RULers ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.rulers","op":"invoke"}
+> :DISPlay:RULers?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"display.rulers","op":"invoke"}
+> :DISPlay:RULers OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.freeze","op":"invoke"}
+> :DISPlay:WHOLd?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"display.freeze","op":"invoke"}
+> :DISPlay:WHOLd OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"display.freeze","op":"invoke"}
+> :DISPlay:WHOLd?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"display.freeze","op":"invoke"}
+> :DISPlay:WHOLd ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.done","op":"invoke"}
+> :SAVE:STATus?
+< 1
+= {"ok":"1"}
+@ {"args":{},"command":"save.overwrite","op":"invoke"}
+> :SAVE:OVERlap?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"save.overwrite","op":"invoke"}
+> :SAVE:OVERlap ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.overwrite","op":"invoke"}
+> :SAVE:OVERlap?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"save.overwrite","op":"invoke"}
+> :SAVE:OVERlap OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.prefix","op":"invoke"}
+> :SAVE:PREFix?
+< RigolDS
+= {"ok":"RigolDS"}
+@ {"args":{"value":"AB1"},"command":"save.prefix","op":"invoke"}
+> :SAVE:PREFix AB1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.prefix","op":"invoke"}
+> :SAVE:PREFix?
+< AB1
+= {"ok":"AB1"}
+@ {"args":{"value":"RigolDS"},"command":"save.prefix","op":"invoke"}
+> :SAVE:PREFix RigolDS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.image_format","op":"invoke"}
+> :SAVE:IMAGe:FORMat?
+< PNG
+= {"ok":"PNG"}
+@ {"args":{"value":"bmp"},"command":"save.image_format","op":"invoke"}
+> :SAVE:IMAGe:FORMat BMP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.image_format","op":"invoke"}
+> :SAVE:IMAGe:FORMat?
+< BMP
+= {"ok":"BMP"}
+@ {"args":{"value":"png"},"command":"save.image_format","op":"invoke"}
+> :SAVE:IMAGe:FORMat PNG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.image_color","op":"invoke"}
+> :SAVE:IMAGe:COLor?
+< COL
+= {"ok":"COL"}
+@ {"args":{"value":"gray"},"command":"save.image_color","op":"invoke"}
+> :SAVE:IMAGe:COLor GRAY
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.image_color","op":"invoke"}
+> :SAVE:IMAGe:COLor?
+< GRAY
+= {"ok":"GRAY"}
+@ {"args":{"value":"color"},"command":"save.image_color","op":"invoke"}
+> :SAVE:IMAGe:COLor COL
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.image_invert","op":"invoke"}
+> :SAVE:IMAGe:INVert?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"save.image_invert","op":"invoke"}
+> :SAVE:IMAGe:INVert ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.image_invert","op":"invoke"}
+> :SAVE:IMAGe:INVert?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"save.image_invert","op":"invoke"}
+> :SAVE:IMAGe:INVert OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.image_header","op":"invoke"}
+> :SAVE:IMAGe:HEADer?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"save.image_header","op":"invoke"}
+> :SAVE:IMAGe:HEADer OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.image_header","op":"invoke"}
+> :SAVE:IMAGe:HEADer?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"save.image_header","op":"invoke"}
+> :SAVE:IMAGe:HEADer ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.quick_action","op":"invoke"}
+> :QUICk:OPERation?
+< SIM
+= {"ok":"SIM"}
+@ {"args":{"value":"swave"},"command":"save.quick_action","op":"invoke"}
+> :QUICk:OPERation SWAV
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"save.quick_action","op":"invoke"}
+> :QUICk:OPERation?
+< SWAV
+= {"ok":"SWAV"}
+@ {"args":{"value":"simage"},"command":"save.quick_action","op":"invoke"}
+> :QUICk:OPERation SIM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.beeper","op":"invoke"}
+> :SYSTem:BEEPer?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"system.beeper","op":"invoke"}
+> :SYSTem:BEEPer ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.beeper","op":"invoke"}
+> :SYSTem:BEEPer?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"system.beeper","op":"invoke"}
+> :SYSTem:BEEPer OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.locked","op":"invoke"}
+> :SYSTem:LOCKed?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"system.locked","op":"invoke"}
+> :SYSTem:LOCKed ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.locked","op":"invoke"}
+> :SYSTem:LOCKed?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"system.locked","op":"invoke"}
+> :SYSTem:LOCKed OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.power_on_setup","op":"invoke"}
+> :SYSTem:PON?
+< DEF
+= {"ok":"DEF"}
+@ {"args":{"value":"latest"},"command":"system.power_on_setup","op":"invoke"}
+> :SYSTem:PON LAT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.power_on_setup","op":"invoke"}
+> :SYSTem:PON?
+< LAT
+= {"ok":"LAT"}
+@ {"args":{"value":"default"},"command":"system.power_on_setup","op":"invoke"}
+> :SYSTem:PON DEF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.modules","op":"invoke"}
+> :SYSTem:MODules?
+< 1,0,0,0,0
+= {"ok":"1,0,0,0,0"}
+@ {"args":{},"command":"system.scpi_version","op":"invoke"}
+> :SYSTem:VERSion?
+< 3.0
+= {"ok":"3.0"}
+@ {"args":{"item":"vmax","source":"channel1"},"command":"measure.read","op":"invoke"}
+> :MEASure:ITEM? VMAX,CHAN1
+< 9.9000E+37
+= {"ok":"9.9000E+37"}
+@ {"args":{"edges":"rrdelay","source_a":"channel1","source_b":"channel1"},"command":"measure.delay","op":"invoke"}
+> :MEASure:ITEM? RRD,CHAN1,CHAN1
+< 9.9000E+37
+= {"ok":"9.9000E+37"}
+@ {"args":{"edges":"rrphase","source_a":"channel1","source_b":"channel1"},"command":"measure.phase","op":"invoke"}
+> :MEASure:ITEM? RRPH,CHAN1,CHAN1
+< 9.9000E+37
+= {"ok":"9.9000E+37"}
+@ {"args":{},"command":"measure.source","op":"invoke"}
+> :MEASure:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"measure.source","op":"invoke"}
+> :MEASure:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.source","op":"invoke"}
+> :MEASure:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"measure.source","op":"invoke"}
+> :MEASure:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.source_a","op":"invoke"}
+> :MEASure:SETup:PSA?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"measure.source_a","op":"invoke"}
+> :MEASure:SETup:PSA CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.source_a","op":"invoke"}
+> :MEASure:SETup:PSA?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"measure.source_a","op":"invoke"}
+> :MEASure:SETup:PSA CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.source_b","op":"invoke"}
+> :MEASure:SETup:PSB?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"measure.source_b","op":"invoke"}
+> :MEASure:SETup:PSB CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.source_b","op":"invoke"}
+> :MEASure:SETup:PSB?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"measure.source_b","op":"invoke"}
+> :MEASure:SETup:PSB CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.all_of","op":"invoke"}
+> :MEASure:AMSource?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{"value":"channel1"},"command":"measure.all_of","op":"invoke"}
+> :MEASure:AMSource CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.all_of","op":"invoke"}
+> :MEASure:AMSource?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"off"},"command":"measure.all_of","op":"invoke"}
+> :MEASure:AMSource OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.statistics_display","op":"invoke"}
+> :MEASure:STATistic:DISPlay?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"measure.statistics_display","op":"invoke"}
+> :MEASure:STATistic:DISPlay ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.statistics_display","op":"invoke"}
+> :MEASure:STATistic:DISPlay?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"measure.statistics_display","op":"invoke"}
+> :MEASure:STATistic:DISPlay OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.statistics_count","op":"invoke"}
+> :MEASure:STATistic:COUNt?
+< 1000
+= {"ok":"1000"}
+@ {"args":{"value":1001},"command":"measure.statistics_count","op":"invoke"}
+> :MEASure:STATistic:COUNt 1001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.statistics_count","op":"invoke"}
+> :MEASure:STATistic:COUNt?
+< 1001
+= {"ok":"1001"}
+@ {"args":{"value":1000},"command":"measure.statistics_count","op":"invoke"}
+> :MEASure:STATistic:COUNt 1000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"item":"vmax","source":"channel1","statistic":"maximum"},"command":"measure.statistics","op":"invoke"}
+> :MEASure:STATistic:ITEM? MAX,VMAX,CHAN1
+< 9.9000E+37
+= {"ok":"9.9000E+37"}
+@ {"args":{},"command":"measure.threshold_source","op":"invoke"}
+> :MEASure:THReshold:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"measure.threshold_source","op":"invoke"}
+> :MEASure:THReshold:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.threshold_source","op":"invoke"}
+> :MEASure:THReshold:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"measure.threshold_source","op":"invoke"}
+> :MEASure:THReshold:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.threshold_type","op":"invoke"}
+> :MEASure:THReshold:TYPE?
+< PERC
+= {"ok":"PERC"}
+@ {"args":{"value":"absolute"},"command":"measure.threshold_type","op":"invoke"}
+> :MEASure:THReshold:TYPE ABS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.threshold_type","op":"invoke"}
+> :MEASure:THReshold:TYPE?
+< ABS
+= {"ok":"ABS"}
+@ {"args":{"value":"percent"},"command":"measure.threshold_type","op":"invoke"}
+> :MEASure:THReshold:TYPE PERC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.threshold_high","op":"invoke"}
+> :MEASure:SETup:MAX?
+< 9.000000E+01
+= {"ok":"9.000000E+01"}
+@ {"args":{"value":180.0},"command":"measure.threshold_high","op":"invoke"}
+> :MEASure:SETup:MAX 180
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.threshold_high","op":"invoke"}
+> :MEASure:SETup:MAX?
+< 1.000000E+02
+= {"ok":"1.000000E+02"}
+@ {"args":{"value":90.0},"command":"measure.threshold_high","op":"invoke"}
+> :MEASure:SETup:MAX 90
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.threshold_middle","op":"invoke"}
+> :MEASure:SETup:MID?
+< 5.000000E+01
+= {"ok":"5.000000E+01"}
+@ {"args":{"value":100.0},"command":"measure.threshold_middle","op":"invoke"}
+> :MEASure:SETup:MID 100
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.threshold_middle","op":"invoke"}
+> :MEASure:SETup:MID?
+< 8.900000E+01
+= {"ok":"8.900000E+01"}
+@ {"args":{"value":50.0},"command":"measure.threshold_middle","op":"invoke"}
+> :MEASure:SETup:MID 50
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.threshold_low","op":"invoke"}
+> :MEASure:SETup:MIN?
+< 1.000000E+01
+= {"ok":"1.000000E+01"}
+@ {"args":{"value":20.0},"command":"measure.threshold_low","op":"invoke"}
+> :MEASure:SETup:MIN 20
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.threshold_low","op":"invoke"}
+> :MEASure:SETup:MIN?
+< 2.000000E+01
+= {"ok":"2.000000E+01"}
+@ {"args":{"value":10.0},"command":"measure.threshold_low","op":"invoke"}
+> :MEASure:SETup:MIN 10
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.indicator","op":"invoke"}
+> :MEASure:INDicator?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"measure.indicator","op":"invoke"}
+> :MEASure:INDicator ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.indicator","op":"invoke"}
+> :MEASure:INDicator?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"measure.indicator","op":"invoke"}
+> :MEASure:INDicator OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.amplitude_method","op":"invoke"}
+> :MEASure:AMP:TYPE?
+< AUTO
+= {"ok":"AUTO"}
+@ {"args":{"value":"manual"},"command":"measure.amplitude_method","op":"invoke"}
+> :MEASure:AMP:TYPE MAN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.amplitude_method","op":"invoke"}
+> :MEASure:AMP:TYPE?
+< MAN
+= {"ok":"MAN"}
+@ {"args":{"value":"auto"},"command":"measure.amplitude_method","op":"invoke"}
+> :MEASure:AMP:TYPE AUTO
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.amplitude_top","op":"invoke"}
+> :MEASure:AMP:MANual:TOP?
+< HIST
+= {"ok":"HIST"}
+@ {"args":{"value":"maxmin"},"command":"measure.amplitude_top","op":"invoke"}
+> :MEASure:AMP:MANual:TOP MAXM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.amplitude_top","op":"invoke"}
+> :MEASure:AMP:MANual:TOP?
+< MAXM
+= {"ok":"MAXM"}
+@ {"args":{"value":"histogram"},"command":"measure.amplitude_top","op":"invoke"}
+> :MEASure:AMP:MANual:TOP HIST
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.amplitude_base","op":"invoke"}
+> :MEASure:AMP:MANual:BASE?
+< HIST
+= {"ok":"HIST"}
+@ {"args":{"value":"maxmin"},"command":"measure.amplitude_base","op":"invoke"}
+> :MEASure:AMP:MANual:BASE MAXM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.amplitude_base","op":"invoke"}
+> :MEASure:AMP:MANual:BASE?
+< MAXM
+= {"ok":"MAXM"}
+@ {"args":{"value":"histogram"},"command":"measure.amplitude_base","op":"invoke"}
+> :MEASure:AMP:MANual:BASE HIST
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.category","op":"invoke"}
+> :MEASure:CATegory?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"measure.category","op":"invoke"}
+> :MEASure:CATegory 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"measure.category","op":"invoke"}
+> :MEASure:CATegory?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"measure.category","op":"invoke"}
+> :MEASure:CATegory 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"counter.enabled","op":"invoke"}
+> :COUNter:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"totalize"},"command":"counter.mode","op":"invoke"}
+> :COUNter:MODE TOT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.statistics","op":"invoke"}
+> :COUNter:TOTalize:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"counter.statistics","op":"invoke"}
+> :COUNter:TOTalize:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.statistics","op":"invoke"}
+> :COUNter:TOTalize:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"counter.statistics","op":"invoke"}
+> :COUNter:TOTalize:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"frequency"},"command":"counter.mode","op":"invoke"}
+> :COUNter:MODE FREQ
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.value","op":"invoke"}
+> :COUNter:CURRent?
+< 9.90E+37
+= {"ok":"9.90E+37"}
+@ {"args":{},"command":"counter.source","op":"invoke"}
+> :COUNter:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"counter.source","op":"invoke"}
+> :COUNter:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.source","op":"invoke"}
+> :COUNter:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"counter.source","op":"invoke"}
+> :COUNter:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.mode","op":"invoke"}
+> :COUNter:MODE?
+< FREQ
+= {"ok":"FREQ"}
+@ {"args":{"value":"period"},"command":"counter.mode","op":"invoke"}
+> :COUNter:MODE PER
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.mode","op":"invoke"}
+> :COUNter:MODE?
+< PER
+= {"ok":"PER"}
+@ {"args":{"value":"frequency"},"command":"counter.mode","op":"invoke"}
+> :COUNter:MODE FREQ
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.digits","op":"invoke"}
+> :COUNter:NDIGits?
+< 4
+= {"ok":"4"}
+@ {"args":{"value":5},"command":"counter.digits","op":"invoke"}
+> :COUNter:NDIGits 5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.digits","op":"invoke"}
+> :COUNter:NDIGits?
+< 5
+= {"ok":"5"}
+@ {"args":{"value":4},"command":"counter.digits","op":"invoke"}
+> :COUNter:NDIGits 4
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.enabled","op":"invoke"}
+> :COUNter:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"counter.enabled","op":"invoke"}
+> :COUNter:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.enabled","op":"invoke"}
+> :COUNter:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"counter.enabled","op":"invoke"}
+> :COUNter:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":false},"command":"counter.enabled","op":"invoke"}
+> :COUNter:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"dvm.enabled","op":"invoke"}
+> :DVM:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"dvm.value","op":"invoke"}
+> :DVM:CURRent?
+< 2.375180E-1
+= {"ok":"2.375180E-1"}
+@ {"args":{},"command":"dvm.source","op":"invoke"}
+> :DVM:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"dvm.source","op":"invoke"}
+> :DVM:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"dvm.source","op":"invoke"}
+> :DVM:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"dvm.source","op":"invoke"}
+> :DVM:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"dvm.mode","op":"invoke"}
+> :DVM:MODE?
+< ACRM
+= {"ok":"ACRM"}
+@ {"args":{"value":"dc"},"command":"dvm.mode","op":"invoke"}
+> :DVM:MODE DC
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"dvm.mode","op":"invoke"}
+> :DVM:MODE?
+< DC
+= {"ok":"DC"}
+@ {"args":{"value":"acrms"},"command":"dvm.mode","op":"invoke"}
+> :DVM:MODE ACRM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"dvm.enabled","op":"invoke"}
+> :DVM:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"dvm.enabled","op":"invoke"}
+> :DVM:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"dvm.enabled","op":"invoke"}
+> :DVM:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"dvm.enabled","op":"invoke"}
+> :DVM:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":false},"command":"dvm.enabled","op":"invoke"}
+> :DVM:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"histogram.enabled","op":"invoke"}
+> :HISTogram:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.type","op":"invoke"}
+> :HISTogram:TYPE?
+< HOR
+= {"ok":"HOR"}
+@ {"args":{"value":"vertical"},"command":"histogram.type","op":"invoke"}
+> :HISTogram:TYPE VERT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.type","op":"invoke"}
+> :HISTogram:TYPE?
+< VERT
+= {"ok":"VERT"}
+@ {"args":{"value":"horizontal"},"command":"histogram.type","op":"invoke"}
+> :HISTogram:TYPE HOR
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.source","op":"invoke"}
+> :HISTogram:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"histogram.source","op":"invoke"}
+> :HISTogram:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.source","op":"invoke"}
+> :HISTogram:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"histogram.source","op":"invoke"}
+> :HISTogram:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.height","op":"invoke"}
+> :HISTogram:HEIGht?
+< 2
+= {"ok":"2"}
+@ {"args":{"value":3},"command":"histogram.height","op":"invoke"}
+> :HISTogram:HEIGht 3
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.height","op":"invoke"}
+> :HISTogram:HEIGht?
+< 3
+= {"ok":"3"}
+@ {"args":{"value":2},"command":"histogram.height","op":"invoke"}
+> :HISTogram:HEIGht 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.left","op":"invoke"}
+> :HISTogram:RANGe:LEFT?
+< 2.470000E-1
+= {"ok":"2.470000E-1"}
+@ {"args":{"value":0.494},"command":"histogram.left","op":"invoke"}
+> :HISTogram:RANGe:LEFT 0.494
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.left","op":"invoke"}
+> :HISTogram:RANGe:LEFT?
+< 2.470000E-1
+= {"ok":"2.470000E-1"}
+@ {"args":{"value":0.1235},"command":"histogram.left","op":"invoke"}
+> :HISTogram:RANGe:LEFT 0.1235
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.left","op":"invoke"}
+> :HISTogram:RANGe:LEFT?
+< 1.235000E-1
+= {"ok":"1.235000E-1"}
+@ {"args":{"value":0.247},"command":"histogram.left","op":"invoke"}
+> :HISTogram:RANGe:LEFT 0.247
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.right","op":"invoke"}
+> :HISTogram:RANGe:RIGHt?
+< 2.495000E-1
+= {"ok":"2.495000E-1"}
+@ {"args":{"value":0.499},"command":"histogram.right","op":"invoke"}
+> :HISTogram:RANGe:RIGHt 0.499
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.right","op":"invoke"}
+> :HISTogram:RANGe:RIGHt?
+< 2.495000E-1
+= {"ok":"2.495000E-1"}
+@ {"args":{"value":0.12475},"command":"histogram.right","op":"invoke"}
+> :HISTogram:RANGe:RIGHt 0.12475
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.right","op":"invoke"}
+> :HISTogram:RANGe:RIGHt?
+< 2.490000E-1
+= {"ok":"2.490000E-1"}
+@ {"args":{"value":0.2495},"command":"histogram.right","op":"invoke"}
+> :HISTogram:RANGe:RIGHt 0.2495
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.top","op":"invoke"}
+> :HISTogram:RANGe:TOP?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.2},"command":"histogram.top","op":"invoke"}
+> :HISTogram:RANGe:TOP 0.2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.top","op":"invoke"}
+> :HISTogram:RANGe:TOP?
+< 1.991667E-1
+= {"ok":"1.991667E-1"}
+@ {"args":{"value":0.1},"command":"histogram.top","op":"invoke"}
+> :HISTogram:RANGe:TOP 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.bottom","op":"invoke"}
+> :HISTogram:RANGe:BOTTom?
+< -5.000000E-2
+= {"ok":"-5.000000E-2"}
+@ {"args":{"value":-0.1},"command":"histogram.bottom","op":"invoke"}
+> :HISTogram:RANGe:BOTTom -0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.bottom","op":"invoke"}
+> :HISTogram:RANGe:BOTTom?
+< -1.000000E-1
+= {"ok":"-1.000000E-1"}
+@ {"args":{"value":-0.05},"command":"histogram.bottom","op":"invoke"}
+> :HISTogram:RANGe:BOTTom -0.05
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.result","op":"invoke"}
+> :HISTogram:STATistics:RESult?
+< [Sum:0hits,Peaks:0hits,Max:0s,Min:0s,Pk_Pk:0s,Mean:0s,Median:0s,Mode:0s,Bin width:0s,Sigma:0s]
+= {"ok":"[Sum:0hits,Peaks:0hits,Max:0s,Min:0s,Pk_Pk:0s,Mean:0s,Median:0s,Mode:0s,Bin width:0s,Sigma:0s]"}
+@ {"args":{"value":false},"command":"histogram.enabled","op":"invoke"}
+> :HISTogram:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.enabled","op":"invoke"}
+> :HISTogram:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"histogram.enabled","op":"invoke"}
+> :HISTogram:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"histogram.enabled","op":"invoke"}
+> :HISTogram:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"histogram.enabled","op":"invoke"}
+> :HISTogram:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}

@@ -1,0 +1,59 @@
+# hardware-mcp session transcript v1
+# address: tcp://192.0.2.10:5555
+# unframed: yes
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{"channel":1,"value":1},"command":"channel.scale","op":"invoke"}
+> :CHANnel1:SCALe 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":0.0005},"command":"timebase.scale","op":"invoke"}
+> :TIMebase:MAIN:SCALe 0.0005
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":1.5},"command":"trigger.edge.level","op":"invoke"}
+> :TRIGger:EDGE:LEVel 1.5
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"counter.enabled","op":"invoke"}
+> :COUNter:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"totalize"},"command":"counter.mode","op":"invoke"}
+> :COUNter:MODE TOT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.value","op":"invoke"}
+> :COUNter:CURRent?
+< 2507
+= {"ok":"2507"}
+@ {"args":{},"command":"counter.clear","op":"invoke"}
+> :COUNter:TOTalize:CLEar
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"counter.value","op":"invoke"}
+> :COUNter:CURRent?
+< 44
+= {"ok":"44"}
+@ {"args":{"value":"frequency"},"command":"counter.mode","op":"invoke"}
+> :COUNter:MODE FREQ
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":false},"command":"counter.enabled","op":"invoke"}
+> :COUNter:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.reset","op":"invoke"}
+> *RST
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}

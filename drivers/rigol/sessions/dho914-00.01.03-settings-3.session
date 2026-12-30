@@ -1,0 +1,1012 @@
+# hardware-mcp session transcript v1
+# address: tcp://192.0.2.10:5555
+# unframed: yes
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{"value":true},"command":"mask.enabled","op":"invoke"}
+> :MASK:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.create","op":"invoke"}
+> :MASK:CREate
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.source","op":"invoke"}
+> :MASK:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"mask.source","op":"invoke"}
+> :MASK:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.source","op":"invoke"}
+> :MASK:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"mask.source","op":"invoke"}
+> :MASK:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.x","op":"invoke"}
+> :MASK:X?
+< 2.400000E-1
+= {"ok":"2.400000E-1"}
+@ {"args":{"value":0.48},"command":"mask.x","op":"invoke"}
+> :MASK:X 0.48
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.x","op":"invoke"}
+> :MASK:X?
+< 4.800000E-1
+= {"ok":"4.800000E-1"}
+@ {"args":{"value":0.24},"command":"mask.x","op":"invoke"}
+> :MASK:X 0.24
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.y","op":"invoke"}
+> :MASK:Y?
+< 9.600000E0
+= {"ok":"9.600000E0"}
+@ {"args":{"value":19.2},"command":"mask.y","op":"invoke"}
+> :MASK:Y 19.2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.y","op":"invoke"}
+> :MASK:Y?
+< 1.920000E+1
+= {"ok":"1.920000E+1"}
+@ {"args":{"value":9.6},"command":"mask.y","op":"invoke"}
+> :MASK:Y 9.6
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.passed","op":"invoke"}
+> :MASK:PASSed?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"mask.failed","op":"invoke"}
+> :MASK:FAILed?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"mask.total","op":"invoke"}
+> :MASK:TOTal?
+< 0
+= {"ok":"0"}
+@ {"args":{},"command":"mask.run","op":"invoke"}
+> :MASK:OPERate?
+< STOP
+= {"ok":"STOP"}
+@ {"args":{"value":"run"},"command":"mask.run","op":"invoke"}
+> :MASK:OPERate RUN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.run","op":"invoke"}
+> :MASK:OPERate?
+< RUN
+= {"ok":"RUN"}
+@ {"args":{"value":"stop"},"command":"mask.run","op":"invoke"}
+> :MASK:OPERate STOP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"stop"},"command":"mask.run","op":"invoke"}
+> :MASK:OPERate STOP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.enabled","op":"invoke"}
+> :MASK:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"mask.enabled","op":"invoke"}
+> :MASK:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"mask.enabled","op":"invoke"}
+> :MASK:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"mask.enabled","op":"invoke"}
+> :MASK:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":false},"command":"mask.enabled","op":"invoke"}
+> :MASK:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"record.enabled","op":"invoke"}
+> :RECord:WRECord:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":30},"command":"record.frames","op":"invoke"}
+> :RECord:WRECord:FRAMes 30
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"run"},"command":"record.run","op":"invoke"}
+> :RECord:WRECord:OPERate RUN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_first","op":"invoke"}
+> :RECord:WREPlay:FSTart?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":2},"command":"record.play_first","op":"invoke"}
+> :RECord:WREPlay:FSTart 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_first","op":"invoke"}
+> :RECord:WREPlay:FSTart?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"record.play_first","op":"invoke"}
+> :RECord:WREPlay:FSTart 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_frame","op":"invoke"}
+> :RECord:WREPlay:FCURrent?
+< 11
+= {"ok":"11"}
+@ {"args":{"value":12},"command":"record.play_frame","op":"invoke"}
+> :RECord:WREPlay:FCURrent 12
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_frame","op":"invoke"}
+> :RECord:WREPlay:FCURrent?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":11},"command":"record.play_frame","op":"invoke"}
+> :RECord:WREPlay:FCURrent 11
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_last","op":"invoke"}
+> :RECord:WREPlay:FEND?
+< 11
+= {"ok":"11"}
+@ {"args":{"value":12},"command":"record.play_last","op":"invoke"}
+> :RECord:WREPlay:FEND 12
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_last","op":"invoke"}
+> :RECord:WREPlay:FEND?
+< 11
+= {"ok":"11"}
+@ {"args":{"value":10},"command":"record.play_last","op":"invoke"}
+> :RECord:WREPlay:FEND 10
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_last","op":"invoke"}
+> :RECord:WREPlay:FEND?
+< 10
+= {"ok":"10"}
+@ {"args":{"value":11},"command":"record.play_last","op":"invoke"}
+> :RECord:WREPlay:FEND 11
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.run","op":"invoke"}
+> :RECord:WRECord:OPERate?
+< STOP
+= {"ok":"STOP"}
+@ {"args":{"value":"run"},"command":"record.run","op":"invoke"}
+> :RECord:WRECord:OPERate RUN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.run","op":"invoke"}
+> :RECord:WRECord:OPERate?
+< RUN
+= {"ok":"RUN"}
+@ {"args":{"value":"stop"},"command":"record.run","op":"invoke"}
+> :RECord:WRECord:OPERate STOP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.frames","op":"invoke"}
+> :RECord:WRECord:FRAMes?
+< 30
+= {"ok":"30"}
+@ {"args":{"value":31},"command":"record.frames","op":"invoke"}
+> :RECord:WRECord:FRAMes 31
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.frames","op":"invoke"}
+> :RECord:WRECord:FRAMes?
+< 31
+= {"ok":"31"}
+@ {"args":{"value":30},"command":"record.frames","op":"invoke"}
+> :RECord:WRECord:FRAMes 30
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.frames_max","op":"invoke"}
+> :RECord:WRECord:FMAX?
+< 3840
+= {"ok":"3840"}
+@ {"args":{},"command":"record.interval","op":"invoke"}
+> :RECord:WRECord:FINTerval?
+< 1.000000E-8
+= {"ok":"1.000000E-8"}
+@ {"args":{"value":2e-8},"command":"record.interval","op":"invoke"}
+> :RECord:WRECord:FINTerval 0.00000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.interval","op":"invoke"}
+> :RECord:WRECord:FINTerval?
+< 2.000000E-8
+= {"ok":"2.000000E-8"}
+@ {"args":{"value":1e-8},"command":"record.interval","op":"invoke"}
+> :RECord:WRECord:FINTerval 0.00000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.beep","op":"invoke"}
+> :RECord:WRECord:PROMpt?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"record.beep","op":"invoke"}
+> :RECord:WRECord:PROMpt OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.beep","op":"invoke"}
+> :RECord:WRECord:PROMpt?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"record.beep","op":"invoke"}
+> :RECord:WRECord:PROMpt ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play","op":"invoke"}
+> :RECord:WREPlay:OPERate?
+< STOP
+= {"ok":"STOP"}
+@ {"args":{"value":"run"},"command":"record.play","op":"invoke"}
+> :RECord:WREPlay:OPERate RUN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play","op":"invoke"}
+> :RECord:WREPlay:OPERate?
+< RUN
+= {"ok":"RUN"}
+@ {"args":{"value":"stop"},"command":"record.play","op":"invoke"}
+> :RECord:WREPlay:OPERate STOP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_frame_time","op":"invoke"}
+> :RECord:WREPlay:FCURrent:TIME?
+< 18.4452ks
+= {"ok":"18.4452ks"}
+@ {"args":{},"command":"record.play_frames","op":"invoke"}
+> :RECord:WREPlay:FMAX?
+< 1
+= {"ok":"1"}
+@ {"args":{},"command":"record.play_interval","op":"invoke"}
+> :RECord:WREPlay:FINTerval?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.2},"command":"record.play_interval","op":"invoke"}
+> :RECord:WREPlay:FINTerval 0.2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_interval","op":"invoke"}
+> :RECord:WREPlay:FINTerval?
+< 2.000000E-1
+= {"ok":"2.000000E-1"}
+@ {"args":{"value":0.1},"command":"record.play_interval","op":"invoke"}
+> :RECord:WREPlay:FINTerval 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_mode","op":"invoke"}
+> :RECord:WREPlay:MODE?
+< SING
+= {"ok":"SING"}
+@ {"args":{"value":"repeat"},"command":"record.play_mode","op":"invoke"}
+> :RECord:WREPlay:MODE REP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_mode","op":"invoke"}
+> :RECord:WREPlay:MODE?
+< REP
+= {"ok":"REP"}
+@ {"args":{"value":"single"},"command":"record.play_mode","op":"invoke"}
+> :RECord:WREPlay:MODE SING
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_direction","op":"invoke"}
+> :RECord:WREPlay:DIRection?
+< FORW
+= {"ok":"FORW"}
+@ {"args":{"value":"backward"},"command":"record.play_direction","op":"invoke"}
+> :RECord:WREPlay:DIRection BACK
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.play_direction","op":"invoke"}
+> :RECord:WREPlay:DIRection?
+< BACK
+= {"ok":"BACK"}
+@ {"args":{"value":"forward"},"command":"record.play_direction","op":"invoke"}
+> :RECord:WREPlay:DIRection FORW
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.enabled","op":"invoke"}
+> :RECord:WRECord:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"record.enabled","op":"invoke"}
+> :RECord:WRECord:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"record.enabled","op":"invoke"}
+> :RECord:WRECord:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"record.enabled","op":"invoke"}
+> :RECord:WRECord:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":false},"command":"record.enabled","op":"invoke"}
+> :RECord:WRECord:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"search.enabled","op":"invoke"}
+> :SEARch:STATe ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"edge"},"command":"search.type","op":"invoke"}
+> :SEARch:MODE EDGE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.type","op":"invoke"}
+> :SEARch:MODE?
+< EDGE
+= {"ok":"EDGE"}
+@ {"args":{"value":"pulse"},"command":"search.type","op":"invoke"}
+> :SEARch:MODE PULS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.type","op":"invoke"}
+> :SEARch:MODE?
+< PULS
+= {"ok":"PULS"}
+@ {"args":{"value":"edge"},"command":"search.type","op":"invoke"}
+> :SEARch:MODE EDGE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.count","op":"invoke"}
+> :SEARch:COUNt?
+< 500
+= {"ok":"500"}
+@ {"args":{},"command":"search.event","op":"invoke"}
+> :SEARch:EVENt?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":1},"command":"search.event","op":"invoke"}
+> :SEARch:EVENt 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.event","op":"invoke"}
+> :SEARch:EVENt?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":0},"command":"search.event","op":"invoke"}
+> :SEARch:EVENt 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"line":0},"command":"search.time","op":"invoke"}
+> :SEARch:VALue? 0
+< -2.495000E-1
+= {"ok":"-2.495000E-1"}
+@ {"args":{},"command":"search.edge.slope","op":"invoke"}
+> :SEARch:EDGE:SLOPe?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"search.edge.slope","op":"invoke"}
+> :SEARch:EDGE:SLOPe NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.edge.slope","op":"invoke"}
+> :SEARch:EDGE:SLOPe?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"search.edge.slope","op":"invoke"}
+> :SEARch:EDGE:SLOPe POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.edge.source","op":"invoke"}
+> :SEARch:EDGE:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"search.edge.source","op":"invoke"}
+> :SEARch:EDGE:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.edge.source","op":"invoke"}
+> :SEARch:EDGE:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"search.edge.source","op":"invoke"}
+> :SEARch:EDGE:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.edge.threshold","op":"invoke"}
+> :SEARch:EDGE:THReshold?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"search.edge.threshold","op":"invoke"}
+> :SEARch:EDGE:THReshold 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.edge.threshold","op":"invoke"}
+> :SEARch:EDGE:THReshold?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"search.edge.threshold","op":"invoke"}
+> :SEARch:EDGE:THReshold 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.polarity","op":"invoke"}
+> :SEARch:PULSe:POLarity?
+< POS
+= {"ok":"POS"}
+@ {"args":{"value":"negative"},"command":"search.pulse.polarity","op":"invoke"}
+> :SEARch:PULSe:POLarity NEG
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.polarity","op":"invoke"}
+> :SEARch:PULSe:POLarity?
+< NEG
+= {"ok":"NEG"}
+@ {"args":{"value":"positive"},"command":"search.pulse.polarity","op":"invoke"}
+> :SEARch:PULSe:POLarity POS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.when","op":"invoke"}
+> :SEARch:PULSe:QUALifier?
+< GRE
+= {"ok":"GRE"}
+@ {"args":{"value":"less"},"command":"search.pulse.when","op":"invoke"}
+> :SEARch:PULSe:QUALifier LESS
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.when","op":"invoke"}
+> :SEARch:PULSe:QUALifier?
+< LESS
+= {"ok":"LESS"}
+@ {"args":{"value":"greater"},"command":"search.pulse.when","op":"invoke"}
+> :SEARch:PULSe:QUALifier GRE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.source","op":"invoke"}
+> :SEARch:PULSe:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"search.pulse.source","op":"invoke"}
+> :SEARch:PULSe:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.source","op":"invoke"}
+> :SEARch:PULSe:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"search.pulse.source","op":"invoke"}
+> :SEARch:PULSe:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.upper","op":"invoke"}
+> :SEARch:PULSe:UWIDth?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":4e-6},"command":"search.pulse.upper","op":"invoke"}
+> :SEARch:PULSe:UWIDth 0.000004
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.upper","op":"invoke"}
+> :SEARch:PULSe:UWIDth?
+< 4.000000E-6
+= {"ok":"4.000000E-6"}
+@ {"args":{"value":2e-6},"command":"search.pulse.upper","op":"invoke"}
+> :SEARch:PULSe:UWIDth 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.lower","op":"invoke"}
+> :SEARch:PULSe:LWIDth?
+< 1.000000E-6
+= {"ok":"1.000000E-6"}
+@ {"args":{"value":2e-6},"command":"search.pulse.lower","op":"invoke"}
+> :SEARch:PULSe:LWIDth 0.000002
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.lower","op":"invoke"}
+> :SEARch:PULSe:LWIDth?
+< 2.000000E-6
+= {"ok":"2.000000E-6"}
+@ {"args":{"value":1e-6},"command":"search.pulse.lower","op":"invoke"}
+> :SEARch:PULSe:LWIDth 0.000001
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.threshold","op":"invoke"}
+> :SEARch:PULSe:THReshold?
+< 0.000000
+= {"ok":"0.000000"}
+@ {"args":{"value":0.1},"command":"search.pulse.threshold","op":"invoke"}
+> :SEARch:PULSe:THReshold 0.1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.pulse.threshold","op":"invoke"}
+> :SEARch:PULSe:THReshold?
+< 1.000000E-1
+= {"ok":"1.000000E-1"}
+@ {"args":{"value":0.0},"command":"search.pulse.threshold","op":"invoke"}
+> :SEARch:PULSe:THReshold 0
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.enabled","op":"invoke"}
+> :SEARch:STATe?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"search.enabled","op":"invoke"}
+> :SEARch:STATe OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"search.enabled","op":"invoke"}
+> :SEARch:STATe?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"search.enabled","op":"invoke"}
+> :SEARch:STATe ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquisition.stop","op":"invoke"}
+> :STOP
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":true},"command":"navigate.enabled","op":"invoke"}
+> :NAVigate:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"time"},"command":"navigate.mode","op":"invoke"}
+> :NAVigate:MODE TIME
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"navigate.mode","op":"invoke"}
+> :NAVigate:MODE?
+< TIME
+= {"ok":"TIME"}
+@ {"args":{"value":"search"},"command":"navigate.mode","op":"invoke"}
+> :NAVigate:MODE SEAR
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"navigate.mode","op":"invoke"}
+> :NAVigate:MODE?
+< SEAR
+= {"ok":"SEAR"}
+@ {"args":{"value":"time"},"command":"navigate.mode","op":"invoke"}
+> :NAVigate:MODE TIME
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"navigate.time.speed","op":"invoke"}
+> :NAVigate:TIME:SPEed?
+< NORM
+= {"ok":"NORM"}
+@ {"args":{"value":"high"},"command":"navigate.time.speed","op":"invoke"}
+> :NAVigate:TIME:SPEed HIGH
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"navigate.time.speed","op":"invoke"}
+> :NAVigate:TIME:SPEed?
+< HIGH
+= {"ok":"HIGH"}
+@ {"args":{"value":"normal"},"command":"navigate.time.speed","op":"invoke"}
+> :NAVigate:TIME:SPEed NORM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"navigate.time.play","op":"invoke"}
+> :NAVigate:TIME:PLAY?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"navigate.time.play","op":"invoke"}
+> :NAVigate:TIME:PLAY ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"navigate.time.play","op":"invoke"}
+> :NAVigate:TIME:PLAY?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"navigate.time.play","op":"invoke"}
+> :NAVigate:TIME:PLAY OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"navigate.frame.view","op":"invoke"}
+> :NAVigate:FRAMe:DISPlay:MODE?
+< ADJ
+= {"ok":"ADJ"}
+@ {"args":{"value":"overlay"},"command":"navigate.frame.view","op":"invoke"}
+> :NAVigate:FRAMe:DISPlay:MODE OVER
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":"waterfall"},"command":"navigate.frame.view","op":"invoke"}
+> :NAVigate:FRAMe:DISPlay:MODE WAT
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":"perspective"},"command":"navigate.frame.view","op":"invoke"}
+> :NAVigate:FRAMe:DISPlay:MODE PERS
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":"mosaic"},"command":"navigate.frame.view","op":"invoke"}
+> :NAVigate:FRAMe:DISPlay:MODE MOS
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":"adjacent"},"command":"navigate.frame.view","op":"invoke"}
+> :NAVigate:FRAMe:DISPlay:MODE ADJ
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{},"command":"navigate.frame.start","op":"invoke"}
+> :NAVigate:FRAMe:STARt:FRAMe?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":2},"command":"navigate.frame.start","op":"invoke"}
+> :NAVigate:FRAMe:STARt:FRAMe 2
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":6},"command":"navigate.frame.start","op":"invoke"}
+> :NAVigate:FRAMe:STARt:FRAMe 6
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":2},"command":"navigate.frame.start","op":"invoke"}
+> :NAVigate:FRAMe:STARt:FRAMe 2
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":2},"command":"navigate.frame.start","op":"invoke"}
+> :NAVigate:FRAMe:STARt:FRAMe 2
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":3},"command":"navigate.frame.start","op":"invoke"}
+> :NAVigate:FRAMe:STARt:FRAMe 3
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":1},"command":"navigate.frame.start","op":"invoke"}
+> :NAVigate:FRAMe:STARt:FRAMe 1
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{},"command":"navigate.frame.end","op":"invoke"}
+> :NAVigate:FRAMe:END:FRAMe?
+< 10
+= {"ok":"10"}
+@ {"args":{"value":11},"command":"navigate.frame.end","op":"invoke"}
+> :NAVigate:FRAMe:END:FRAMe 11
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":9},"command":"navigate.frame.end","op":"invoke"}
+> :NAVigate:FRAMe:END:FRAMe 9
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":15},"command":"navigate.frame.end","op":"invoke"}
+> :NAVigate:FRAMe:END:FRAMe 15
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":2},"command":"navigate.frame.end","op":"invoke"}
+> :NAVigate:FRAMe:END:FRAMe 2
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":20},"command":"navigate.frame.end","op":"invoke"}
+> :NAVigate:FRAMe:END:FRAMe 20
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":12},"command":"navigate.frame.end","op":"invoke"}
+> :NAVigate:FRAMe:END:FRAMe 12
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":10},"command":"navigate.frame.end","op":"invoke"}
+> :NAVigate:FRAMe:END:FRAMe 10
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{},"command":"navigate.frame.play","op":"invoke"}
+> :NAVigate:FRAMe:PLAY?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"navigate.frame.play","op":"invoke"}
+> :NAVigate:FRAMe:PLAY ON
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":false},"command":"navigate.frame.play","op":"invoke"}
+> :NAVigate:FRAMe:PLAY OFF
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{},"command":"navigate.enabled","op":"invoke"}
+> :NAVigate:ENABle?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":false},"command":"navigate.enabled","op":"invoke"}
+> :NAVigate:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"navigate.enabled","op":"invoke"}
+> :NAVigate:ENABle?
+< 0
+= {"ok":"0"}
+@ {"args":{"value":true},"command":"navigate.enabled","op":"invoke"}
+> :NAVigate:ENABle ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":false},"command":"navigate.enabled","op":"invoke"}
+> :NAVigate:ENABle OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"value":"raw"},"command":"waveform.mode","op":"invoke"}
+> :WAVeform:MODE RAW
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.source","op":"invoke"}
+> :WAVeform:SOURce?
+< CHAN1
+= {"ok":"CHAN1"}
+@ {"args":{"value":"channel2"},"command":"waveform.source","op":"invoke"}
+> :WAVeform:SOURce CHAN2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.source","op":"invoke"}
+> :WAVeform:SOURce?
+< CHAN2
+= {"ok":"CHAN2"}
+@ {"args":{"value":"channel1"},"command":"waveform.source","op":"invoke"}
+> :WAVeform:SOURce CHAN1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.mode","op":"invoke"}
+> :WAVeform:MODE?
+< RAW
+= {"ok":"RAW"}
+@ {"args":{"value":"normal"},"command":"waveform.mode","op":"invoke"}
+> :WAVeform:MODE NORM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.mode","op":"invoke"}
+> :WAVeform:MODE?
+< NORM
+= {"ok":"NORM"}
+@ {"args":{"value":"raw"},"command":"waveform.mode","op":"invoke"}
+> :WAVeform:MODE RAW
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.format","op":"invoke"}
+> :WAVeform:FORMat?
+< WORD
+= {"ok":"WORD"}
+@ {"args":{"value":"byte"},"command":"waveform.format","op":"invoke"}
+> :WAVeform:FORMat BYTE
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.format","op":"invoke"}
+> :WAVeform:FORMat?
+< BYTE
+= {"ok":"BYTE"}
+@ {"args":{"value":"word"},"command":"waveform.format","op":"invoke"}
+> :WAVeform:FORMat WORD
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.start","op":"invoke"}
+> :WAVeform:STARt?
+< 1
+= {"ok":"1"}
+@ {"args":{"value":2},"command":"waveform.start","op":"invoke"}
+> :WAVeform:STARt 2
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.start","op":"invoke"}
+> :WAVeform:STARt?
+< 2
+= {"ok":"2"}
+@ {"args":{"value":1},"command":"waveform.start","op":"invoke"}
+> :WAVeform:STARt 1
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.stop","op":"invoke"}
+> :WAVeform:STOP?
+< 10000
+= {"ok":"10000"}
+@ {"args":{"value":10001},"command":"waveform.stop","op":"invoke"}
+> :WAVeform:STOP 10001
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":9999},"command":"waveform.stop","op":"invoke"}
+> :WAVeform:STOP 9999
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.stop","op":"invoke"}
+> :WAVeform:STOP?
+< 9999
+= {"ok":"9999"}
+@ {"args":{"value":10000},"command":"waveform.stop","op":"invoke"}
+> :WAVeform:STOP 10000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.points","op":"invoke"}
+> :WAVeform:POINts?
+< 10000
+= {"ok":"10000"}
+@ {"args":{"value":10001},"command":"waveform.points","op":"invoke"}
+> :WAVeform:POINts 10001
+> SYSTem:ERRor?
+< -200,"Command execute failed"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -200 \"Command execute failed\""}
+@ {"args":{"value":9999},"command":"waveform.points","op":"invoke"}
+> :WAVeform:POINts 9999
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.points","op":"invoke"}
+> :WAVeform:POINts?
+< 9999
+= {"ok":"9999"}
+@ {"args":{"value":10000},"command":"waveform.points","op":"invoke"}
+> :WAVeform:POINts 10000
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"waveform.data","op":"invoke"}
+> :WAVeform:DATA?
+<~ IzkwMDAwMjAwMDAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAA==
+= {"error":"protocol error: response is not valid text"}
+@ {"args":{},"command":"waveform.preamble","op":"invoke"}
+> :WAVeform:PREamble?
+< 1,2,10000,1,5.000000E-5,-2.500000E-1,0.000000,6.6667E-06,0,32768
+= {"ok":"1,2,10000,1,5.000000E-5,-2.500000E-1,0.000000,6.6667E-06,0,32768"}
+@ {"args":{"value":"normal"},"command":"waveform.mode","op":"invoke"}
+> :WAVeform:MODE NORM
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"acquisition.run","op":"invoke"}
+> :RUN
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}

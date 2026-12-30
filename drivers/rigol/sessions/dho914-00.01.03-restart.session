@@ -1,0 +1,20 @@
+# hardware-mcp session transcript v1
+# address: tcp://192.0.2.10:5555
+# unframed: yes
+> *IDN?
+< RIGOL TECHNOLOGIES,DHO914,DHO9A000000000,00.01.03
+# driver: rigol.dho900
+@ {"args":{"math":1},"command":"math.title","op":"invoke"}
+> :MATH1:WINDow:TITLe?
+< Math1     CH1+CH1     Scale:500mV     Sa:349.9MSa/s
+= {"ok":"Math1     CH1+CH1     Scale:500mV     Sa:349.9MSa/s"}
+@ {"args":{"path":"C:/hwmcp1.stp"},"command":"setup.load","op":"invoke"}
+> :LOAD:SETup C:/hwmcp1.stp
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"system.restart","op":"invoke"}
+> :SYSTem:RESet
+> SYSTem:ERRor?
+<! timeout 5000
+= {"error":"timed out after 5000 ms waiting for the instrument"}
