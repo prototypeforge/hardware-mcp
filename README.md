@@ -101,9 +101,10 @@ scale, so the surface is layered:
 | `connect` / `disconnect` | Open or close a session, optionally under an alias (`"bench-dmm"`) |
 | `devices` | List connected devices with class, measurable quantities, capabilities and your description, plus the saved devices that are not connected |
 | `remember` / `forget` | Save a device under a name with a description of what it is and what it is wired to, or remove it |
-| `describe` | Overview of one device: channels, capabilities, commands grouped by area |
+| `describe` | Overview of one device: channels, capabilities and its commands, in full where there are few |
 | `search_commands` | Find device commands by keyword (`"trigger holdoff"`), with argument types, units and ranges |
 | `invoke` | Run one device command: set a value, read it back, or execute an action. Arguments are typed, unit-aware (`"200mV"`) and range-checked before anything is sent |
+| `sequence` | Run several commands, readings and waits in one call, in a loop if wanted, and return one table. Everything is checked against the policy before the first step is sent |
 | `measure` | Class-level measurement (DMM reading, scope auto-measurement) |
 | `capture` | Acquire a waveform. Saves all samples to a CSV file, returns statistics and a short preview |
 | `sweep` | Run a frequency sweep on a network analyzer. Saves a Touchstone file, returns per-parameter extremes and the best match |
@@ -594,7 +595,7 @@ Who is let in:
 | Discovery | mDNS for the LXI service types, USB test and measurement devices, Ubertooth on USB, USB serial adapters |
 | Protocol | SCPI: identification, queries, block data, error queue handling. Modbus RTU and TCP (holding and input registers). Serial shells |
 | Drivers | Descriptor format with identity matching (by `*IDN?` or by declared queries), channels, typed commands, measure / waveform / sweep / spectrum / screenshot / print capabilities |
-| Tools | `discover`, `connect`, `disconnect`, `devices`, `remember`, `forget`, `describe`, `search_commands`, `invoke`, `measure`, `capture`, `sweep`, `spectrum`, `screenshot`, `print_label`, `snapshot`, `restore`, `raw` |
+| Tools | `discover`, `connect`, `disconnect`, `devices`, `remember`, `forget`, `describe`, `search_commands`, `invoke`, `sequence`, `measure`, `capture`, `sweep`, `spectrum`, `screenshot`, `print_label`, `snapshot`, `restore`, `raw` |
 | Driver tools | `driver lint`, `driver coverage` |
 | Daemon | MCP over streamable HTTP for several clients sharing one bench; event stream; read-only live view; host, origin and token checks |
 | Resources | Saved captures, sweeps, spectrum scans, screenshots and snapshots, and the device list |

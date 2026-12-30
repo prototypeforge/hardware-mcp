@@ -212,6 +212,7 @@ function describe(event) {
     case "measure": req = r.quantity + (r.channel ? ` ch${r.channel}` : ""); break;
     case "invoke": req = r.command + (r.args && Object.keys(r.args).length ? " " + JSON.stringify(r.args) : ""); break;
     case "raw": req = r.command; break;
+    case "sequence": req = `${(r.steps || []).join(", ")}` + (r.passes > 1 ? `, ${r.passes} times` : ""); break;
     case "capture": req = `ch${r.channel}`; break;
     case "sweep": req = `${r.start_hz} – ${r.stop_hz} Hz`; break;
     case "spectrum": req = `${r.start_hz} – ${r.stop_hz} Hz` + (r.passes ? `, ${r.passes} passes` : ""); break;

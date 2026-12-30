@@ -1,0 +1,1 @@
+- `sequence`: several commands, readings and waits in one call, in a loop if wanted, with one table as the reply. All steps are validated, checked against the policy and, where it asks for that, confirmed once, before the first is sent; `finally` steps run also after an error or a cancellation. See ADR 0009.

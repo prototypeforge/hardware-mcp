@@ -277,6 +277,8 @@ with a command queue:
 
 - **Tools**: the fixed set listed in the README. The set is small and stable on purpose; device-specific
   breadth is reached through `search_commands` → `invoke`, not through hundreds of tool definitions.
+- **Sequences**: `sequence` runs many steps in one call and returns one table, because each call costs a
+  model a round trip ([ADR 0009](adr/0009-sequences.md)).
 - **Tool annotations**: `readOnlyHint` / `destructiveHint` are set from the safety class so clients can
   apply their own approval rules.
 - **Resources**: the device list (`hwmcp://devices`) and every saved capture, sweep, screenshot and settings

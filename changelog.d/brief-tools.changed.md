@@ -1,0 +1,1 @@
+- The tools take about a third less of a model's context: shorter descriptions and schemas. `connect` with only a scheme, such as `dps150`, answers how its addresses are written. `describe` lists the commands of a device with up to 20 of them in full and leaves out what a device does not have, and `search_commands` falls back to commands that fit some of the words.

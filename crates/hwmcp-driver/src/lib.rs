@@ -737,6 +737,15 @@ pub struct SettingSpec<'a> {
     pub value_arg: &'a str,
 }
 
+/// Up to this many commands an overview lists them all, ready to use.
+const MAX_LISTED_COMMANDS: usize = 20;
+
+fn drop_nulls(value: &mut Value) {
+    if let Some(fields) = value.as_object_mut() {
+        fields.retain(|_, v| !v.is_null());
+    }
+}
+
 impl Driver {
     /// Parse and validate a descriptor. `origin` only labels error messages.
     pub fn from_toml(source: &str, origin: &str) -> Result<Self> {
@@ -1405,6 +1414,15 @@ impl Driver {
             .map(|c| (if words.is_empty() { 1 } else { c.score(&words) }, c))
             .filter(|(score, _)| *score > 0)
             .collect();
+        // Better the commands that fit some of the words than a second search.
+        if hits.is_empty() {
+            hits = self
+                .commands
+                .iter()
+                .map(|c| (words.iter().map(|w| c.score(std::slice::from_ref(w))).sum(), c))
+                .filter(|(score, _)| *score > 0)
+                .collect();
+        }
         hits.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.id.cmp(&b.1.id)));
         hits.into_iter()
             .take(limit)
@@ -1428,7 +1446,7 @@ impl Driver {
             .iter()
             .map(|m| json!({ "quantity": m.quantity, "unit": m.unit, "needs_channel": m.needs_channel(), "doc": m.doc }))
             .collect();
-        json!({
+        let mut overview = json!({
             "driver": self.id,
             "name": self.name,
             "protocol": self.protocol,
@@ -1467,8 +1485,21 @@ impl Driver {
                 })),
             },
             "command_count": self.commands.len(),
-            "command_groups": groups.into_iter().map(|(name, ids)| json!({ "group": name, "commands": ids })).collect::<Vec<_>>(),
-        })
+        });
+        // A small device fits into its overview, which saves the search.
+        if self.commands.len() <= MAX_LISTED_COMMANDS {
+            let lines = self.commands.iter().map(|c| c.line(self.channels.as_ref()));
+            overview["commands"] = lines.collect();
+        } else {
+            overview["command_groups"] = groups
+                .into_iter()
+                .map(|(name, ids)| json!({ "group": name, "commands": ids }))
+                .collect();
+        }
+        // What a device does not have is left out.
+        drop_nulls(&mut overview["capabilities"]);
+        drop_nulls(&mut overview);
+        overview
     }
 }
 
