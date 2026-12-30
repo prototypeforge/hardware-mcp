@@ -2,14 +2,16 @@
 
 | Driver | Instruments | Status | Coverage |
 |---|---|---|---|
-| `hanmatek.co601` | HANMATEK CO601 clamp meter and oscilloscope, over Bluetooth Low Energy, Windows only | **verified** on one meter: every command, with current and voltage at zero. The other functions were not measured | readings of every function, and its Select, Range and Hold keys. Nothing from the oscilloscope |
+| `hanmatek.co601` | HANMATEK CO601 clamp meter and oscilloscope, over Bluetooth Low Energy, on Windows and Linux | **verified** on one meter: every command, with current and voltage at zero. The other functions were not measured | readings of every function, and its Select, Range and Hold keys. Nothing from the oscilloscope |
 
 Switch the meter's Bluetooth on by holding its MENU/BLE key, and close the app on the phone: it takes one
 connection at a time. `hanmatek-co601://` connects to the only one in range and
 `hanmatek-co601://A1:B2:C3:D4:E5:F6` to one of several; when more than one is heard, the error lists them. Pairing
 is not needed. `discover` does not list it. Connecting takes 3 to 9 seconds.
 
-On Linux and macOS the address is refused with that explanation, and `sim://hanmatek-co601` works everywhere.
+On Windows nothing has to be installed. On Linux it needs BlueZ, which most distributions have, with the service
+`bluetooth` running and Bluetooth switched on (`bluetoothctl power on`); it needs no special rights. On macOS the
+address is refused with that explanation. `sim://hanmatek-co601` works everywhere.
 
 ## Measuring
 
@@ -45,3 +47,4 @@ What the messages mean is known from the notes of [AmpBeam](https://github.com/C
 | Date | Product and firmware | System | Worked | Not tested | Evidence |
 |---|---|---|---|---|---|
 | 2026-12-26 | CO601, firmware 1.1.1 | Windows 11 | every command; DC and AC current with an empty clamp, DC and AC voltage with open probes; the changes between them; ranges of DC current by hand and back to automatic; hold; reconnecting; ten minutes without a break. Resistance (overload) and capacitance were seen in `status.all` | a real current or voltage, so no reading was compared with a known value; measuring resistance and capacitance; continuity, diode, frequency, duty cycle and NCV; relative and max/min; the oscilloscope mode; several meters at once | [current](../../drivers/hanmatek/sessions/co601-1.1.1-current.session), [voltage](../../drivers/hanmatek/sessions/co601-1.1.1-voltage.session) |
+| 2026-12-27 | CO601, firmware 1.1.1 | Ubuntu 24.04 in WSL 2, BlueZ 5.72 | every command: DC voltage with open probes, once around the voltage group with Select, ranges by hand and back to automatic, hold, reconnecting | what the row above names, and current; a Linux computer without WSL | [session](../../drivers/hanmatek/sessions/co601-1.1.1-linux.session) |

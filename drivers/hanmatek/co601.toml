@@ -12,7 +12,7 @@ Switch its Bluetooth on by holding the MENU/BLE key; it takes one connection at 
 It measures only what it is set to: ask status.all or function.current first, then use function.select within a group
 (voltage, current, resistance and so on) or ask the user to press Tab on the meter for another group.
 Readings wait until the meter has settled after a change. The oscilloscope sends nothing over Bluetooth.
-Windows only so far; it does not have to be paired. `discover` does not list it.
+On Windows, and on Linux through BlueZ; it does not have to be paired. `discover` does not list it.
 Every command ran on one meter, measuring DC and AC current with an empty clamp and DC and AC voltage with open probes.
 No reading was compared with a known value. Resistance and capacitance were only seen on the display; continuity, diode,
 frequency, duty cycle and NCV were not tried.

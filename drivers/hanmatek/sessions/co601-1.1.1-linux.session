@@ -1,0 +1,153 @@
+# hardware-mcp session transcript v1
+# address: hanmatek-co601://
+# driver: hanmatek.co601
+# identity: HANMATEK,CO601,,1.1.1
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":true,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"0.115 mV","function":"voltage_dc","overload":false,"unit":"V","value":0.000115},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":true,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"0.115 mV\",\"function\":\"voltage_dc\",\"overload\":false,\"unit\":\"V\",\"value\":0.000115},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"args":{},"command":"function.current","op":"invoke"}
+> FUNCTION?
+< VOLTAGE_DC
+= {"ok":"VOLTAGE_DC"}
+@ {"args":{},"command":"range.auto","op":"invoke"}
+> RANGE:AUTO?
+< ON
+= {"ok":"ON"}
+@ {"args":{},"command":"hold.enabled","op":"invoke"}
+> HOLD?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{},"command":"system.name","op":"invoke"}
+> NAME?
+< BDM
+= {"ok":"BDM"}
+@ {"args":{},"command":"system.address","op":"invoke"}
+> ADDRESS?
+< A1:B2:C3:D4:E5:F6
+= {"ok":"A1:B2:C3:D4:E5:F6"}
+@ {"channel":null,"op":"measure","quantity":"current_dc"}
+> MEAS:CURRENT_DC?
+<! timeout 5000
+> SYSTem:ERRor?
+< -221,"Settings conflict; the meter is set to voltage_dc, not to current_dc; use function.select, or its Tab key"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; the meter is set to voltage_dc, not to current_dc; use function.select, or its Tab key\""}
+@ {"channel":null,"op":"measure","quantity":"voltage_dc"}
+> MEAS:VOLTAGE_DC?
+< 1.15e-4
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":{"overload":false,"quantity":"voltage_dc","unit":"V","value":0.000115}}
+@ {"args":{},"command":"range.next","op":"invoke"}
+> RANGE:NEXT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":false,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"0.12 mV","function":"voltage_dc","overload":false,"unit":"V","value":0.00012},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":false,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"0.12 mV\",\"function\":\"voltage_dc\",\"overload\":false,\"unit\":\"V\",\"value\":0.00012},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"args":{},"command":"range.next","op":"invoke"}
+> RANGE:NEXT
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":false,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"0.120 mV","function":"voltage_dc","overload":false,"unit":"V","value":0.00012},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":false,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"0.120 mV\",\"function\":\"voltage_dc\",\"overload\":false,\"unit\":\"V\",\"value\":0.00012},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"args":{"state":true},"command":"range.auto","op":"invoke"}
+> RANGE:AUTO ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":true,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"0.111 mV","function":"voltage_dc","overload":false,"unit":"V","value":0.000111},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":true,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"0.111 mV\",\"function\":\"voltage_dc\",\"overload\":false,\"unit\":\"V\",\"value\":0.000111},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"args":{"state":false},"command":"range.auto","op":"invoke"}
+> RANGE:AUTO OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{},"command":"range.auto","op":"invoke"}
+> RANGE:AUTO?
+< OFF
+= {"ok":"OFF"}
+@ {"args":{"state":true},"command":"range.auto","op":"invoke"}
+> RANGE:AUTO ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"args":{"function":"CURRENT_AC"},"command":"function.select","op":"invoke"}
+> FUNCTION CURRENT_AC
+> SYSTem:ERRor?
+< -221,"Settings conflict; current_ac is not among the functions Select goes through now (voltage_dc, voltage_ac); choose the group with the Tab key on the meter"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; current_ac is not among the functions Select goes through now (voltage_dc, voltage_ac); choose the group with the Tab key on the meter\""}
+@ {"channel":null,"op":"measure","quantity":"current_ac"}
+> MEAS:CURRENT_AC?
+<! timeout 5000
+> SYSTem:ERRor?
+< -221,"Settings conflict; the meter is set to voltage_dc, not to current_ac; use function.select, or its Tab key"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; the meter is set to voltage_dc, not to current_ac; use function.select, or its Tab key\""}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":true,"hold":false,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"0.0000 V","function":"voltage_dc","overload":false,"unit":"V","value":0.0},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":true,\"hold\":false,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"0.0000 V\",\"function\":\"voltage_dc\",\"overload\":false,\"unit\":\"V\",\"value\":0.0},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"args":{"function":"RESISTANCE"},"command":"function.select","op":"invoke"}
+> FUNCTION RESISTANCE
+> SYSTem:ERRor?
+< -221,"Settings conflict; resistance is not among the functions Select goes through now (voltage_dc, voltage_ac); choose the group with the Tab key on the meter"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; resistance is not among the functions Select goes through now (voltage_dc, voltage_ac); choose the group with the Tab key on the meter\""}
+@ {"args":{"function":"CURRENT_DC"},"command":"function.select","op":"invoke"}
+> FUNCTION CURRENT_DC
+> SYSTem:ERRor?
+< -221,"Settings conflict; current_dc is not among the functions Select goes through now (voltage_dc, voltage_ac); choose the group with the Tab key on the meter"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; current_dc is not among the functions Select goes through now (voltage_dc, voltage_ac); choose the group with the Tab key on the meter\""}
+@ {"args":{"state":true},"command":"hold.enabled","op":"invoke"}
+> HOLD ON
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"current_dc"}
+> MEAS:CURRENT_DC?
+<! timeout 5000
+> SYSTem:ERRor?
+< -221,"Settings conflict; the display is frozen; switch hold.enabled off for a fresh reading"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; the display is frozen; switch hold.enabled off for a fresh reading\""}
+@ {"args":{},"command":"range.next","op":"invoke"}
+> RANGE:NEXT
+> SYSTem:ERRor?
+< -221,"Settings conflict; the display is frozen; switch hold.enabled off first"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; the display is frozen; switch hold.enabled off first\""}
+@ {"args":{},"command":"status.all","op":"invoke"}
+> STATUS?
+< {"automatic_range":false,"hold":true,"inrush":false,"max_min":false,"mode":"meter","reading":{"display":"0.0000 V","function":"voltage_dc","overload":false,"unit":"V","value":0.0},"relative":false,"second":null,"settled":true}
+= {"ok":"{\"automatic_range\":false,\"hold\":true,\"inrush\":false,\"max_min\":false,\"mode\":\"meter\",\"reading\":{\"display\":\"0.0000 V\",\"function\":\"voltage_dc\",\"overload\":false,\"unit\":\"V\",\"value\":0.0},\"relative\":false,\"second\":null,\"settled\":true}"}
+@ {"args":{"state":false},"command":"hold.enabled","op":"invoke"}
+> HOLD OFF
+> SYSTem:ERRor?
+< 0,"No error"
+= {"ok":null}
+@ {"channel":null,"op":"measure","quantity":"current_dc"}
+> MEAS:CURRENT_DC?
+<! timeout 5000
+> SYSTem:ERRor?
+< -221,"Settings conflict; the meter is set to voltage_dc, not to current_dc; use function.select, or its Tab key"
+> SYSTem:ERRor?
+< 0,"No error"
+= {"error":"instrument reported an error: -221 \"Settings conflict; the meter is set to voltage_dc, not to current_dc; use function.select, or its Tab key\""}

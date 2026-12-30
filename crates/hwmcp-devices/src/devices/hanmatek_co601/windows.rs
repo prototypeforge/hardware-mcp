@@ -19,14 +19,7 @@ use windows::Devices::Bluetooth::{BluetoothCacheMode, BluetoothConnectionStatus,
 use windows::Foundation::TypedEventHandler;
 use windows::Storage::Streams::{DataReader, DataWriter, IBuffer};
 
-use super::link::{alike, Arrival, Key, Link, Press, FRAME};
-
-/// How long to listen for a meter. It advertises several times a second.
-const SCAN: Duration = Duration::from_secs(8);
-/// After the first one is heard: long enough to hear a second one.
-const LINGER: Duration = Duration::from_millis(1500);
-/// It refuses connections for a moment after the previous one ended.
-const ATTEMPTS: u32 = 3;
+use super::link::{pick, Arrival, Heard, Key, Link, Mailbox, Press, ATTEMPTS, LINGER, SCAN};
 
 /// The full form of a 16-bit Bluetooth id.
 const fn short(id: u16) -> GUID {
@@ -129,16 +122,6 @@ fn listen(wanted: Option<&str>) -> Result<BTreeMap<u64, String>> {
     Ok(found)
 }
 
-#[derive(Default)]
-struct Arrivals {
-    count: u64,
-    latest: Option<[u8; FRAME]>,
-    /// When it last began to measure something else, if that was seen.
-    changed: Option<Instant>,
-}
-
-type Mailbox = Arc<(Mutex<Arrivals>, Condvar)>;
-
 pub struct WindowsLink {
     name: String,
     address: u64,
@@ -153,31 +136,15 @@ pub struct WindowsLink {
 impl WindowsLink {
     /// Connect to the meter with the Bluetooth address `wanted`, or the only one that can be heard.
     pub fn open(wanted: Option<&str>) -> Result<Self> {
-        let mut found = listen(wanted)?;
-        if let Some(wanted) = wanted {
-            found.retain(|&address, _| written(address) == wanted);
-        }
-        if found.len() > 1 {
-            let list: Vec<String> = found
-                .iter()
-                .map(|(&a, n)| format!("{} ({n})", written(a)))
-                .collect();
-            return Err(Error::Transport(format!(
-                "{} meters can be heard; pick one by its address: {}",
-                found.len(),
-                list.join(", ")
-            )));
-        }
-        let (address, name) = found.pop_first().ok_or_else(|| {
-            Error::Transport(
-                "no HANMATEK CO601 can be heard; switch its Bluetooth on by holding the MENU/BLE key, \
-                 and close the app on the phone, since it takes one connection at a time"
-                    .into(),
-            )
-        })?;
+        let found = listen(wanted)?.into_iter().map(|(place, name)| Heard {
+            address: written(place),
+            name,
+            place,
+        });
+        let meter = pick(found.collect(), wanted)?;
         let mut attempt = 1;
         loop {
-            match Self::connect(address, &name) {
+            match Self::connect(meter.place, &meter.name) {
                 Err(_) if attempt < ATTEMPTS => {
                     attempt += 1;
                     std::thread::sleep(Duration::from_secs(1));
@@ -259,17 +226,7 @@ impl WindowsLink {
         let mailbox = self.mailbox.clone();
         let handler = TypedEventHandler::new(move |_, event: Ref<'_, GattValueChangedEventArgs>| {
             let data = bytes(&event.ok()?.CharacteristicValue()?)?;
-            // One frame each; if there are more, the last whole one is the newest.
-            if let Some(&frame) = data.as_chunks::<FRAME>().0.last() {
-                let (arrivals, changed) = &*mailbox;
-                let mut arrivals = arrivals.lock().unwrap();
-                arrivals.count += 1;
-                if arrivals.latest.is_some_and(|before| !alike(&before, &frame)) {
-                    arrivals.changed = Some(Instant::now());
-                }
-                arrivals.latest = Some(frame);
-                changed.notify_all();
-            }
+            mailbox.receive(&data);
             Ok(())
         });
         self.readings.ValueChanged(&handler).map_err(trouble)?;
@@ -325,19 +282,7 @@ impl Link for WindowsLink {
     }
 
     fn frame(&mut self, patience: Duration) -> Result<Option<Arrival>> {
-        let deadline = Instant::now() + patience;
-        let (arrivals, changed) = &*self.mailbox;
-        let mut arrivals = arrivals.lock().unwrap();
-        let seen = arrivals.count;
-        while arrivals.count == seen {
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Ok(None);
-            }
-            arrivals = changed.wait_timeout(arrivals, left).unwrap().0;
-        }
-        let steady = arrivals.changed.map_or(Duration::MAX, |at| at.elapsed());
-        Ok(arrivals.latest.map(|frame| Arrival { frame, steady }))
+        Ok(self.mailbox.next(patience))
     }
 
     fn press(&mut self, key: Key, how: Press) -> Result<()> {
