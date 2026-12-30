@@ -34,6 +34,7 @@ mod place;
 mod plugin;
 mod policy;
 mod reach;
+pub mod sequence;
 pub mod transcript;
 
 pub use events::{Event, EventKind};
@@ -1066,7 +1067,9 @@ impl SessionManager {
         let sessions = self.sessions.lock().await;
         let session = sessions.get(alias).ok_or_else(|| not_connected(alias))?;
         let mut overview = session.driver.describe();
-        overview["device"] = serde_json::to_value(&session.info).unwrap_or_default();
+        // The rest of `DeviceInfo` is in the overview already.
+        let info = &session.info;
+        overview["device"] = json!({ "alias": info.alias, "address": info.address, "identity": info.identity, "policy": info.policy });
         Ok(overview)
     }
 

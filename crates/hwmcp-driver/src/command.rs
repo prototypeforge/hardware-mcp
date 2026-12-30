@@ -452,6 +452,61 @@ impl Command {
             .join(" or ")
     }
 
+    /// The command on one line, for an overview:
+    /// `channel.scale set(channel, value) | get(channel); channel: 1..4, value: V 0.001..10. Doc.`
+    pub fn line(&self, channels: Option<&Channels>) -> String {
+        let forms: Vec<String> = self
+            .forms()
+            .map(|(operation, template)| {
+                let names: Vec<&str> = template.placeholders().iter().map(String::as_str).collect();
+                let verb = match operation {
+                    Operation::Set => "set",
+                    Operation::Get => "get",
+                    Operation::Action => "run",
+                };
+                format!("{verb}({})", names.join(", "))
+            })
+            .collect();
+        let args: Vec<String> = self
+            .args
+            .iter()
+            .map(|a| {
+                let spec = &a.spec;
+                let mut text = format!("{}: ", a.name);
+                text += &if !spec.keywords.is_empty() {
+                    let names: Vec<&str> = spec.keywords.iter().map(|k| k.name.as_str()).collect();
+                    names.join("/")
+                } else if spec.unit.is_empty() {
+                    json!(spec.kind).as_str().unwrap_or_default().to_string()
+                } else {
+                    spec.unit.clone()
+                };
+                let (min, max) = match (spec.kind, channels) {
+                    (Kind::Channel, Some(channels)) => (Some(1.0), Some(f64::from(channels.count))),
+                    _ => (spec.min, spec.max),
+                };
+                match (min, max) {
+                    (Some(min), Some(max)) => text += &format!(" {min}..{max}"),
+                    (Some(min), None) => text += &format!(" from {min}"),
+                    (None, Some(max)) => text += &format!(" up to {max}"),
+                    (None, None) => {}
+                }
+                if !a.doc.is_empty() {
+                    text += &format!(" ({})", a.doc.trim_end_matches('.'));
+                }
+                text
+            })
+            .collect();
+        let mut line = format!("{} {}", self.id, forms.join(" | "));
+        if !args.is_empty() {
+            line += &format!("; {}", args.join(", "));
+        }
+        if matches!(self.safety, SafetyClass::Actuate | SafetyClass::Dangerous) {
+            line += &format!(" [{}]", json!(self.safety).as_str().unwrap_or_default());
+        }
+        format!("{line}. {}", self.doc)
+    }
+
     /// Validate arguments, choose the operation they imply and render the message.
     pub fn plan(&self, args: &Map<String, Value>, channels: Option<&Channels>) -> Result<Plan> {
         let supplied: BTreeSet<String> = args.keys().cloned().collect();

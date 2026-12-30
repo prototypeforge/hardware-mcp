@@ -904,3 +904,47 @@ fn a_print_capability_that_cannot_work_is_caught_at_load_time() {
     assert!(why(PRINT, &short).contains("more than the command's argument takes"));
     assert!(why(&format!("{PRINT}\nspeed = 3"), ROWS).contains("unknown field"));
 }
+
+#[test]
+fn a_small_device_lists_its_commands_in_the_overview() {
+    let driver = Driver::from_toml(
+        r#"
+        [driver]
+        id = "test.small"
+        name = "Small"
+        class = ["power_supply"]
+        protocol = "scpi"
+        status = "untested"
+        idn_examples = ["ACME,S1,1,1"]
+        [[match]]
+        idn = { manufacturer = "ACME", model = "S1" }
+        [[command]]
+        id = "output.voltage"
+        doc = "Voltage setpoint."
+        safety = "actuate"
+        args = [{ name = "value", type = "quantity", unit = "V", min = 0, max = 30 }]
+        set = "VOLT {value}"
+        get = "VOLT?"
+        "#,
+        "test",
+    )
+    .unwrap();
+    let overview = driver.describe();
+    assert_eq!(
+        overview["commands"],
+        json!(["output.voltage set(value) | get(); value: V 0..30 [actuate]. Voltage setpoint."])
+    );
+    assert_eq!(overview["command_groups"], Value::Null);
+}
+
+#[test]
+fn a_search_falls_back_to_some_of_the_words() {
+    let registry = Registry::builtin().unwrap();
+    let scope = registry.get("rigol.ds1000z").unwrap();
+    let hits = scope.search("timebase unicorn", 5);
+    assert!(
+        hits[0]["id"].as_str().unwrap().starts_with("timebase"),
+        "{hits:?}"
+    );
+    assert!(scope.search("unicorn", 5).is_empty());
+}

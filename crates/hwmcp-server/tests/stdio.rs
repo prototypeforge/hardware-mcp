@@ -159,6 +159,7 @@ fn lists_the_tool_surface() {
             "restore",
             "screenshot",
             "search_commands",
+            "sequence",
             "snapshot",
             "spectrum",
             "sweep"
@@ -612,6 +613,92 @@ fn a_config_file_sets_policy_limits_and_startup_connections() {
     let denied = client.call("raw", json!({ "device": "bench-dmm", "command": "*IDN?" }));
     assert!(error_text(&denied).contains("model \"SIM-DMM\""));
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_sequence_returns_one_table() {
+    let data = scratch("sequence");
+    let dir = data.to_str().unwrap();
+    let mut client = Client::start(&["serve", "--sim", "psu", "--allow-actuate", "--data-dir", dir]);
+    let sweep = json!({
+        "device": "sim-psu",
+        "for": { "v": { "from": 1, "to": 2, "step": 0.5 } },
+        "first": [{ "command": "output.enabled", "args": { "state": true } }],
+        "steps": [
+            { "command": "output.voltage", "args": { "value": "$v" } },
+            { "wait_s": 0.01 },
+            { "command": "output.voltage" },
+        ],
+        "finally": [{ "command": "output.enabled", "args": { "state": false } }],
+    });
+    let result = client.call("sequence", sweep);
+    assert_eq!(result["isError"], false, "{result}");
+    let table = &result["structuredContent"];
+    assert_eq!(table["columns"], json!(["v", "output.voltage (V)"]));
+    assert_eq!(table["rows"], json!([[1, 1.0], [1.5, 1.5], [2, 2.0]]));
+    let off = client.call(
+        "invoke",
+        json!({ "device": "sim-psu", "command": "output.enabled" }),
+    );
+    assert_eq!(off["structuredContent"]["value"], false);
+
+    // A long table goes to a file, and the reply stays short.
+    let log = client.call(
+        "sequence",
+        json!({ "device": "sim-psu", "repeat": 150, "steps": [{ "command": "output.voltage" }] }),
+    );
+    let log = &log["structuredContent"];
+    assert_eq!(log["rows"].as_array().unwrap().len(), 20);
+    assert_eq!(log["stats"]["output.voltage (V)"]["mean"], 2.0);
+    let csv = std::fs::read_to_string(log["file"].as_str().unwrap()).unwrap();
+    assert!(csv.starts_with("time (s),output.voltage (V)\n"));
+    assert_eq!(csv.lines().count(), 151);
+
+    // Mistakes are explained, and nothing is sent.
+    for (steps, why) in [
+        (json!([]), "at least one"),
+        (json!([{ "measure": "voltage_dc", "wait_s": 1 }]), "exactly one"),
+        (
+            json!([{ "command": "output.voltage", "channel": 1 }]),
+            "in `args`",
+        ),
+        (
+            json!([{ "command": "output.voltage", "args": { "value": 1000 } }]),
+            "nothing was sent",
+        ),
+        (json!([{ "wait_s": 1e9 }]), "from 0 to"),
+    ] {
+        let refused = client.call("sequence", json!({ "device": "sim-psu", "steps": steps }));
+        assert!(error_text(&refused).contains(why), "{why}: {refused}");
+    }
+}
+
+#[test]
+fn a_sequence_is_approved_as_a_whole() {
+    let config = scratch("sequence-confirm").with_extension("toml");
+    std::fs::write(&config, "[policy]\nactuate = \"confirm\"\n").unwrap();
+    let args = ["serve", "--sim", "psu", "--config", config.to_str().unwrap()];
+    let mut client = Client::start_with(&args, json!({ "elicitation": {} }));
+    let sweep = json!({
+        "device": "sim-psu",
+        "for": { "v": [1, 2] },
+        "steps": [{ "command": "output.voltage", "args": { "value": "$v" } }, { "command": "output.voltage" }],
+    });
+    client.answer = "decline";
+    assert!(error_text(&client.call("sequence", sweep.clone())).contains("declined"));
+    client.answer = "accept";
+    let result = client.call("sequence", sweep);
+    assert_eq!(result["isError"], false, "{result}");
+    assert_eq!(client.asked.len(), 2, "one question for each sequence");
+    let _ = std::fs::remove_file(config);
+}
+
+#[test]
+fn what_every_session_carries_stays_small() {
+    let mut client = Client::start(&["serve"]);
+    let tools = client.request("tools/list", json!({}))["tools"].to_string();
+    // About 4 characters a token. Say things once, here or in `describe`, not in every tool.
+    assert!(tools.len() < 14_500, "{} characters", tools.len());
 }
 
 #[test]
